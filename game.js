@@ -8,11 +8,10 @@ class GameModel {
     constructor() {
         this.cases = [
             {
-                id: 'sakurairo',
-                title: '桜色のミステリー',
-                image: 'assets/mystery_sakura.jpg',
-                description: '春の夜、消えた記憶と舞い散る花びら。',
-                audio: 'assets/sakurairo_mystery_remaster.wav'
+                id: 'lastbus',
+                title: '最終バスの魔法',
+                image: 'assets/mystery_lastbus.jpg',
+                description: '深夜二時、時刻表にないバスで出会った少女。'
             },
             {
                 id: 'hoshi',
@@ -22,139 +21,129 @@ class GameModel {
                 audio: 'assets/hoshi_no_film.wav'
             },
             {
-                id: '3am',
-                title: '午前3時の証拠',
-                image: 'assets/mystery_3am.jpg',
-                description: '毎晩3時に届く、無言のメッセージ。',
-                audio: 'assets/3am_evidence.mp3'
+                id: 'reloop',
+                title: 'RE:LOOP',
+                image: 'assets/mystery_reloop.jpg',
+                description: '午前3時、同じ証言を繰り返す白い部屋の女性。'
             }
         ];
 
         this.stories = {
             // ==========================================
-            // CASE 1: 桜色のミステリー
+            // CASE 1: 最終バスの魔法
             // ==========================================
-            sakurairo_intro: {
-                id: 'sakurairo_intro',
-                scene: 'exterior',
-                text: '春の嵐が去った後の深夜。\n\n湿ったアスファルトに、ピンク色の花びらが張り付いている。\n\n「探偵さん、探して欲しいんです」\n\n依頼人の女性は、震える手で一枚の写真を見せた。\n満開の桜の下で笑う、二人の影。',
-                image: 'assets/mystery_sakura.jpg',
-                choices: [
-                    { text: '「この写真は？」', next: 'sakurairo_photo' },
-                    { text: '「隣に写っているのは？」', next: 'sakurairo_photo' },
-                    { text: '「辛そうですね…話して」', next: 'sakurairo_empathy' }
-                ]
-            },
-            sakurairo_empathy: {
-                id: 'sakurairo_empathy',
+            lastbus_intro: {
+                id: 'lastbus_intro',
                 scene: 'cafe',
-                text: '「すみません…涙が止まらなくて」\n\n彼女はハンカチで目元を拭う。\n\n「この写真を見るたびに、あの日のメロディが頭を離れないんです」',
+                text: '閉店間際のカフェ・メモリア。\n\n窓の外では、街灯が雨に溶けている。\n\n「探偵さん、探して欲しい人がいるんです」\n\n依頼人の女性は、一枚の切符をテーブルに置いた。\n行き先の欄だけが、空白のまま。',
+                image: 'assets/mystery_lastbus.jpg',
                 choices: [
-                    { text: '「写真を見せてください」', next: 'sakurairo_photo' }
+                    { text: '「この切符は？」', next: 'lastbus_ticket' },
+                    { text: '「探している人のことを教えて」', next: 'lastbus_story' },
+                    { text: '「顔色が悪いですね…話して」', next: 'lastbus_empathy' }
                 ]
             },
-            sakurairo_photo: {
-                id: 'sakurairo_photo',
+            lastbus_empathy: {
+                id: 'lastbus_empathy',
                 scene: 'cafe',
-                text: '「去年の春です。でも…彼が消えてしまったんです」\n\n「消えた？」\n\n「はい。ある日突然。部屋には桜の花びら一枚だけを残して」\n\n彼女は涙ぐむ。\n\n「ただ、彼がよく口ずさんでいたメロディだけが、耳に残っていて…」',
+                text: '「…あの夜、私、全部投げ出すつもりだったんです」\n\n彼女はカップを両手で包む。\n\n「でも、ある人に救われた。お礼も言えないまま」',
                 choices: [
-                    { text: '「そのメロディ、聞かせて」', next: 'sakurairo_melody' },
-                    { text: '「最後に彼を見た場所は？」', next: 'sakurairo_location' },
-                    { text: '「彼が残した物は？」', next: 'sakurairo_items_query' }
+                    { text: '「その夜のことを話してください」', next: 'lastbus_story' }
                 ]
             },
-            sakurairo_items_query: {
-                id: 'sakurairo_items_query',
+            lastbus_story: {
+                id: 'lastbus_story',
                 scene: 'cafe',
-                text: '「特に何も…あ、でも、よく駅前の公園で何かを書いていました」\n\n「公園か。そこに行ってみよう」',
+                text: '「深夜二時。終電を逃して、停留所で途方に暮れていたら…」\n\n「バスが来たんです。時刻表にない、鈍色のバスが」\n\n「乗っていたのは、女の子がひとりだけ。\n初めて見る顔なのに、ずっと前から知っている気がして」',
                 choices: [
-                    { text: '公園へ向かう', next: 'sakurairo_location' }
+                    { text: '「その子と何を話した？」', next: 'lastbus_words' },
+                    { text: '「その路線を調べよう」', next: 'lastbus_route' },
+                    { text: '「切符を見せて」', next: 'lastbus_ticket' }
                 ]
             },
-            sakurairo_location: {
-                id: 'sakurairo_location',
-                scene: 'exterior',
-                text: '「駅前の公園です。あの日も、桜が綺麗で…」\n\n私たちは公園へ向かった。\n\n深夜の公園は静まり返っている。',
-                choices: [
-                    { text: 'ベンチの下を調べる', next: 'sakurairo_item' },
-                    { text: '桜の木を調べる', next: 'sakurairo_trees' },
-                    { text: '風の音に耳を澄ます', next: 'sakurairo_wind' }
-                ]
-            },
-            sakurairo_trees: {
-                id: 'sakurairo_trees',
-                scene: 'exterior',
-                text: '桜はもう散り始めている。\n\n幹に手を触れると、微かに温かい。\n\n「誰かがここにいた痕跡がある…」',
-                choices: [
-                    { text: '辺りを詳しく探す', next: 'sakurairo_item' }
-                ]
-            },
-            sakurairo_wind: {
-                id: 'sakurairo_wind',
-                scene: 'exterior',
-                text: 'ヒュウゥゥ…\n\n風がベンチの隙間を通り抜ける。\n\nその音が、まるで誰かを呼んでいるようだ。',
-                choices: [
-                    { text: 'ベンチに近づく', next: 'sakurairo_item' }
-                ]
-            },
-            sakurairo_item: {
-                id: 'sakurairo_item',
-                scene: 'exterior',
-                text: 'ベンチの下に、古びたオルゴールが落ちていた。\n\nネジを巻いてみるが、音が出ない。\n錆びついているようだ。\n\n「これ…彼が大切にしていたものです」',
-                choices: [
-                    { text: '「メロディを思い出してみて」', next: 'sakurairo_melody' },
-                    { text: 'オルゴールを分解する', next: 'sakurairo_mechanism' }
-                ]
-            },
-            sakurairo_mechanism: {
-                id: 'sakurairo_mechanism',
+            lastbus_ticket: {
+                id: 'lastbus_ticket',
                 scene: 'deduction',
-                text: '中は空っぽだった。\n\nいや、小さな紙切れが入っている。\n\n『君の声で完成する』\n\n「そういうことか…」',
+                text: '古い紙の切符。\n日付は確かに、先月のあの夜だ。\n\nだが、路線番号は「０」。\n\n「この街に、０番のバスなんて走っていない…」',
                 choices: [
-                    { text: '彼女に歌ってもらう', next: 'sakurairo_melody' }
+                    { text: '「路線を調べよう」', next: 'lastbus_route' },
+                    { text: '「彼女の言葉を聞かせて」', next: 'lastbus_words' }
                 ]
             },
-            sakurairo_melody: {
-                id: 'sakurairo_melody',
+            lastbus_words: {
+                id: 'lastbus_words',
                 scene: 'memory',
-                text: '彼女のハミングに耳を澄ます。\n\n🎵 優しいピアノの旋律。\n🎵 春風のようなリズム。\n\n（…聞こえる。これは別れの歌じゃない）\n\n音の粒子が、ある場所を指し示している。',
+                text: '「彷徨ってるの？」\n\nそう聞かれて、私は「終点まで」と答えました。\n\n「迷子なら、降りちゃだめ。迷宮が深まるだけ」\n「最後まで辿れば、必ず見えてくるものがある」\n\nお礼を言う前に、彼女は次の停留所で、夜に溶けるように降りていった。',
                 choices: [
-                    { text: '「音の行方を追おう」', next: 'sakurairo_trace' },
-                    { text: '「キー（調）を分析する」', next: 'sakurairo_analyze_key' }
+                    { text: '「その停留所へ行こう」', next: 'lastbus_route' }
                 ]
             },
-            sakurairo_analyze_key: {
-                id: 'sakurairo_analyze_key',
-                scene: 'deduction',
-                text: '「メジャーコード…希望の響きだ」\n\n彼は絶望して消えたんじゃない。\n\n未来のために、場所を移したんだ。',
-                choices: [
-                    { text: '音の行方を追う', next: 'sakurairo_trace' }
-                ]
-            },
-            sakurairo_trace: {
-                id: 'sakurairo_trace',
+            lastbus_route: {
+                id: 'lastbus_route',
                 scene: 'exterior',
-                text: 'メロディの残響を辿って歩く。\n\n公園を抜け、川沿いの道を歩く。\n\n桜並木が続く。\nその先に、一本だけ季節外れに咲き誇る桜の木があった。\n\n「あそこだ」',
+                text: '深夜二時。\n私たちは、あの停留所に立っていた。\n\n吐息だけが白く浮かぶ。\n\n時刻表を見ても、０番の路線はどこにもない。',
                 choices: [
-                    { text: '桜の木の下へ向かう', next: 'sakurairo_solve' }
+                    { text: '時刻表の裏を調べる', next: 'lastbus_timetable' },
+                    { text: 'ベンチを調べる', next: 'lastbus_bench' },
+                    { text: '耳を澄ます', next: 'lastbus_listen' }
                 ]
             },
-            sakurairo_solve: {
-                id: 'sakurairo_solve',
+            lastbus_timetable: {
+                id: 'lastbus_timetable',
                 scene: 'deduction',
-                text: '「このメロディは、あの桜並木の下でしか完成しない」\n\n私は確信を持って言った。\n\n「行こう。桜が散りきる前に」\n\n私たちは夜の街を走った。\nそして、舞い散る花びらの向こうに、懐かしい背中を見つけた。\n\n【CASE SOLVED: 桜色のミステリー】',
+                text: '時刻表の裏に、消えかけた文字がある。\n\n『０番線　終点：夜明け』\n\n「路線の名前じゃない…行き先そのものが、時間なんだ」',
                 choices: [
-                    { text: '【証拠品（楽曲）を再生する】', next: 'ending_sakurairo' }
+                    { text: 'ほかの手がかりを探す', next: 'lastbus_bench' }
                 ]
             },
-            ending_sakurairo: {
-                id: 'ending_sakurairo',
+            lastbus_listen: {
+                id: 'lastbus_listen',
+                scene: 'memory',
+                text: '雨音にまじって、遠くからエンジンの音。\n\n7拍と5拍が交互に刻まれる、不思議なリズム。\n\n「メロディが…近づいてくる」',
+                choices: [
+                    { text: '音のする方を見る', next: 'lastbus_arrive' }
+                ]
+            },
+            lastbus_bench: {
+                id: 'lastbus_bench',
+                scene: 'exterior',
+                text: 'ベンチの上に、まだ温かいマフラーが置かれている。\n\n「これ…あの子が巻いていたものです」\n\nマフラーの端に、刺繍の文字。\n依頼人と同じイニシャルだった。',
+                choices: [
+                    { text: '「まさか…」', next: 'lastbus_arrive' }
+                ]
+            },
+            lastbus_arrive: {
+                id: 'lastbus_arrive',
+                scene: 'exterior',
+                text: 'ヘッドライトが、濡れたアスファルトを照らす。\n\n滑り込んできたのは、鈍色のバス。\n行き先表示には「終点」とだけ。\n\n扉の向こうに、人影はない。\n空いた座席に、かすかな温度だけが残っている。',
+                choices: [
+                    { text: '依頼人と一緒に乗る', next: 'lastbus_solve' },
+                    { text: '「彼女の正体を推理する」', next: 'lastbus_deduce' }
+                ]
+            },
+            lastbus_deduce: {
+                id: 'lastbus_deduce',
+                scene: 'deduction',
+                text: '見慣れない顔なのに、懐かしい。\n同じイニシャル。\n行き先は、夜明け。\n\n「あの子は、あの夜のあなたに必要だった誰か。\nそれが誰なのかは…謎のままでいい」',
+                choices: [
+                    { text: 'バスに乗る', next: 'lastbus_solve' }
+                ]
+            },
+            lastbus_solve: {
+                id: 'lastbus_solve',
+                scene: 'deduction',
+                text: 'バスは、誰も知らない路線を走る。\nガラスの向こうで、夜景が滲んで流れていく。\n\n終点の停留所。\n扉が開くと、空が白み始めていた。\n\n「…お礼を言えなかったんじゃない。\nもう、ちゃんと受け取っていたんですね」\n\n【CASE SOLVED: 最終バスの魔法】',
+                choices: [
+                    { text: '【証拠品（楽曲）を再生する】', next: 'ending_lastbus' }
+                ]
+            },
+            ending_lastbus: {
+                id: 'ending_lastbus',
                 scene: 'cafe',
                 ending: true,
                 endingType: 'music',
-                audio: 'assets/sakurairo_mystery_remaster.wav',
-                sunoUrl: 'https://suno.com/song/350fc1dd-1c40-4722-b3c0-2551e04ceff0',
-                text: '二人の再会を見届けた私は、静かにその場を離れた。\n\n夜風に乗って、あのメロディが聞こえてくる。\n\nそれは、春の夜にだけ咲く、桜色のミステリー。',
+                sunoUrl: 'https://suno.com/song/433cca5f-458c-4097-8505-9b885d0dfd0c',
+                text: '夜明けの停留所で、彼女は小さく手を振った。\n誰もいない、バスの去った方へ。\n\n「恐れないで」\nあの囁きは、きっともう、彼女の中で灯り続けている。\n\nそれは、夜明けまで解けない、最終バスの魔法。',
                 choices: []
             },
 
@@ -277,119 +266,109 @@ class GameModel {
             },
 
             // ==========================================
-            // CASE 3: 午前3時の証拠
+            // CASE 3: RE:LOOP
             // ==========================================
-            '3am_intro': {
-                id: '3am_intro',
-                scene: 'exterior',
-                text: '午前3時。\n\n都市が最も深く眠る時間。\n\n私のスマホが震える。\n依頼人は、不眠症のプログラマー。\n\n「また来たんです。無言電話が」',
-                image: 'assets/mystery_3am.jpg',
-                choices: [
-                    { text: '通話記録を解析する', next: '3am_analyze' },
-                    { text: '依頼人の生活習慣を聞く', next: '3am_sleep' }
-                ]
-            },
-            '3am_sleep': {
-                id: '3am_sleep',
+            reloop_intro: {
+                id: 'reloop_intro',
                 scene: 'cafe',
-                text: '「最近、眠れていますか？」\n\n「いえ…仕事が忙しくて。睡眠薬を飲んで、やっと数時間…」\n\n「なるほど。薬の影響か…」',
+                text: '午前3時。カフェ・メモリアに、雨音のグルーヴが響く。\n\n扉を開けて入ってきたのは、白いコートの女性。\n首筋に、青く点滅するネオンタトゥー。\n\n「探偵さん。私、同じ夜を繰り返しているんです」',
+                image: 'assets/mystery_reloop.jpg',
                 choices: [
-                    { text: '通話記録を解析する', next: '3am_analyze' }
+                    { text: '「繰り返している？」', next: 'reloop_testimony' },
+                    { text: '「そのタトゥーは？」', next: 'reloop_tattoo' },
+                    { text: '「落ち着いて。ゆっくりでいい」', next: 'reloop_empathy' }
                 ]
             },
-            '3am_analyze': {
-                id: '3am_analyze',
-                scene: 'memory',
-                text: 'ノイズ混じりの録音データ。\n\nザザッ…ザザッ…\n\n一見、ただの雑音。\nでも、私には聞こえる。',
+            reloop_empathy: {
+                id: 'reloop_empathy',
+                scene: 'cafe',
+                text: '彼女の瞳は、深い青。\nけれど、焦点がどこにも合っていない。\n\n「この会話も…もう何度目か、わからないんです」',
                 choices: [
-                    { text: 'ノイズを除去する', next: '3am_filter' },
-                    { text: '音量を増幅する', next: '3am_boost' },
-                    { text: '逆再生してみる', next: '3am_reverse' }
+                    { text: '「話を聞かせて」', next: 'reloop_testimony' }
                 ]
             },
-            '3am_boost': {
-                id: '3am_boost',
-                scene: 'memory',
-                text: '音が割れてしまった。\n\n耳を澄ませると、微かな呼吸音や、キーボードを叩くリズムが聞こえてくる。',
-                choices: [
-                    { text: 'ノイズを除去する', next: '3am_filter' }
-                ]
-            },
-            '3am_reverse': {
-                id: '3am_reverse',
-                scene: 'memory',
-                text: '意味のある言葉には聞こえない。\n\nこれは言葉ではなく、環境音のようだ。',
-                choices: [
-                    { text: 'ノイズを除去する', next: '3am_filter' }
-                ]
-            },
-            '3am_filter': {
-                id: '3am_filter',
-                scene: 'memory',
-                text: 'イコライザーを操作し、環境音をカットする。\n\n浮かび上がってきたのは、微かな呼吸音。\n\nそして、キーボードを叩くリズム。\n\nタタッ…タタタッ…エンター。',
-                choices: [
-                    { text: 'リズムを解析する', next: '3am_rhythm' },
-                    { text: 'モールス信号か疑う', next: '3am_morse' },
-                    { text: 'キーボードの種類を特定', next: '3am_switch' }
-                ]
-            },
-            '3am_morse': {
-                id: '3am_morse',
-                scene: 'memory',
-                text: '規則的だが、モールス信号ではない。\n\nこれは、プログラミングの構文を打つリズムだ。',
-                choices: [
-                    { text: 'リズムを解析する', next: '3am_rhythm' }
-                ]
-            },
-            '3am_switch': {
-                id: '3am_switch',
-                scene: 'memory',
-                text: '「この高い打鍵音…青軸のメカニカルキーボードね」\n\n依頼人の部屋にあったものと同じだ。',
-                choices: [
-                    { text: 'リズムを解析する', next: '3am_rhythm' }
-                ]
-            },
-            '3am_rhythm': {
-                id: '3am_rhythm',
-                scene: 'memory',
-                text: 'このリズム…どこかで聞いたことがある。\n\n依頼人の彼が、いつも貧乏ゆすりをするリズムと同じだ。\n\n「まさか…」',
-                choices: [
-                    { text: '発信元を特定する', next: '3am_trace' },
-                    { text: '依頼人の癖と比較する', next: '3am_habit' }
-                ]
-            },
-            '3am_habit': {
-                id: '3am_habit',
+            reloop_tattoo: {
+                id: 'reloop_tattoo',
                 scene: 'deduction',
-                text: '貧乏ゆすりのBPMと、タイピングのBPMが完全に一致する。\n\nこれは同一人物の生体リズムだ。',
+                text: '点滅する青い光。\nよく見ると、それは文字列だった。\n\n『LOOP_COUNT: 99』\n\n「誰かが仕込んだプログラム…？」',
                 choices: [
-                    { text: '発信元を特定する', next: '3am_trace' }
+                    { text: '「証言を聞かせて」', next: 'reloop_testimony' }
                 ]
             },
-            '3am_trace': {
-                id: '3am_trace',
+            reloop_testimony: {
+                id: 'reloop_testimony',
+                scene: 'memory',
+                text: '「白い部屋で目が覚めるんです。合わせ鏡の、冷たい部屋」\n\n「時計は午前3時。雨の音がして…」\n\n「そして、また同じ朝が来ない」\n\n彼女は、一言一句同じ言葉を、もう一度繰り返した。',
+                choices: [
+                    { text: '「その部屋へ案内して」', next: 'reloop_room' },
+                    { text: '証言の録音を聞き比べる', next: 'reloop_compare' }
+                ]
+            },
+            reloop_compare: {
+                id: 'reloop_compare',
                 scene: 'deduction',
-                text: '画面に表示された住所は、依頼人の自宅だった。\n\n「どういうことですか？」\n\n「あなたは夢遊病のように、無意識に自分自身へ電話をかけていたの」\n\n彼は絶句した。',
+                text: '99回分の証言を、ビートに重ねて聞き比べる。\n\n同じシーン。同じセリフ。同じ恐怖。\n\n…いや。\n100回目だけ、言葉と言葉の間が、コンマ2秒ずれている。',
                 choices: [
-                    { text: '「なぜだと思う？」', next: '3am_solve' }
+                    { text: '「ズレた瞬間を探そう」', next: 'reloop_room' }
                 ]
             },
-            '3am_solve': {
-                id: '3am_solve',
+            reloop_room: {
+                id: 'reloop_room',
+                scene: 'exterior',
+                text: '街外れのビル。最上階の、白い部屋。\n\n四方の鏡が、私たちを無限に映し出す。\n\nどの鏡の中でも、時計は午前3時で止まっていた。',
+                choices: [
+                    { text: '鏡を調べる', next: 'reloop_mirror' },
+                    { text: '時計を調べる', next: 'reloop_clock' },
+                    { text: '雨音に耳を澄ます', next: 'reloop_rain' }
+                ]
+            },
+            reloop_mirror: {
+                id: 'reloop_mirror',
                 scene: 'deduction',
-                text: '「これは、あなた自身の音よ」\n\n私は依頼人に告げた。\n\n「無意識のうちに、あなたは誰かに助けを求めていた」\n\n午前3時の孤独。\nその寂しさが、電波に乗って自分自身に還ってきていたのだ。\n\n【CASE SOLVED: 午前3時の証拠】',
+                text: '鏡に映る彼女は、99人。\n全員が、同じ顔で微笑んでいる。\n\nただひとつ、奥の鏡の彼女だけが――\n泣いていた。',
                 choices: [
-                    { text: '【証拠品（楽曲）を確認する】', next: 'ending_3am' }
+                    { text: '「あれが本当のあなただ」', next: 'reloop_tear' }
                 ]
             },
-            ending_3am: {
-                id: 'ending_3am',
+            reloop_clock: {
+                id: 'reloop_clock',
+                scene: 'deduction',
+                text: '時計の裏に、上書きされたデータの痕跡。\n\n『記憶：削除済み』\n『証言：固定』\n\n「嘘のルールで、本当の記憶を沈めているのか」',
+                choices: [
+                    { text: '鏡を調べる', next: 'reloop_mirror' }
+                ]
+            },
+            reloop_rain: {
+                id: 'reloop_rain',
+                scene: 'memory',
+                text: '雨音のループ。\nその中に、かすかに別の音がまじる。\n\n「誰か…止めて」\n\n震える声。プログラムには書けない、彼女の本音だった。',
+                choices: [
+                    { text: '声のする鏡へ向かう', next: 'reloop_tear' }
+                ]
+            },
+            reloop_tear: {
+                id: 'reloop_tear',
+                scene: 'memory',
+                text: '彼女の頬を、一筋の涙が伝う。\n\n計算外の軌道。\nプログラムには書けない、ソウルの証拠。\n\nタトゥーの文字が乱れる。\n『LOOP_COUNT: ERROR』',
+                choices: [
+                    { text: '「この手で鎖を断ち切る」', next: 'reloop_solve' }
+                ]
+            },
+            reloop_solve: {
+                id: 'reloop_solve',
+                scene: 'deduction',
+                text: '「ループの鍵は、プログラムじゃない。\nあなたが流した、その涙だ」\n\n私は彼女の手を取り、奥の鏡へ踏み出した。\n\n鏡が砕け、白い部屋に朝の光が差し込む。\n時計の針が、午前3時1分を指した。\n\n【CASE SOLVED: RE:LOOP】',
+                choices: [
+                    { text: '【証拠品（楽曲）を再生する】', next: 'ending_reloop' }
+                ]
+            },
+            ending_reloop: {
+                id: 'ending_reloop',
                 scene: 'cafe',
                 ending: true,
                 endingType: 'music',
-                audio: 'assets/3am_evidence.mp3',
-                sunoUrl: 'https://suno.com/song/70915cf1-42fd-411d-be61-fb80cae2ca4b',
-                text: '「僕自身だったなんて…」\n\n彼は苦笑いして、久しぶりに深く眠りについた。\n\n午前3時の静寂。\nそこには、孤独な魂たちが奏でる、密やかなビートが流れている。',
+                sunoUrl: 'https://suno.com/song/23d855de-82f7-4c41-b61e-3c870f9e1995',
+                text: '「…もう、廻らないんですね」\n\n彼女の瞳に、澄んだ青が戻っていた。\nタトゥーの光は、静かに消えている。\n\n2人で抜け出した、午前3時の向こう側。\n新しい記憶が、ここから刻まれ始める。',
                 choices: []
             }
         };
@@ -412,7 +391,7 @@ class GameModel {
     }
 
     getCaseStartScene(caseId) {
-        const map = { sakurairo: 'sakurairo_intro', hoshi: 'hoshi_intro', '3am': '3am_intro' };
+        const map = { lastbus: 'lastbus_intro', hoshi: 'hoshi_intro', reloop: 'reloop_intro' };
         return map[caseId] || null;
     }
 
