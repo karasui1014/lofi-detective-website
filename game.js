@@ -48,7 +48,17 @@ class GameModel {
                 scene: 'cafe',
                 text: '「…あの夜、私、全部投げ出すつもりだったんです」\n\n彼女はカップを両手で包む。\n\n「でも、ある人に救われた。お礼も言えないまま」',
                 choices: [
-                    { text: '「その夜のことを話してください」', next: 'lastbus_story' }
+                    { text: '「その夜のことを話してください」', next: 'lastbus_story' },
+                    { text: '温かいココアを差し出す', next: 'lastbus_cocoa' }
+                ]
+            },
+            lastbus_cocoa: {
+                id: 'lastbus_cocoa',
+                scene: 'cafe',
+                text: '湯気の向こうで、彼女の肩の力が少しだけ抜けた。\n\n「…あの子も、こんなふうに温かかった」\n\n「隣に座っていただけなのに、ずっと寒くなかったんです」',
+                choices: [
+                    { text: '「あの子、というのは？」', next: 'lastbus_story' },
+                    { text: '「切符を見せてもらえますか」', next: 'lastbus_ticket' }
                 ]
             },
             lastbus_story: {
@@ -66,8 +76,18 @@ class GameModel {
                 scene: 'deduction',
                 text: '古い紙の切符。\n日付は確かに、先月のあの夜だ。\n\nだが、路線番号は「０」。\n\n「この街に、０番のバスなんて走っていない…」',
                 choices: [
-                    { text: '「路線を調べよう」', next: 'lastbus_route' },
-                    { text: '「彼女の言葉を聞かせて」', next: 'lastbus_words' }
+                    { text: '切符を裏返す', next: 'lastbus_ticket_back' },
+                    { text: '「彼女の言葉を聞かせて」', next: 'lastbus_words' },
+                    { text: '「路線を調べよう」', next: 'lastbus_route' }
+                ]
+            },
+            lastbus_ticket_back: {
+                id: 'lastbus_ticket_back',
+                scene: 'deduction',
+                text: '裏に、鉛筆で薄く書かれた文字。\n\n『迷子なら、降りないで』\n\n「…私の字です」\n依頼人の声が震えた。\n「でも、こんなもの書いた覚えはありません」',
+                choices: [
+                    { text: '「どういうことだ…」', next: 'lastbus_words' },
+                    { text: '「停留所へ行ってみよう」', next: 'lastbus_route' }
                 ]
             },
             lastbus_words: {
@@ -75,7 +95,27 @@ class GameModel {
                 scene: 'memory',
                 text: '「彷徨ってるの？」\n\nそう聞かれて、私は「終点まで」と答えました。\n\n「迷子なら、降りちゃだめ。迷宮が深まるだけ」\n「最後まで辿れば、必ず見えてくるものがある」\n\nお礼を言う前に、彼女は次の停留所で、夜に溶けるように降りていった。',
                 choices: [
+                    { text: '「どんな子だった？」', next: 'lastbus_girl' },
+                    { text: '「なぜ途中で降りなかった？」', next: 'lastbus_why' },
                     { text: '「その停留所へ行こう」', next: 'lastbus_route' }
+                ]
+            },
+            lastbus_girl: {
+                id: 'lastbus_girl',
+                scene: 'memory',
+                text: '「マフラーを巻いていて…横顔が、月明かりに溶けていくみたいでした」\n\n「見慣れない顔なのに、笑い方だけ、どこかで見たことがあるんです」\n\n「ずっと昔の…ずっと遠くで」',
+                choices: [
+                    { text: '「停留所へ行こう」', next: 'lastbus_route' },
+                    { text: '「切符をもう一度見せて」', next: 'lastbus_ticket' }
+                ]
+            },
+            lastbus_why: {
+                id: 'lastbus_why',
+                scene: 'memory',
+                text: '「降りたら、全部終わる気がしたんです」\n\n「でも、あの子に『降りちゃだめ』って言われて…\nなぜか、もう少しだけ乗っていようと思えた」\n\n彼女は、そっと胸に手を当てた。',
+                choices: [
+                    { text: '「その子は、どんな子だった？」', next: 'lastbus_girl' },
+                    { text: '「停留所へ行こう」', next: 'lastbus_route' }
                 ]
             },
             lastbus_route: {
@@ -83,7 +123,7 @@ class GameModel {
                 scene: 'exterior',
                 text: '深夜二時。\n私たちは、あの停留所に立っていた。\n\n吐息だけが白く浮かぶ。\n\n時刻表を見ても、０番の路線はどこにもない。',
                 choices: [
-                    { text: '時刻表の裏を調べる', next: 'lastbus_timetable' },
+                    { text: '時刻表を詳しく調べる', next: 'lastbus_timetable' },
                     { text: 'ベンチを調べる', next: 'lastbus_bench' },
                     { text: '耳を澄ます', next: 'lastbus_listen' }
                 ]
@@ -93,7 +133,27 @@ class GameModel {
                 scene: 'deduction',
                 text: '時刻表の裏に、消えかけた文字がある。\n\n『０番線　終点：夜明け』\n\n「路線の名前じゃない…行き先そのものが、時間なんだ」',
                 choices: [
-                    { text: 'ほかの手がかりを探す', next: 'lastbus_bench' }
+                    { text: '夜警に話を聞く', next: 'lastbus_guard' },
+                    { text: 'ベンチを調べる', next: 'lastbus_bench' },
+                    { text: '耳を澄ます', next: 'lastbus_listen' }
+                ]
+            },
+            lastbus_guard: {
+                id: 'lastbus_guard',
+                scene: 'exterior',
+                text: '通りかかった夜警の老人が、懐中電灯を下ろした。\n\n「０番線かい？　十年前に廃止になったよ」\n\n「でもね、たまに見たって人がいるんだ。\n決まって、帰り道をなくした人ばかりさ」',
+                choices: [
+                    { text: '「その人たちは、どうなった？」', next: 'lastbus_guard_more' },
+                    { text: 'ベンチを調べる', next: 'lastbus_bench' }
+                ]
+            },
+            lastbus_guard_more: {
+                id: 'lastbus_guard_more',
+                scene: 'exterior',
+                text: '「みんな、朝になったら少しだけ顔が明るくなってたよ」\n\n老人は笑って、夜の向こうへ歩いていった。\n\n遠くで、エンジンの音がした気がする。',
+                choices: [
+                    { text: '耳を澄ます', next: 'lastbus_listen' },
+                    { text: 'ベンチを調べる', next: 'lastbus_bench' }
                 ]
             },
             lastbus_listen: {
@@ -101,7 +161,8 @@ class GameModel {
                 scene: 'memory',
                 text: '雨音にまじって、遠くからエンジンの音。\n\n7拍と5拍が交互に刻まれる、不思議なリズム。\n\n「メロディが…近づいてくる」',
                 choices: [
-                    { text: '音のする方を見る', next: 'lastbus_arrive' }
+                    { text: '音のする方を見る', next: 'lastbus_arrive' },
+                    { text: '急いでベンチを調べる', next: 'lastbus_bench' }
                 ]
             },
             lastbus_bench: {
@@ -109,7 +170,18 @@ class GameModel {
                 scene: 'exterior',
                 text: 'ベンチの上に、まだ温かいマフラーが置かれている。\n\n「これ…あの子が巻いていたものです」\n\nマフラーの端に、刺繍の文字。\n依頼人と同じイニシャルだった。',
                 choices: [
-                    { text: '「まさか…」', next: 'lastbus_arrive' }
+                    { text: 'マフラーを依頼人に巻いてあげる', next: 'lastbus_scarf' },
+                    { text: '「まさか…」', next: 'lastbus_arrive' },
+                    { text: '時刻表も調べる', next: 'lastbus_timetable' }
+                ]
+            },
+            lastbus_scarf: {
+                id: 'lastbus_scarf',
+                scene: 'memory',
+                text: 'マフラーを巻いた瞬間、彼女の目から涙がこぼれた。\n\n「…この匂い、知ってる。\n子どもの頃、母が編んでくれたマフラーと同じ」\n\nその時、ヘッドライトが私たちを照らした。',
+                choices: [
+                    { text: 'バスの方を見る', next: 'lastbus_arrive' },
+                    { text: '「少女の正体を推理する」', next: 'lastbus_deduce' }
                 ]
             },
             lastbus_arrive: {
@@ -117,8 +189,18 @@ class GameModel {
                 scene: 'exterior',
                 text: 'ヘッドライトが、濡れたアスファルトを照らす。\n\n滑り込んできたのは、鈍色のバス。\n行き先表示には「終点」とだけ。\n\n扉の向こうに、人影はない。\n空いた座席に、かすかな温度だけが残っている。',
                 choices: [
-                    { text: '依頼人と一緒に乗る', next: 'lastbus_solve' },
-                    { text: '「彼女の正体を推理する」', next: 'lastbus_deduce' }
+                    { text: '依頼人と一緒に乗る', next: 'lastbus_ride' },
+                    { text: '「少女の正体を推理する」', next: 'lastbus_deduce' },
+                    { text: '乗らずに見送る', next: 'lastbus_letgo' }
+                ]
+            },
+            lastbus_letgo: {
+                id: 'lastbus_letgo',
+                scene: 'exterior',
+                text: 'バスの扉が、ゆっくり閉まりかける。\n\n依頼人が、私の袖をつかんだ。\n\n「…お願い。今度は、最後まで乗りたいんです」',
+                choices: [
+                    { text: '「行こう」と扉に手をかける', next: 'lastbus_ride' },
+                    { text: '「先に、ひとつだけ確かめたい」', next: 'lastbus_deduce' }
                 ]
             },
             lastbus_deduce: {
@@ -126,13 +208,50 @@ class GameModel {
                 scene: 'deduction',
                 text: '見慣れない顔なのに、懐かしい。\n同じイニシャル。\n行き先は、夜明け。\n\n「あの子は、あの夜のあなたに必要だった誰か。\nそれが誰なのかは…謎のままでいい」',
                 choices: [
-                    { text: 'バスに乗る', next: 'lastbus_solve' }
+                    { text: 'バスに乗る', next: 'lastbus_ride' },
+                    { text: '依頼人に推理を伝える', next: 'lastbus_tell' }
+                ]
+            },
+            lastbus_tell: {
+                id: 'lastbus_tell',
+                scene: 'cafe',
+                text: '「誰だったのか、知りたいですか？」\n\n彼女は少し考えて、首を横に振った。\n\n「…いいえ。知らないままでいい。\nその代わり、終点まで連れていってください」',
+                choices: [
+                    { text: 'バスに乗る', next: 'lastbus_ride' }
+                ]
+            },
+            lastbus_ride: {
+                id: 'lastbus_ride',
+                scene: 'memory',
+                text: 'バスは、誰も知らない路線を走る。\nガラスの向こうで、夜景が滲んで流れていく。\n\n依頼人は窓に額を寄せて、小さく息を吐いた。\n\n空席には、誰かの体温が残っている。',
+                choices: [
+                    { text: '空席に座る', next: 'lastbus_seat' },
+                    { text: '窓の外を見る', next: 'lastbus_window' },
+                    { text: '終点まで静かに待つ', next: 'lastbus_solve' }
+                ]
+            },
+            lastbus_seat: {
+                id: 'lastbus_seat',
+                scene: 'memory',
+                text: '座席の隙間に、小さな紙切れが挟まっていた。\n\n『恐れないで。\nあなたはもう、ひとりで歩ける』\n\n依頼人は、紙切れを胸に当てて目を閉じた。',
+                choices: [
+                    { text: '終点を待つ', next: 'lastbus_solve' },
+                    { text: '窓の外を見る', next: 'lastbus_window' }
+                ]
+            },
+            lastbus_window: {
+                id: 'lastbus_window',
+                scene: 'exterior',
+                text: '窓ガラスに映る依頼人の横顔。\n\nその隣に一瞬だけ、マフラーを巻いた少女の姿が重なって見えた。\n\n瞬きをすると、もう誰もいない。',
+                choices: [
+                    { text: '終点を待つ', next: 'lastbus_solve' },
+                    { text: '空席を調べる', next: 'lastbus_seat' }
                 ]
             },
             lastbus_solve: {
                 id: 'lastbus_solve',
                 scene: 'deduction',
-                text: 'バスは、誰も知らない路線を走る。\nガラスの向こうで、夜景が滲んで流れていく。\n\n終点の停留所。\n扉が開くと、空が白み始めていた。\n\n「…お礼を言えなかったんじゃない。\nもう、ちゃんと受け取っていたんですね」\n\n【CASE SOLVED: 最終バスの魔法】',
+                text: '終点の停留所。\n扉が開くと、空が白み始めていた。\n\n「…お礼を言えなかったんじゃない。\nもう、ちゃんと受け取っていたんですね」\n\n【CASE SOLVED: 最終バスの魔法】',
                 choices: [
                     { text: '【証拠品（楽曲）を再生する】', next: 'ending_lastbus' }
                 ]
@@ -165,7 +284,24 @@ class GameModel {
                 scene: 'exterior',
                 text: '「古い制服を着た、おじいさんだそうです」\n\n「なるほど。この劇場の元支配人かもしれないな」',
                 choices: [
+                    { text: '映写室へ向かう', next: 'hoshi_room' },
+                    { text: '「支配人について詳しく」', next: 'hoshi_manager' }
+                ]
+            },
+            hoshi_manager: {
+                id: 'hoshi_manager',
+                scene: 'cafe',
+                text: '「閉館の日まで、毎晩ひとりで映写機を回していたそうです」\n\n「最後にかけるはずだった映画があったけど、\n結局、誰にも見せられなかったって」\n\n「…その映画を探せば、彼に会えるかもしれない」',
+                choices: [
                     { text: '映写室へ向かう', next: 'hoshi_room' }
+                ]
+            },
+            hoshi_film_light: {
+                id: 'hoshi_film_light',
+                scene: 'memory',
+                text: '非常灯にかざすと、コマの一枚一枚に星が瞬いていた。\n\nそして最後のコマに、小さな手書きの文字。\n\n『いつか、満員の客席で』',
+                choices: [
+                    { text: '映写機のスイッチを入れる', next: 'hoshi_solve' }
                 ]
             },
             hoshi_room: {
@@ -193,7 +329,8 @@ class GameModel {
                 scene: 'memory',
                 text: '鉄の冷たさの中に、人の体温のような温もりを感じる。\n\n「まだ、ここにいるんですね」',
                 choices: [
-                    { text: 'フィルムを探す', next: 'hoshi_film_search' }
+                    { text: 'フィルムを探す', next: 'hoshi_film_search' },
+                    { text: 'レンズを覗く', next: 'hoshi_lens' }
                 ]
             },
             hoshi_lens: {
@@ -201,7 +338,8 @@ class GameModel {
                 scene: 'memory',
                 text: 'レンズの奥に、星空のような光の粒が見えた。\n\nこれはただの光じゃない。想いの輝きだ。',
                 choices: [
-                    { text: 'フィルムを探す', next: 'hoshi_film_search' }
+                    { text: 'フィルムを探す', next: 'hoshi_film_search' },
+                    { text: '本体に触れる', next: 'hoshi_warmth' }
                 ]
             },
             hoshi_search: {
@@ -209,7 +347,8 @@ class GameModel {
                 scene: 'memory',
                 text: '部屋の隅に、古いポスターが貼ってある。\n\n『星降る夜の約束』\n\n主演女優の笑顔が、どこか寂しげだ。\n\n「この映画…結局公開されなかった幻の作品じゃ…」',
                 choices: [
-                    { text: 'フィルムを探す', next: 'hoshi_film_search' }
+                    { text: 'フィルムを探す', next: 'hoshi_film_search' },
+                    { text: '映写機を調べる', next: 'hoshi_projector' }
                 ]
             },
             hoshi_film_search: {
@@ -243,7 +382,8 @@ class GameModel {
                 scene: 'memory',
                 text: '一本のフィルムだけ、埃を被っていない。\nタイトルは『星のフィルム』。\n\n「これだ。幽霊が見たがっていたのは」\n\n私は映写機にフィルムをセットする。',
                 choices: [
-                    { text: '映写機のスイッチを入れる', next: 'hoshi_solve' }
+                    { text: '映写機のスイッチを入れる', next: 'hoshi_solve' },
+                    { text: 'フィルムを光に透かす', next: 'hoshi_film_light' }
                 ]
             },
             hoshi_solve: {
@@ -284,7 +424,8 @@ class GameModel {
                 scene: 'cafe',
                 text: '彼女の瞳は、深い青。\nけれど、焦点がどこにも合っていない。\n\n「この会話も…もう何度目か、わからないんです」',
                 choices: [
-                    { text: '「話を聞かせて」', next: 'reloop_testimony' }
+                    { text: '「話を聞かせて」', next: 'reloop_testimony' },
+                    { text: '首筋の光に目をやる', next: 'reloop_tattoo' }
                 ]
             },
             reloop_tattoo: {
@@ -292,7 +433,27 @@ class GameModel {
                 scene: 'deduction',
                 text: '点滅する青い光。\nよく見ると、それは文字列だった。\n\n『LOOP_COUNT: 99』\n\n「誰かが仕込んだプログラム…？」',
                 choices: [
+                    { text: 'タトゥーにそっと触れる', next: 'reloop_touch' },
+                    { text: '「誰に仕込まれた？」', next: 'reloop_who' },
                     { text: '「証言を聞かせて」', next: 'reloop_testimony' }
+                ]
+            },
+            reloop_touch: {
+                id: 'reloop_touch',
+                scene: 'memory',
+                text: '指先に、静電気のような痺れ。\n\n一瞬、知らない景色が流れ込んできた。\n白い部屋。合わせ鏡。止まった時計。\n\n「今の…私の記憶です」',
+                choices: [
+                    { text: '「その部屋はどこに？」', next: 'reloop_room' },
+                    { text: '「最初から話して」', next: 'reloop_testimony' }
+                ]
+            },
+            reloop_who: {
+                id: 'reloop_who',
+                scene: 'cafe',
+                text: '「…思い出せないんです」\n\n「思い出そうとすると、頭の中で何かが上書きされる。\n消しゴムで、そっと消されるみたいに」\n\n彼女はこめかみを押さえた。',
+                choices: [
+                    { text: '「無理に思い出さなくていい」', next: 'reloop_testimony' },
+                    { text: '「上書きされる前の記憶を探そう」', next: 'reloop_room' }
                 ]
             },
             reloop_testimony: {
@@ -301,7 +462,36 @@ class GameModel {
                 text: '「白い部屋で目が覚めるんです。合わせ鏡の、冷たい部屋」\n\n「時計は午前3時。雨の音がして…」\n\n「そして、また同じ朝が来ない」\n\n彼女は、一言一句同じ言葉を、もう一度繰り返した。',
                 choices: [
                     { text: '「その部屋へ案内して」', next: 'reloop_room' },
-                    { text: '証言の録音を聞き比べる', next: 'reloop_compare' }
+                    { text: '証言の録音を聞き比べる', next: 'reloop_compare' },
+                    { text: '台本にない質問をする', next: 'reloop_question' }
+                ]
+            },
+            reloop_question: {
+                id: 'reloop_question',
+                scene: 'cafe',
+                text: '同じ証言しか返ってこないなら、\n違う質問をすればいい。\n\n彼女は、少しだけ戸惑った顔をした。',
+                choices: [
+                    { text: '「好きな曲は？」', next: 'reloop_song' },
+                    { text: '「最初の夜のことを覚えてる？」', next: 'reloop_first' },
+                    { text: 'やはり証言を聞き比べる', next: 'reloop_compare' }
+                ]
+            },
+            reloop_song: {
+                id: 'reloop_song',
+                scene: 'memory',
+                text: '「好きな…曲…」\n\n言葉が出てこない。\nけれど、彼女は無意識にハミングを始めた。\n\n証言とはまるで違う、明るいメロディ。\n「プログラムにない旋律だ」',
+                choices: [
+                    { text: 'そのメロディを録音する', next: 'reloop_compare' },
+                    { text: '「部屋へ行こう」', next: 'reloop_room' }
+                ]
+            },
+            reloop_first: {
+                id: 'reloop_first',
+                scene: 'memory',
+                text: '「最初の夜…」\n\n「誰かと、約束をしていた気がします。\n『明日の朝、一緒に外へ出よう』って」\n\n「でも、その明日が…来なかった」',
+                choices: [
+                    { text: '「その約束を果たしに行こう」', next: 'reloop_room' },
+                    { text: '証言を聞き比べる', next: 'reloop_compare' }
                 ]
             },
             reloop_compare: {
@@ -309,7 +499,17 @@ class GameModel {
                 scene: 'deduction',
                 text: '99回分の証言を、ビートに重ねて聞き比べる。\n\n同じシーン。同じセリフ。同じ恐怖。\n\n…いや。\n100回目だけ、言葉と言葉の間が、コンマ2秒ずれている。',
                 choices: [
-                    { text: '「ズレた瞬間を探そう」', next: 'reloop_room' }
+                    { text: 'ズレの直前を拡大する', next: 'reloop_zoom' },
+                    { text: '「ズレた瞬間を探しに行こう」', next: 'reloop_room' },
+                    { text: '彼女に別の質問をする', next: 'reloop_question' }
+                ]
+            },
+            reloop_zoom: {
+                id: 'reloop_zoom',
+                scene: 'deduction',
+                text: 'コンマ2秒の隙間。\n音量を上げると、そこには小さな息づかい。\n\n…すすり泣きだった。\n\n「プログラムが止めきれなかった、本当の声だ」',
+                choices: [
+                    { text: '白い部屋へ向かう', next: 'reloop_room' }
                 ]
             },
             reloop_room: {
@@ -327,7 +527,18 @@ class GameModel {
                 scene: 'deduction',
                 text: '鏡に映る彼女は、99人。\n全員が、同じ顔で微笑んでいる。\n\nただひとつ、奥の鏡の彼女だけが――\n泣いていた。',
                 choices: [
-                    { text: '「あれが本当のあなただ」', next: 'reloop_tear' }
+                    { text: '「あれが本当のあなただ」', next: 'reloop_tear' },
+                    { text: '手前の鏡を割る', next: 'reloop_wrong_mirror' },
+                    { text: '時計も調べる', next: 'reloop_clock' }
+                ]
+            },
+            reloop_wrong_mirror: {
+                id: 'reloop_wrong_mirror',
+                scene: 'deduction',
+                text: 'ガシャン――\n\n割れた鏡は、一瞬で元に戻った。\nタトゥーの数字がひとつ増える。\n\n『LOOP_COUNT: 100』\n\n「…力ずくじゃ、ループは止まらない」',
+                choices: [
+                    { text: 'もう一度、鏡をよく見る', next: 'reloop_mirror' },
+                    { text: '雨音に耳を澄ます', next: 'reloop_rain' }
                 ]
             },
             reloop_clock: {
@@ -335,7 +546,18 @@ class GameModel {
                 scene: 'deduction',
                 text: '時計の裏に、上書きされたデータの痕跡。\n\n『記憶：削除済み』\n『証言：固定』\n\n「嘘のルールで、本当の記憶を沈めているのか」',
                 choices: [
-                    { text: '鏡を調べる', next: 'reloop_mirror' }
+                    { text: '針を無理やり進める', next: 'reloop_hand' },
+                    { text: '鏡を調べる', next: 'reloop_mirror' },
+                    { text: '雨音に耳を澄ます', next: 'reloop_rain' }
+                ]
+            },
+            reloop_hand: {
+                id: 'reloop_hand',
+                scene: 'deduction',
+                text: '針を押すと、指の下でカチリと音がした。\n\n…そして、元の位置へ跳ね返る。\n\n「時計を動かす鍵は、時計の中にはない」',
+                choices: [
+                    { text: '鏡を調べる', next: 'reloop_mirror' },
+                    { text: '雨音に耳を澄ます', next: 'reloop_rain' }
                 ]
             },
             reloop_rain: {
@@ -343,7 +565,9 @@ class GameModel {
                 scene: 'memory',
                 text: '雨音のループ。\nその中に、かすかに別の音がまじる。\n\n「誰か…止めて」\n\n震える声。プログラムには書けない、彼女の本音だった。',
                 choices: [
-                    { text: '声のする鏡へ向かう', next: 'reloop_tear' }
+                    { text: '声のする鏡へ向かう', next: 'reloop_tear' },
+                    { text: '鏡を確かめる', next: 'reloop_mirror' },
+                    { text: '時計を確かめる', next: 'reloop_clock' }
                 ]
             },
             reloop_tear: {
@@ -351,7 +575,26 @@ class GameModel {
                 scene: 'memory',
                 text: '彼女の頬を、一筋の涙が伝う。\n\n計算外の軌道。\nプログラムには書けない、ソウルの証拠。\n\nタトゥーの文字が乱れる。\n『LOOP_COUNT: ERROR』',
                 choices: [
-                    { text: '「この手で鎖を断ち切る」', next: 'reloop_solve' }
+                    { text: '「この手で鎖を断ち切る」', next: 'reloop_solve' },
+                    { text: 'あのメロディを口ずさむ', next: 'reloop_hum' },
+                    { text: '涙をそっと拭う', next: 'reloop_wipe' }
+                ]
+            },
+            reloop_hum: {
+                id: 'reloop_hum',
+                scene: 'memory',
+                text: '私が口ずさむと、彼女の唇も動き出した。\n\n二つの声が重なり、白い部屋に響く。\n鏡の中の99人が、ひとりずつ消えていく。\n\n「…思い出した。これ、約束の朝に歌うはずだった曲」',
+                choices: [
+                    { text: '奥の鏡へ手を伸ばす', next: 'reloop_solve' }
+                ]
+            },
+            reloop_wipe: {
+                id: 'reloop_wipe',
+                scene: 'cafe',
+                text: '指先で涙を拭うと、彼女は小さく笑った。\n\n「…泣いたの、いつぶりだろう」\n\n「怖いけど、もう同じ夜には戻りたくない」',
+                choices: [
+                    { text: '「一緒に出よう」', next: 'reloop_solve' },
+                    { text: 'あのメロディを口ずさむ', next: 'reloop_hum' }
                 ]
             },
             reloop_solve: {
