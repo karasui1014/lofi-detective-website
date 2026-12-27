@@ -190,17 +190,58 @@ function renderResults(d) {
 // Recommendations
 // ---------------------------------------------------------------------------
 
-// パーソナルカラーシーズンのECサイト向けタグ
-const SEASON_LABEL = { spring: "イエベ春", summer: "ブルベ夏", autumn: "イエベ秋", winter: "ブルベ冬" };
-// 以下のショップはパーソナルカラータグを商品に付けない傾向があるため、シーズン語を付加しない
-const NO_SEASON_SHOPS = new Set(["uniqlo", "wear"]);
+// ZOZOTOWN のWeb検索はキーワードを Shift_JIS で受け取る。UTF-8 で送ると文字化けする。
+// https://techblog.zozo.com/entry/create-zozo-url-generator
+// ブラウザには Shift_JIS のエンコーダーが無いので、デコーダーから逆引き表を作る。
+let sjisTable = null;
+function buildSjisTable() {
+  const decoder = new TextDecoder("shift_jis");
+  const table = new Map();
+  for (let hi = 0x81; hi <= 0xfc; hi++) {
+    // 0xA0〜0xDF は2バイト文字の先頭に来ない。0xED/0xEE は 0xFA 以降と重複する漢字
+    if ((hi >= 0xa0 && hi <= 0xdf) || hi === 0xed || hi === 0xee) continue;
+    for (let lo = 0x40; lo <= 0xfc; lo++) {
+      const ch = decoder.decode(Uint8Array.of(hi, lo));
+      if (ch.length === 1 && ch !== "\uFFFD" && !table.has(ch)) table.set(ch, [hi, lo]);
+    }
+  }
+  return table;
+}
 
-// 常に確実に動く大手プラットフォーム
+function encodeShiftJis(text) {
+  if (!sjisTable) sjisTable = buildSjisTable();
+  // NFKC で全角英数・半角カナ・全角スペースをそろえてから変換。表せない文字は空白にする
+  return [...text.normalize("NFKC")].map((ch) => {
+    if (ch <= "\x7F") return encodeURIComponent(ch);
+    const bytes = sjisTable.get(ch);
+    return bytes ? bytes.map((b) => "%" + b.toString(16).toUpperCase()).join("") : "%20";
+  }).join("").replace(/(?:%20)+/g, "+");
+}
+
+function zozoUrl(q) {
+  return `https://zozo.jp/search/?sex=women&p_keyv=${encodeShiftJis(q)}`;
+}
+
+// 楽天の検索URLは /search/mall/キーワード/ジャンル番号/ の形（UTF-8、語の区切りは +）。
+// 靴・バッグ・アクセサリーは「レディースファッション」(100371) に含まれないため、
+// 番号を付けずに「レディース」を足して探す。
+const RAKUTEN_CLOTHING = new Set(["トップス", "ボトムス", "ワンピース", "アウター"]);
+function rakutenUrl(q, item) {
+  const isClothing = RAKUTEN_CLOTHING.has(item.category);
+  const kw = (isClothing ? q : `${q} レディース`).replace(/\//g, " ");
+  const path = encodeURIComponent(kw).replace(/%20/g, "+");
+  return `https://search.rakuten.co.jp/search/mall/${path}/${isClothing ? "100371/" : ""}`;
+}
+
+// サイト内検索のURLが公開情報で確認できない店は、Google画像検索をその店だけに絞って使う
+function googleSiteImages(domain, q) {
+  return `https://www.google.com/search?udm=2&q=${encodeURIComponent(`site:${domain} ${q}`)}`;
+}
+
+// 大手プラットフォーム
 const CORE_SHOPS = [
-  { id: "zozo",    name: "ZOZOTOWN",
-    url: (q) => `https://zozo.jp/search/?p_keyv=${encodeURIComponent(q + " レディース")}` },
-  { id: "rakuten", name: "楽天ファッション",
-    url: (q) => `https://search.rakuten.co.jp/search/mall/?sitem=${encodeURIComponent(q + " レディース")}&g=216879` },
+  { id: "zozo",    name: "ZOZOTOWN",       url: zozoUrl },
+  { id: "rakuten", name: "楽天ファッション", url: rakutenUrl },
   { id: "gshop",   name: "Googleショッピング",
     url: (q) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q + " レディース")}` },
   { id: "amazon",  name: "Amazon",
@@ -212,35 +253,35 @@ const CORE_SHOPS = [
   { id: "mercari", name: "メルカリ",
     url: (q) => `https://jp.mercari.com/search?keyword=${encodeURIComponent(q + " レディース")}` },
   { id: "wear",    name: "WEAR",
-    url: (q) => `https://wear.jp/search/coordinate/?q=${encodeURIComponent(q)}` },
+    url: (q) => googleSiteImages("wear.jp", q) },
 ];
 
-// 年代別・有名ブランド（ZOZOTOWNで「ブランド名 キーワード」検索）
+// 年代別・有名ブランド。検索キーワードになるので、表記はZOZOTOWNでの表記に合わせる
 const AGE_BRANDS = {
   "10s": ["GU", "WEGO", "SHEIN", "earth music&ecology", "GRL"],
-  "20s": ["BEAMS", "SNIDEL", "UNITED ARROWS", "nano・universe", "JILL STUART"],
+  "20s": ["BEAMS", "SNIDEL", "UNITED ARROWS", "NANO universe", "JILL STUART"],
   "30s": ["IENA", "TOMORROWLAND", "Plage", "UNITED ARROWS", "Theory",
-          "Spick and Span", "Deuxieme Classe", "Journal Standard"],
+          "Spick & Span", "Deuxieme Classe", "JOURNAL STANDARD"],
   "40s": ["23区", "UNTITLED", "組曲", "INDIVI", "ef-de",
-          "ICB", "Anayi", "DoCLASSE"],
+          "ICB", "ANAYI", "DoCLASSE"],
+};
+
+// ZOZOTOWNに新品の取り扱いが見当たらないブランドは、別の検索先を開く
+const NON_ZOZO_BRANDS = {
+  "GU":     (q) => `https://www.gu-global.com/jp/ja/search?q=${encodeURIComponent(q)}`,
+  "SHEIN":  (q) => `https://jp.shein.com/pdsearch/${encodeURIComponent(q)}/`,
+  "GRL":    (q) => googleSiteImages("grail.bz", q),
+  "Theory": (q) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(`Theory ${q} レディース`)}`,
 };
 
 const shopFilter = { age: "20s" };
 
-// アイテムキーワードにパーソナルカラーシーズンを付加する（ECサイトの商品タイトルに多いため精度向上）
-function enrichKeyword(rawQ, shopId) {
-  if (NO_SEASON_SHOPS.has(shopId)) return rawQ;
-  const season = state.diagnosis?.personalColor?.season;
-  const label = season ? SEASON_LABEL[season] : "";
-  return label ? `${label} ${rawQ}` : rawQ;
-}
-
 function selectShops(age) {
-  // 年代に合う有名ブランドを5社、ZOZOTOWNでのブランド検索リンクとして追加
+  // 大手プラットフォームに、年代に合う有名ブランドの検索リンクを足す
   const brandShops = (AGE_BRANDS[age] || AGE_BRANDS["20s"]).map((name) => ({
     id: "brand",
     name,
-    url: (q) => `https://zozo.jp/search/?p_keyv=${encodeURIComponent(name + " " + q + " レディース")}`,
+    url: NON_ZOZO_BRANDS[name] || ((q) => zozoUrl(`${name} ${q}`)),
   }));
 
   return [...CORE_SHOPS, ...brandShops];
@@ -254,8 +295,9 @@ function shopButton(label, href, recommended = false) {
   return a;
 }
 
-// UNIQLO / WEAR / Mercari など短いキーワードを好むショップ
-const SHORT_KW_SHOPS = new Set(["uniqlo", "wear", "mercari"]);
+// 短いキーワード（色 + カテゴリ）で探すショップ。すべての語を含む商品だけが出る検索が多く、
+// ブランド名を足すリンクは語数が増えると0件になりやすい
+const SHORT_KW_SHOPS = new Set(["uniqlo", "wear", "mercari", "brand"]);
 
 // バウンディングボックスからアイテム部分を切り抜いたキャンバスを返す
 // bb が無い/無効なら画像全体を返す
@@ -589,12 +631,11 @@ function renderExtractedItems(items) {
       btns.innerHTML = "";
       btns.appendChild(lensSearchButton(item));
       shops.forEach((s) => {
-        const baseQ = SHORT_KW_SHOPS.has(s.id)
+        const q = SHORT_KW_SHOPS.has(s.id)
           ? (item.searchKeywordShort || activeQ)
           : activeQ;
-        const q = enrichKeyword(baseQ, s.id || "");
         const isRec = s.id === "gshop" || s.id === "zozo";
-        btns.appendChild(shopButton(s.name, s.url(q), isRec));
+        btns.appendChild(shopButton(s.name, s.url(q, item), isRec));
       });
     }
 
