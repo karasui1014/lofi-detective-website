@@ -56,7 +56,7 @@ const YOMI = (function () {
   const m = new Map();
   const toks = YOMI_SRC.split(/\s+/);
   for (const w of toks) { const k = w.match(/^([一-鿿々]+(?:り|じ)?)([ぁ-ん]+)$/); if (k) m.set(k[1], k[2]); }
-  m.set('灯り', 'あかり'); m.set('閉じ', 'とじ');
+  m.set('灯り', 'あかり'); m.set('閉じ', 'とじ'); m.set('一つ', 'ひとつ'); m.set('二つ', 'ふたつ');
   return m;
 })();
 const YOMI_MAX = 3;
@@ -129,6 +129,8 @@ function lev(a, b) {
   for (let i = 1; i <= a.length; i++) { let d = p[0]; p[0] = i; for (let j = 1; j <= n; j++) { const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, d + (a[i - 1] === b[j - 1] ? 0 : 1)); d = t; } }
   return p[n];
 }
+// 日本語として聴いている AI が、かけ声の英語を書くときの形。くらべるためだけに使い、字幕の文字は変えない
+const INTERJ = { oh: 'おー おお', ah: 'あー ああ', yeah: 'いえー いえい', hey: 'へい へー', baby: 'べいびー べいべー', hello: 'はろー', wow: 'わお', no: 'のー', go: 'ごー', hi: 'はい', bye: 'ばい', la: 'ら', woo: 'うー' };
 const _sim = new Map();
 /** 2つの単位の近さ 0〜1。0 は「別のもの」 */
 function sim(a, b) {
@@ -281,6 +283,11 @@ function wakeAt(words, islands) {
     }
   }
 }
+/**
+ * 「Oh」だけの行を聴き直すと、AI が1語を 34.0〜45.0秒 のように、まわりの無音ごと1つにして返すことがある。後ろに続く語もないので、
+ * 語の終わりはあてにならない（いつもの「終わりの少し手前」に置くと9秒おくれる）。声が最初に立ち上がった所に置き、「確か」とは言わない。
+ */
+function lostWord(w, pv, nx) { return (w.e - w.s > 3 || (w.over && w.e - w.s > 1.5)) && (!pv || w.s - pv.e > 0.28) && (!nx || nx.s - w.e > 1); }
 function buildHeard(chunks, opt) {
   const words = []; let text = ''; if (!opt.exact) chunks = dropSlips(dropLoops(chunks || []));
   let ix = -1; for (const c of chunks || []) { ix++;
@@ -288,13 +295,17 @@ function buildHeard(chunks, opt) {
     if (typeof e !== 'number' || !isFinite(e) || e < s) e = s;
     const t = String(c.text || ''); if (!t) continue;
     if (opt.duration && s > opt.duration + 0.05) continue;   // 曲が終わったあとの時刻は AI の見失い
-    words.push({ ix: ix, s: s, e: e, a: text.length, b: text.length + t.length, m: 0, bad: !!c.bad, line: !!c.line, edge: !!c.edge }); text += t;
+    const over = !!opt.duration && e > opt.duration + 0.3; if (over && !opt.exact) e = Math.max(s, opt.duration);   // 聴かせた区間より後ろまで続く語は、AI が終わりを見失っている
+    if (!opt.exact && /[a-z]$/.test(text) && /^[A-Z]/.test(t)) text += ' ';   // 「F・ore・ver・F・ore・ver」が forever 2回でなく1つの長い単語にならないように切る
+    words.push({ ix: ix, s: s, e: e, a: text.length, b: text.length + t.length, m: 0, bad: !!c.bad, line: !!c.line, edge: !!c.edge, over: over }); text += t;
   }
   const units = toUnits(text), out = [];
   let wi = 0; const own = units.map(u => { while (wi < words.length - 1 && words[wi].b <= u.i) wi++; return wi; });
   units.forEach((u, k) => { words[own[k]].m += u.m; });
   if (opt.wordLevel && !opt.exact) for (let i = 0; i < words.length; i++) {
-    const w = words[i]; w.raw = w.s; w.s = fixWordStart(w, opt.env, words.slice(i + 1, i + 5)); w.moved = w.s - w.raw > 0.15;
+    const w = words[i], nx = words[i + 1]; w.raw = w.s; w.lost = lostWord(w, words[i - 1], nx);
+    if (w.lost) { const st = opt.env ? shortStarts(opt.env, Math.max(0, w.s - 0.3), w.e) : []; if (st.length) w.s = Math.max(w.s, st[0]); w.moved = true; continue; }
+    w.s = fixWordStart(w, opt.env, words.slice(i + 1, i + 5)); w.moved = w.s - w.raw > 0.15;
   }
   if (!opt.exact && opt.islands) wakeAt(words, opt.islands);
   // 長さ0の語が続く所は、AI が時刻を見失った所。時刻は使うが「確か」とは数えない
@@ -302,7 +313,7 @@ function buildHeard(chunks, opt) {
   const seen = {};
   units.forEach((u, k) => {
     const w = words[own[k]], done = seen[own[k]] || 0, tot = w.m || 1, sp = w.e - w.s;
-    out.push(Object.assign({}, u, { t: w.s + sp * done / tot, te: w.s + sp * Math.min(1, (done + u.m) / tot), head: done === 0, word: own[k], ix: w.ix, bad: w.bad, line: w.line, edge: w.edge && done === 0 }));
+    out.push(Object.assign({}, u, { t: w.s + sp * done / tot, te: w.s + sp * Math.min(1, (done + u.m) / tot), head: done === 0, word: own[k], ix: w.ix, bad: w.bad, line: w.line, edge: w.edge && done === 0, lost: !!w.lost, pull: done === 0 && w.raw != null ? w.s - w.raw : 0 }));
     seen[own[k]] = done + u.m;
   });
   for (let k = 0; k < out.length; k++) {   // 句の頭（前に間がある）か
@@ -347,6 +358,30 @@ function giveBack(pr, k, place, U, A, L) {
 }
 /** 行の頭が「いけよ いけよ」のように同じ言葉の2回くり返しなら、その1回ぶんの長さ */
 function twice(u) { for (let n = 2; n * 2 < u.length; n++) { let i = 0; while (i < n && u[i].s === u[n + i].s) i++; if (i === n) return n; } return 0; }
+/**
+ * 「Higher, higher 雲の高さまで」のように英語で始まる行の、歌い出しを探す。
+ * 日本語として聴いている AI は、頭の英語を「ハイヤー」「早い早い」のように書いたり、書きもらしたりする。歌詞とは照らし合わせられないので、
+ * 放っておくと日本語が聞こえた所が行の頭になり、2秒近くおくれる。前の行の終わりから、照らし合わせられた所までの間にある声を、英語の部分とみなす。
+ * j0:照らし合わせられた最初の番号 / prevJ:前の行が使った最後の番号 / whole:前の行は終わりまで聞き取れているか / miss:聞き取れなかった頭の拍数
+ */
+function latinHead(A, j0, prevJ, prevEnd, whole, miss, env) {
+  const t0 = A[j0].t, far = t0 - (miss * 0.35 + 1.2), near = t0 - miss * 0.05; let i = j0;   // 英語は伸ばして歌うことも、歌詞より1回多く歌うこともあるので、長めに見る
+  while (i - 1 > prevJ && A[i - 1].t >= prevEnd - 0.05 && A[i].t - A[i - 1].te < 1.2) i--;
+  const run = []; for (let j = i; j < j0; j++) if (A[j].t >= far && A[j].t <= near && !/^[ーっんぁぃぅぇぉゃゅょ]$/.test(A[j].s) && (A[j].phrase || (j === i && whole))) run.push(A[j]);
+  if (run.length) {   // 前の行が終わりまで聞き取れていれば、残りの声はぜんぶこの行のもの。そうでなければ前の行の終わりがまじるので、英語の長さに合う句の頭を選ぶ
+    const want = t0 - miss * 0.3, x = whole ? run[0] : run.reduce((p, q) => Math.abs(q.t - want) < Math.abs(p.t - want) ? q : p);
+    return { t: x.t, sure: !x.edge && !x.bad && (whole || run.length === 1) };
+  }
+  const st = env ? shortStarts(env, Math.max(0, prevEnd - 0.1, far), t0).filter(t => t <= near) : [];   // 何も書かれていなければ、声の立ち上がりまで戻す。「確か」とは言わない
+  return st.length ? { t: st[0], sure: false } : null;
+}
+/** 「Higher, higher」と書いてあっても、3回歌うことがある。AI がぜんぶ聞き取っていると歌詞は後ろの2回に当たるので、続いている同じ言葉の頭まで戻す */
+function latinRepeat(u, A, j, prevJ, prevEnd) {
+  while (j - 1 > prevJ && A[j - 1].lat && A[j - 1].s.length > 1 && !A[j - 1].edge && sim(u[0], A[j - 1]) >= 0.75 && A[j - 1].t >= prevEnd - 0.05 && A[j].t - A[j - 1].te < 1) j--;
+  return j;
+}
+/** 前の行の終わりと次の行の頭が同じ英語か（「言えない forever」→「Forever ここに」）。重なっている単語の数 */
+function sameJoint(p, u) { for (let n = Math.min(4, p.length, u.length); n > 0; n--) { let i = 0; while (i < n && u[i].lat && p[p.length - n + i].lat && sim(p[p.length - n + i], u[i]) >= 0.75) i++; if (i === n) return n; } return 0; }
 /** 決まった範囲の中で、どの文字がどの文字に当たったか */
 function pairUp(u, A, a, b) {
   const m = u.length, n = b - a, W = n + 1, H = new Float32Array((m + 1) * W), D = new Uint8Array((m + 1) * W);
@@ -377,9 +412,22 @@ const WHY = {
   gap: '同じ歌詞のほかの所とくらべて、前の行からの間が長すぎます。別のくり返しの時刻かもしれません',
   alone: '前の行から間が空きすぎています。その間にも声が聞こえるので、時刻がちがうかもしれません',
   mono: '同じ音のくり返しは、AIが回数を数えまちがえやすい行です',
+  joint: '前の行の終わりと同じ言葉で始まるので、前の行の時刻と取り違えているかもしれません',
   mark: '記号だけの行なので、前後の行から時刻を置きました',
 };
 
+/**
+ * 「Oh」「Yeah」だけの行は、日本語として聴いている AI が「おー」「いえー」と書くので、英語のままくらべると見つからず、
+ * 次に出てくる Oh まで飛んで、あいだの行もいっしょにずれてしまう。英語で書かれた所がなければ、かなの形で探す（句の頭だけ）。
+ */
+function kanaLine(u, A) {
+  if (!u.length || u.length > 3 || !u.every(x => x.lat && INTERJ[x.s]) || A.some(x => x.lat && u.some(y => sim(x, y) >= 0.75))) return null;
+  for (let v = 0; v < 2; v++) {
+    const k = []; for (const x of u) { const w = INTERJ[x.s].split(' '), s = Array.from(w[Math.min(v, w.length - 1)]); s.forEach(c => k.push({ s: c, lat: false, w: x.w / s.length, m: x.m / s.length, i: x.i, e: x.e, kana: true })); }
+    for (let j = 0; j + k.length <= A.length; j++) if (A[j].phrase && k.every((x, i) => A[j + i].s === x.s)) return k;
+  }
+  return null;
+}
 /**
  * 歌詞の行に時刻を付ける。
  * @param {string[]} lines 歌詞の行（空行やタグの行は '' ）
@@ -394,6 +442,7 @@ function alignLines(lines, chunks, opt) {
   lines.forEach((t, i) => { const u = toUnits(t); if (u.length) { idx.push(i); U.push(u); } });
   const N = idx.length; if (!N) return { lines: res, ok: 0, check: 0, total: 0, verdict: 'bad', heard: 0, heads: [] };
   const A = buildHeard(chunks, { wordLevel: wordLevel, exact: exact, env: opt.env, islands: opt.islands, duration: opt.duration }), n = A.length; A.strict = !exact;
+  if (!exact) U.forEach((u, k) => { const v = kanaLine(u, A); if (v) U[k] = v; });
   const blankBefore = idx.map((x, k) => k === 0 || x - idx[k - 1] > 1);
   const lock = idx.map(x => typeof locked[x] === 'number' ? locked[x] : null);
   const loB = new Array(N).fill(-Infinity), hiB = new Array(N).fill(Infinity);   // 手で決めた行の前後関係は必ず守る
@@ -450,6 +499,21 @@ function alignLines(lines, chunks, opt) {
       if (bk != null && bk < a[1] && bc < 0.35 + 0.05 * miss) { t = A[bk].t; sure = (A[bk].phrase || miss <= 2.5) && !(miss > 2.5 && q.ratio < 0.6); }   // 頭も中身もあまり聞き取れていない行は「確か」と言わない
       else { t = bk === a[1] && A[a[1]].phrase && miss <= 1.2 ? t : Math.max(prevEnd, pred, 0); sure = miss <= 1.2; }
     }
+    if (!exact && u[0].lat) {
+      const q0 = k ? L[k - 1] : null, whole = q0 && q0.z ? q0.z[0] === U[k - 1].length - 1 : k <= 1 && !!opt.clean;
+      // 前の行の終わりが同じ英語で、それがまだ聞き取れていなければ、最初の1回ぶんは前の行のもの。そこまでは戻さない
+      const same = q0 && q0.z && !whole ? sameJoint(U[k - 1], u) : 0, pEnd = same ? Math.max(prevEnd, A[q0.z[1]].te + sumM(U[k - 1], q0.z[0] + 1) * Math.min(rate, 0.3)) : prevEnd;
+      if (miss > 0) {
+        const h = latinHead(A, a[1], prevJ, pEnd, whole, miss, opt.env); let g = 0; while (g < a[0] && u[g].lat) g++;
+        // 英語のあとの日本語も聞き取れていないのに、戻れたのがその日本語のぶんだけなら、英語の歌い出しはもっと前にある
+        const short = h && sumM(u, g, a[0]) > 0 && A[a[1]].t - h.t < sumM(u, g, a[0]) * Math.min(gRate, 0.25) + 0.15;
+        if (h) { t = h.t; sure = h.sure && !short && !same && (!!(q0 && q0.z) || q.ratio >= 0.65); } else sure = false;   // 前の行の裏づけがなく、残りの聞き取りもあやしいときは「確か」と言わない
+      }
+      else { const j = latinRepeat(u, A, a[1], prevJ, pEnd); if (j < a[1]) t = A[j].t; }
+    }
+    // 終わりを見失った語・かなで見つけたかけ声は「確か」と言わない。1語だけの行は、その語が大きく引きのばされていて、置いた所で歌っていないときも
+    if (A[a[1]].lost || u[0].kana) sure = false;
+    if (u.length === 1 && A[a[1]].pull > 0.8 && (opt.islands ? !opt.islands.some(x => t > x.s - 0.15 && t < x.e) : A[a[1]].pull > 1.5)) sure = false;
     // 最初の1語だけが次の語から遠く離れているのは、AI がその語の時刻を取り違えたしるし（別の言葉の歌のあとで起きやすい）
     if (!exact && miss <= 0 && q.pr.length > 2) {
       let g = 0; while (g + 1 < q.pr.length && A[q.pr[g + 1][1]].t - A[q.pr[g][1]].te < (A[a[1]].edge ? 0.35 : Math.max(0.7, gRate * 4))) g++;
@@ -516,7 +580,7 @@ function alignLines(lines, chunks, opt) {
     if (t < pv + 0.12) { if (!q.locked) t = pv + 0.12; if (!exact && q.conf === 'ok' && pv - q.t > 0.4) { q.conf = 'check'; q.why = 'pace'; } }
     pv = t; const d = t - q.t; q.t = t;
     const nx = L[k + 1] ? L[k + 1].t : dur; q.end = Math.max(t + 0.2, Math.min(q.end, isFinite(nx) ? Math.max(nx, t + 0.2) : q.end));
-    res[idx[k]] = { t: +t.toFixed(3), tEnd: +q.end.toFixed(3), conf: q.conf, why: q.why ? WHY[q.why] : null, code: q.why, guess: !!q.guess, locked: !!q.locked, span: exact && q.pr ? [A[q.pr[0][1]].ix, A[q.pr[q.pr.length - 1][1]].ix] : undefined, ratio: q.ratio == null ? 0 : +q.ratio.toFixed(2), ct: q.pr ? charTimes(lines[idx[k]], U[k], q.pr, A, t, q.end, d) : null };
+    res[idx[k]] = { t: +t.toFixed(3), tEnd: +q.end.toFixed(3), conf: q.conf, why: q.why ? WHY[q.why] : null, code: q.why, guess: !!q.guess, locked: !!q.locked, span: exact && q.pr ? [A[q.pr[0][1]].ix, A[q.pr[q.pr.length - 1][1]].ix] : undefined, ratio: q.ratio == null ? 0 : +q.ratio.toFixed(2), upTo: q.z ? [q.z[0], +A[q.z[1]].t.toFixed(2), +A[q.z[1]].te.toFixed(2)] : null, ct: q.pr ? charTimes(lines[idx[k]], U[k], q.pr, A, t, q.end, d) : null };
   }
   let ok = 0, heard = 0; res.forEach(r => { if (r) { if (r.conf === 'ok') ok++; if (!r.guess && !r.locked) heard++; } });
   const share = ok / N;
@@ -673,12 +737,15 @@ function planRetries(lines, result, mainLang, dur, heardAt, islands, env) {
 function mergeRetry(lines, result, win, chunks, opt) {
   // 1つ前の行の終わりが区間に入っているなら、その行もいっしょに当てはめる（前の行の終わりの音を、次の行の頭と取り違えない）
   let bf = win.lines[0] - 1; while (bf >= 0 && !result.lines[bf]) bf--; if (bf >= 0 && (result.lines[bf].guess || result.lines[bf].tEnd < win.from + 0.2)) bf = -1;
+  let pv = win.lines[0] - 1; while (pv >= 0 && !result.lines[pv]) pv--; const clean = pv >= 0 && !result.lines[pv].guess && result.lines[pv].tEnd < win.from + 0.6;   // 前の行は、この区間のほぼ手前で終わっている：区間の頭の声は、この行のもの
   const sub = lines.map((t, i) => i === bf || win.lines.indexOf(i) >= 0 ? t : ''), cs = (chunks || []).map((c, i) => ({ text: c.text, edge: i === 0 && win.from > 0 && c.timestamp[0] < 0.06, timestamp: [c.timestamp[0] + win.from, (c.timestamp[1] == null ? c.timestamp[0] : c.timestamp[1]) + win.from] }));
-  const r = alignLines(sub, cs, Object.assign({}, opt, { locked: null, duration: win.to, rate: result.rate })); let n = 0; const R = result.lines.map(x => x && Object.assign({}, x));
+  const r = alignLines(sub, cs, Object.assign({}, opt, { locked: null, duration: win.to, rate: result.rate, clean: clean })); let n = 0; const R = result.lines.map(x => x && Object.assign({}, x));
   const edge = win.from > 0 ? win.from + 0.1 : -1, heads = (result.heads || []).filter(t => t < win.from + 0.3 || t > win.to - 0.3).concat(r.heads.filter(t => t > edge)).sort((x, y) => x - y);
   for (const i of win.lines) {
     const a = R[i], b = r.lines[i]; if (!b || b.guess) continue;
     const p = prevT(R, i), q = nextT(R, i);
+    // 別の言葉として聴き直すと、AI は前の行の終わりを「I love you」と聞きちがえることがある。前の行をまだ歌っている間に始まる答えは使わない
+    if (win.alt && pv >= 0 && i === win.lines[0] && !result.lines[pv].guess && b.t < result.lines[pv].tEnd - 0.5) continue;
     if ((b.conf === 'ok' || (b.ratio >= 0.4 && b.ratio > a.ratio + 0.15)) && b.t > p && b.t < q) { R[i] = b; n++; }
   }
   return finish(R, n, lines, Object.assign({}, opt, { rate: result.rate, heads: heads }));
@@ -749,6 +816,21 @@ function doubtGaps(R, lines, opt) {
     if (v - need > 3) for (let q = k; q < ids.length && !R[ids[q]].guess && (q === k || later(q)); q++) bad(q, 'alone');
   }
 }
+/**
+ * 「ふたりの影が I love you」の次が「I love you」のとき、AI が1回しか書かないと、前の行の終わりの声に次の行が当たって2秒近く早く出る。
+ * 前の行の「I love you」がまだ聞き取れていないのに、そのすぐ後ろで始まっている行は、次に声が立ち上がる所へ移し、「確か」とは言わない。
+ */
+function doubtJoint(R, lines, opt) {
+  const ids = R.map((r, i) => i).filter(i => R[i]), rate = Math.min(0.3, opt.rate || 0.16);
+  for (let k = 1; k < ids.length; k++) {
+    const p = R[ids[k - 1]], r = R[ids[k]]; if (p.guess || r.guess || r.locked || !p.upTo || !r.upTo) continue;
+    const pu = toUnits(lines[ids[k - 1]]), n = sameJoint(pu, toUnits(lines[ids[k]])); if (!n) continue;
+    const left = sumM(pu, p.upTo[0] + 1), done = p.upTo[0] >= pu.length - n, end = done ? p.upTo[1] + 0.2 : p.upTo[2] + Math.max(0.5, left * rate * 0.8); if (r.t >= end) continue;
+    const own = sumM(toUnits(lines[ids[k]])) * rate * 0.6, nx = R[ids[k + 1]], to = Math.min(nx ? nx.t - 0.3 : opt.duration || 1e9, r.t + 6), rise = x => envMean(opt.env, x, x + 0.3) - envMean(opt.env, x - 0.4, x - 0.02); let t = r.t, best = 4;
+    if (opt.env) for (let x = end - 0.2; x < to - own && x + 0.3 < opt.env.length * ENV_HOP; x += 0.02) { const v = rise(x); if (v > best) { best = v; t = x; } }   // いちばんはっきり息をついだ所
+    R[ids[k]] = Object.assign({}, r, { t: +t.toFixed(3), tEnd: +Math.max(t + 0.4, r.tEnd).toFixed(3), conf: 'check', code: 'joint', why: WHY.joint, ct: t === r.t ? r.ct : null });
+  }
+}
 /** 確かな行を動かさず、推定の行だけを置き直してから数える */
 function finish(R, changed, lines, opt) {
   const ids = R.map((r, i) => i).filter(i => R[i]), need = i => sumM(toUnits(lines[i])) * 0.05;
@@ -760,7 +842,7 @@ function finish(R, changed, lines, opt) {
     const lk = {}, le = {}; ids.forEach(i => { if (!R[i].guess) { lk[i] = R[i].t; le[i] = R[i].tEnd; } });
     const f = alignLines(lines, [], Object.assign({}, opt, { locked: lk, lockedEnd: le, lead: 0, exact: false })); ids.forEach(i => { if (R[i].guess && f.lines[i]) R[i] = f.lines[i]; });
   }
-  placeMono(R, lines, opt); doubtGaps(R, lines, opt); ids.forEach((i, k) => {   // 同じ音のくり返しが続く行は、置けていても「確か」とは言わない
+  placeMono(R, lines, opt); doubtJoint(R, lines, opt); doubtGaps(R, lines, opt); ids.forEach((i, k) => {   // 同じ音のくり返しが続く行は、置けていても「確か」とは言わない
     const m = j => ids[j] != null && isMono(toUnits(lines[ids[j]])); if (R[i].conf === 'ok' && !R[i].locked && m(k) && (m(k - 1) || m(k + 1))) R[i] = Object.assign({}, R[i], { conf: 'check', code: 'mono', why: WHY.mono });
   });
   let ok = 0, heard = 0, pv = null; for (const i of ids) { const r = R[i]; if (pv && r.t < pv.t + 0.12 && !r.locked) { r.t = +(pv.t + 0.12).toFixed(3); r.tEnd = Math.max(r.tEnd, r.t + 0.2); } if (pv && pv.tEnd > r.t) pv.tEnd = Math.max(pv.t + 0.12, r.t); if (r.conf === 'ok') ok++; if (!r.guess && !r.locked) heard++; pv = r; }

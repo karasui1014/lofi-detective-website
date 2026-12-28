@@ -461,6 +461,7 @@ label { display: block; margin: 12px 0 6px; font-size: .85rem; color: var(--text
   font-size: .75rem;
   border-top: 1px solid var(--line-soft);
 }
+.studio-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; font-size: .8rem; color: var(--text-dim); }
 #toast {
   position: fixed;
   left: 50%;

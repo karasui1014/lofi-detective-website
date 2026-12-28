@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <title>Mastering Studio | Browser Mastering Console</title>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=1">
@@ -453,6 +453,8 @@ button:focus-visible,summary:focus-visible,a:focus-visible,.sel:focus-visible,.c
       <input type="file" id="refInput" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
       <p class="hint" id="refNote" role="status" style="margin-top:.5rem"></p></div>
   </details>
+<!-- ほかのツールへ行く道。書いている途中の画面を失わないように、別のページで開く -->
+<footer style="text-align:center;padding:1.2rem 0 .4rem;font-size:.8rem;"><a href="https://karasui1014.github.io/studio-next/" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;min-height:44px;padding:0 .8rem;color:var(--text2,#cbd5e1);">AI音楽部 Studio を開く</a></footer>
 </div>
 
 <div class="mini" id="mini"><button class="btn-play" id="miniPlay" type="button" aria-label="再生">▶</button><div class="abseg" role="group" aria-label="聴く音"><button type="button" data-ab="original">原音</button><button type="button" data-ab="master">マスター後</button></div><div class="st" id="miniText"></div></div>
@@ -461,10 +463,10 @@ button:focus-visible,summary:focus-visible,a:focus-visible,.sel:focus-visible,.c
 
 <!-- ?v= は、直したときに古いファイルと混ざらないための版番号。4つのファイル（と worker.js）を直したら、下の ASSET_V と一緒に上げる -->
 <script src="../shared/ai-facts.js"></script>
-<script src="tuning.js?v=20261228c"></script>
-<script src="dsp.js?v=20261228c"></script>
-<script src="places.js?v=20261228c"></script>
-<script src="advice.js?v=20261228c"></script>
+<script src="tuning.js?v=20261228d"></script>
+<script src="dsp.js?v=20261228d"></script>
+<script src="places.js?v=20261228d"></script>
+<script src="advice.js?v=20261228d"></script>
 <script>
 "use strict";
 /* ════ Mastering Studio v7 ════
@@ -474,7 +476,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible,.sel:focus-visible,.c
    - 音量（LUFS）を目標に合わせ、True Peak を天井以下に収めて書き出す
    - 音量合わせA/B（大きい方を小さい方に合わせて、公平に聴き比べ）
    - 24bit・16bit+ディザ WAV書き出し / L/R メーター＋CLIP表示 / 設定自動保存 */
-const ASSET_V='20261228c';
+const ASSET_V='20261228d';
 const $ = id => document.getElementById(id);
 const dbToGain = db => Math.pow(10, db/20);
 const gainToDb = g => 20*Math.log10(Math.max(g,1e-9));
@@ -618,7 +620,7 @@ function showPlace(){ const p=place(), P=currentP(); document.querySelectorAll('
   $('placeLead').textContent=p.lead; const F=window.STUDIO_FACTS, src=$('placeSrc'); src.textContent=''; $('placeWhy').hidden=!p.points.length;
   const ul=document.createElement('ul'); for(const t of p.points){ const li=document.createElement('li'); li.textContent=t; ul.appendChild(li); } src.appendChild(ul);
   if(p.sources.length){ const l=document.createElement('ul'); for(const x of p.sources){ const li=document.createElement('li'), a=document.createElement('a'); a.href=x.u; a.target='_blank'; a.rel='noopener noreferrer'; a.textContent=x.t; li.appendChild(a); l.appendChild(li); } const h=document.createElement('p'); h.textContent='出どころ'; src.append(h,l);
-    const c=document.createElement('p'); c.textContent=(F?F.formatChecked(MASTER_PLACES.checkedAt):MASTER_PLACES.checkedAt)+' に確認しました。'; if(F&&F.isStale(MASTER_PLACES.checkedAt)){ c.className='old'; c.textContent+='日がたっているので、変わっているかもしれません。出どころのページも確かめてください。'; } src.appendChild(c); }
+    const c=document.createElement('p'); c.textContent=(F?F.formatChecked(MASTER_PLACES.checkedAt):MASTER_PLACES.checkedAt)+' 確認'; if(F&&F.isStale(MASTER_PLACES.checkedAt)){ c.className='old'; c.textContent+='。90日を過ぎたので、変わっているかもしれません。出どころのページも確かめてください。'; } src.appendChild(c); }
   setStyleNote(presetById(selectedId)); }
 async function selectPlace(id){ placeId=id; const p=place(); $('outRate').value=String(p.rate); $('bitDepth').value=String(p.bit); if(p.keepLength) $('trim').checked=false; showPlace(); updateStyleCurve(false); saveSettings(); showDiag();
   if(!originalBuf||busy==='load') return; await applyRate(); }
@@ -898,7 +900,7 @@ function wire(){
   loadSettings(); $('outRate').value=savedRate||String(place().rate); $('bitDepth').value=String(savedBit||place().bit);
   $('intensity').value=Math.round(intensity*100); $('intensityVal').textContent=Math.round(intensity*100)+'%';
   engine.init(); buildPlaces(); buildPresetCards(); buildCleanSeg(); buildEqBands(); eqState(); buildMeters(); markStyle(); updateStyleCurve(false); modeNote(); setAbUI(); syncButtons(); $('dropHelp').textContent=dropHelp();
-  { const F=window.STUDIO_FACTS; $('sunoChecked').textContent=F&&F.suno?`Suno の情報は ${F.formatChecked(F.suno.checkedAt)} に確認しました。${F.isStale(F.suno.checkedAt)?'日がたっているので、変わっているかもしれません。':''}`:''; }
+  { const F=window.STUDIO_FACTS; $('sunoChecked').textContent=F&&F.suno?`Suno の情報：${F.formatChecked(F.suno.checkedAt)} 確認${F.isStale(F.suno.checkedAt)?'。90日を過ぎたので、変わっているかもしれません。':''}`:''; }
   { const a=document.createElement('a'), b=MASTER_PLACES.BALANCE_SOURCE; a.href=b.u; a.target='_blank'; a.rel='noopener noreferrer'; a.textContent=b.t; $('balSrc').append('目安の幅のもと：',a); }
   if(window.matchMedia('(min-width:921px)').matches||eqGains.some(v=>v)) $('eqCard').open=true; if(window.matchMedia('(min-width:921px)').matches) $('diagMore').open=true; $('eqCard').addEventListener('toggle',drawEqCurve);
   const dz=$('dropZone'), fi=$('fileInput');

@@ -1169,7 +1169,7 @@ input[type=text],input[type=number]{min-height:44px;}
     <div id="domo-panel">
       <div class="domo-header">🎬 DomoAI 動画生成 <span>（D を5回押すと表示/非表示）</span></div>
       <div class="domo-row">
-        <input class="domo-key-input" id="domo-api-key" type="password" placeholder="DomoAI APIキーを入力..." autocomplete="off" spellcheck="false">
+        <form onsubmit="return false" style="display:contents"><!-- 鍵の欄だけが裸で置いてあると、ブラウザが知らせを出す。どこにも送らない入れもの --><input class="domo-key-input" id="domo-api-key" type="password" placeholder="DomoAI APIキーを入力..." autocomplete="off" spellcheck="false"></form>
         <button class="domo-save-btn" onclick="domoSaveKey()">保存</button>
         <button class="domo-save-btn" onclick="domoClearKey()" title="保存済みのAPIキーをこの端末から削除" style="border-color:rgba(244,63,94,.4);color:#fda4af;">削除</button>
       </div>
@@ -1207,6 +1207,8 @@ input[type=text],input[type=number]{min-height:44px;}
     </div>
   </div>
 
+<!-- ほかのツールへ行く道。書いている途中の画面を失わないように、別のページで開く -->
+<footer style="text-align:center;padding:1.2rem 0 .4rem;font-size:.8rem;"><a href="https://karasui1014.github.io/studio-next/" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;min-height:44px;padding:0 .8rem;color:#cbd5e1;">AI音楽部 Studio を開く</a></footer>
 </div>
 <!-- 直す欄（一覧かカードから開く） -->
 <section class="dock" id="dock" aria-label="カットを直す" hidden></section>

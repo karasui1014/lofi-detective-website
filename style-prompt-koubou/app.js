@@ -424,7 +424,7 @@ const num = n => n.toLocaleString("en-US");
 const checkedText = () => {
   const at = WORDS.SUNO_NOTES.checkedAt;
   if (!FACTS) return `${at} 確認`;
-  return `${FACTS.formatChecked(at)} 確認` + (FACTS.isStale(at) || FACTS.isStale(FACTS.suno.checkedAt) ? "。確認から90日を過ぎています。Suno の画面と違うときは、Suno のほうを優先してください" : "");
+  return `${FACTS.formatChecked(at)} 確認` + (FACTS.isStale(at) || FACTS.isStale(FACTS.suno.checkedAt) ? "。90日を過ぎたので、変わっているかもしれません。Suno の画面と違うときは、Suno のほうを優先してください" : "");
 };
 const picked = (sel, key, value) => $$(sel).forEach(b => { const on = b.dataset[key] === value; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
 

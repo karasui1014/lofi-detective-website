@@ -27,15 +27,15 @@ const DESTS = [
 
 /* ════ 料金の目安（変わりやすいので、確認日と出典をいっしょに出す） ════ */
 const RATES = [
-  { dest: 'seedance', model: 'seedance-2.6', where: 'Dreamina（720p）', per: 37, unit: 'クレジット', checkedAt: '2026-12-27', url: 'https://dreamina.capcut.com/seedance/seedance-2-6' },
-  { dest: 'seedance', model: 'seedance-2.6', where: 'DomoAI（Omni Reference・720p）', per: 35, unit: 'クレジット', checkedAt: '2026-12-27', url: 'https://www.domoai.app/blog/seedance-2-6-whats-new' },
-  { dest: 'seedance', model: 'seedance-2.6-flash', where: 'Dreamina（720p）', per: 14, unit: 'クレジット', checkedAt: '2026-12-27', url: 'https://dreamina.capcut.com/seedance/seedance-2-6' },
-  { dest: 'seedance', model: 'seedance-2.6-flash', where: 'DomoAI（Omni Reference・720p）', per: 15, unit: 'クレジット', checkedAt: '2026-12-27', url: 'https://www.domoai.app/blog/seedance-2-6-whats-new' },
+  { dest: 'seedance', model: 'seedance-2.6', where: 'Dreamina（720p）', per: 37, unit: 'クレジット', checkedAt: '2026-12-28', url: 'https://dreamina.capcut.com/seedance/seedance-2-6' },
+  { dest: 'seedance', model: 'seedance-2.6', where: 'DomoAI（Omni Reference・720p）', per: 35, unit: 'クレジット', checkedAt: '2026-12-28', url: 'https://www.domoai.app/blog/seedance-2-6-whats-new' },
+  { dest: 'seedance', model: 'seedance-2.6-flash', where: 'Dreamina（720p）', per: 14, unit: 'クレジット', checkedAt: '2026-12-28', url: 'https://dreamina.capcut.com/seedance/seedance-2-6' },
+  { dest: 'seedance', model: 'seedance-2.6-flash', where: 'DomoAI（Omni Reference・720p）', per: 15, unit: 'クレジット', checkedAt: '2026-12-28', url: 'https://www.domoai.app/blog/seedance-2-6-whats-new' },
   { dest: 'suno', model: 'seedance-2.6', where: 'Suno Visuals（720p）', per: 115, unit: 'Visual credits', checkedAt: '2026-12-28', url: 'https://suno.com/visuals' },
   { dest: 'suno', model: 'muse-video-2', where: 'Suno Visuals（720p）', per: 30, unit: 'Visual credits', checkedAt: '2026-12-28', url: 'https://suno.com/visuals' },
   { dest: 'suno', model: 'happywan', where: 'Suno Visuals（720p）', per: 40, unit: 'Visual credits', checkedAt: '2026-12-28', url: 'https://suno.com/visuals' },
   { dest: 'suno', model: 'kling-4.5-preview', where: 'Suno Visuals（480p）', per: 15, unit: 'Visual credits', checkedAt: '2026-12-28', url: 'https://suno.com/visuals' },
-  { dest: 'other', model: 'magi-2', where: 'DomoAI', per: 11, unit: 'クレジット', checkedAt: '2026-12-27', url: 'https://www.domoai.app/pricing' },
+  { dest: 'other', model: 'magi-2', where: 'DomoAI', per: 11, unit: 'クレジット', checkedAt: '2026-12-28', url: 'https://www.domoai.app/pricing' },
 ];
 /** Suno の Sequence の決まり */
 const SEQUENCE = { shots: 40, perCall: 8, noteChars: 1000, refImages: 3, checkedAt: '2026-12-28', connect: 'https://suno.com/mcp' };
@@ -372,7 +372,7 @@ function bundleFiles(cuts, r, info) {
     '## 使い方B：Suno の Visuals で組む', 'ツールの「動画AIに渡す」で「Suno」を選ぶと、曲に合わせて並べる Sequence 用の文が出ます。曲も絵も Suno の中でそろえたいときは、こちらが手軽です。', '',
     '## 使い方C：自分で貼る', 'prompts/ の文を、1つずつ動画AIに貼ります。入れる画像と、編集で置く場所は manifest.json の images と edit にあります。', '',
     '## 中身', '- manifest.json：カットと動画の一覧', '- prompts/image-S01.txt など：カットの絵の文', '- prompts/video-01.txt など：動画の文', '- AGENTS.md：AIエージェントへの説明', '',
-    (r.model ? r.model.name + ' の秒数は ' + r.checkedAt + ' に確かめたものです。' : '') + '仕様や費用は変わりやすいので、作る前に公式の画面で見てください。', '',
+    (r.model ? r.model.name + ' の秒数は ' + r.checkedAt.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1年$2月$3日') + ' 確認。' : '') + '仕様や費用は変わりやすいので、作る前に公式の画面で見てください。', '',
   ].join('\n');
   return [{ name: 'README.md', content: readme }, { name: 'AGENTS.md', content: agents }, { name: 'manifest.json', content: JSON.stringify(manifest, null, 2) }]
     .concat(cuts.map((c) => ({ name: 'prompts/image-' + no(c) + '.txt', content: E.imagePrompt(c)[lang] })), r.blocks.map((b, i) => ({ name: list[i].prompt_file, content: b[lang] })));

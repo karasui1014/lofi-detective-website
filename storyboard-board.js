@@ -489,9 +489,9 @@ function estimateHtml(r) {
   const e = r.estimate;
   if (!e) return '';
   const f = FACTS(); const day = (d) => (f.formatChecked ? f.formatChecked(d) : d);
-  const rate = e.rates.length ? '<ul>' + e.rates.map((x) => '<li>' + escapeHtml(x.where) + '：1秒 ' + x.per + ' ' + escapeHtml(x.unit) + ' として、1回ずつで約' + comma(x.once) + (e.takes > 1 ? '、' + e.takes + '回ずつで約' + comma(x.all) : '') + '（' + day(x.checkedAt) + 'に確認・<a href="' + escapeAttr(x.url) + '" target="_blank" rel="noopener">出典</a>）</li>').join('') + '</ul>' : '<p>この動画AIの1秒あたりの費用は、確かめられていません。作る前に、公式の画面で見てください。</p>';
+  const rate = e.rates.length ? '<ul>' + e.rates.map((x) => '<li>' + escapeHtml(x.where) + '：1秒 ' + x.per + ' ' + escapeHtml(x.unit) + ' として、1回ずつで約' + comma(x.once) + (e.takes > 1 ? '、' + e.takes + '回ずつで約' + comma(x.all) : '') + '（' + day(x.checkedAt) + ' 確認・<a href="' + escapeAttr(x.url) + '" target="_blank" rel="noopener">出典</a>）</li>').join('') + '</ul>' : '<p>この動画AIの1秒あたりの費用は、確かめられていません。作る前に、公式の画面で見てください。</p>';
   return '<div class="send-cost"><p><b>作る回数のめやす</b>　動画 ' + comma(e.runs) + '本（合計' + comma(e.seconds) + '秒ぶん）' + (e.takes > 1 ? ' × ' + e.takes + '回 ＝ 約' + comma(e.allRuns) + '回' : '') + '。画像は、カットの絵を1枚ずつ作るなら' + comma(e.stills) + '枚。</p>' + rate
-    + '<p class="send-small">' + (e.stale ? '確認から日がたっています。' : '') + '費用は変わりやすいので、めやすです。' + (r.model ? escapeHtml(r.model.name) + 'の秒数は ' + day(f.video.checkedAt) + ' に確認しました（<a href="' + escapeAttr(r.model.sourceUrl) + '" target="_blank" rel="noopener">出典</a>）。' : '') + '</p></div>';
+    + '<p class="send-small">' + (e.stale ? '90日を過ぎたので、変わっているかもしれません。' : '') + '費用は変わりやすいので、めやすです。' + (r.model ? escapeHtml(r.model.name) + 'の秒数は ' + day(f.video.checkedAt) + ' 確認（<a href="' + escapeAttr(r.model.sourceUrl) + '" target="_blank" rel="noopener">出典</a>）。' : '') + '</p></div>';
 }
 function blockHtml(b, i) {
   const refs = b.refs.length && send.refs !== 'none' ? '<p class="send-refs"><b>入れる画像</b>　' + b.refs.map((x) => (send.dest === 'seedance' ? '<code>@Image ' + x.n + '</code> ' : '') + escapeHtml(x.ja)).join('　／　') + '</p>' : '';

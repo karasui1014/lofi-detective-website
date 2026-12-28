@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://esm.sh https://*.esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://esm.sh https://*.esm.sh https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src blob: 'self' https://cdn.jsdelivr.net https://esm.sh https://*.esm.sh; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://esm.sh https://*.esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://esm.sh https://*.esm.sh https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src blob: 'self' https://cdn.jsdelivr.net https://esm.sh https://*.esm.sh; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>Lyric Telop Generator | 歌詞テロップ生成ツール</title>
 <link rel="icon" type="image/svg+xml" href="../favicon.svg?v=4">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png?v=4">
@@ -316,10 +316,10 @@ details.adv>summary{font-size:.84rem;color:var(--text);} .dest>summary b{font-we
 body:not(.tall) #bigBtn{display:none;}   /* 横長は、はじめから幅いっぱいに出ている */
 </style>
 <!-- いまの事実（Suno の確認日など）・時刻合わせの頭脳・渡し先ごとのファイル作り・MP4 作り。index.html を直したら ?v= も必ず上げる（古い組み合わせで動くのを防ぐ） -->
-<script src="../shared/ai-facts.js?v=63"></script>
-<script src="timing.js?v=63"></script>
-<script src="export.js?v=63"></script>
-<script src="mp4.js?v=63"></script>
+<script src="../shared/ai-facts.js?v=65"></script>
+<script src="timing.js?v=65"></script>
+<script src="export.js?v=65"></script>
+<script src="mp4.js?v=65"></script>
 <!-- クリックジャッキング対策：他サイトのiframeに埋め込まれたら無効化 -->
 <script>(function(){try{if(window.top!==window.self){window.top.location=window.self.location;}}catch(e){document.documentElement.style.display='none';}})();</script>
 </head>
@@ -328,7 +328,7 @@ body:not(.tall) #bigBtn{display:none;}   /* 横長は、はじめから幅いっ
   <header>
     <div class="hero-inner">
       <h1 class="hero-title">Lyric Telop Generator</h1>
-      <div class="hero-sub">歌詞の時刻を合わせて、字幕と動画にする · build63</div>
+      <div class="hero-sub">歌詞の時刻を合わせて、字幕と動画にする · build65</div>
       <span class="header-warning">※第三者への無断譲渡・公開はNGです</span>
     </div>
   </header>
@@ -650,7 +650,7 @@ body:not(.tall) #bigBtn{display:none;}   /* 横長は、はじめから幅いっ
           <div class="adv-body">
             <div class="row"><button class="btn btn-accent2 grow" id="srtBtn" disabled>字幕ファイル（.srt）を保存</button><button class="btn grow" id="lrcBtn" disabled>歌詞ファイル（.lrc）を保存</button></div>
             <ol class="guide-steps"><li>YouTube Studio の左の「字幕」を開き、動画を選ぶ</li><li>「言語を追加」で歌の言葉を選び、「追加」を押す</li><li>「ファイルをアップロード」で、保存したファイルを選んで保存する</li></ol>
-            <div class="hint" style="margin-top:.4rem;">迷ったら .srt です。.lrc は音楽プレーヤーでもよく使われる形です。（YouTube の対応する形と手順は 2026年12月28日 確認）</div>
+            <div class="hint" style="margin-top:.4rem;">迷ったら .srt です。.lrc は音楽プレーヤーでもよく使われる形です。（YouTube の対応する形と手順は <span data-checked="2026-12-28">2026年12月28日 確認</span>）</div>
             <button class="linkish" id="lrcWordBtn" disabled>1文字ごとの時刻つきの .lrc を保存（カラオケ対応のプレーヤー用。YouTube には使いません）</button>
           </div>
         </details>
@@ -658,7 +658,7 @@ body:not(.tall) #bigBtn{display:none;}   /* 横長は、はじめから幅いっ
           <summary><b>JIZURA（字面）で文字PVにする</b><small>JIZURA の「LRC / SRT を読み込む」で、保存したファイルを選ぶ</small></summary>
           <div class="adv-body">
             <div class="row"><button class="btn btn-accent2 grow" id="jizBtn" disabled>JIZURA 用の歌詞を保存</button><button class="btn grow" id="jizCopyBtn" disabled>コピーして歌詞欄に貼る</button></div>
-            <div class="hint" style="margin-top:.5rem;">歌詞の / はカットの切れ目として残し、4秒以上あく所には [間奏] を入れます。JIZURA では、行の終わりの半角の ! が画面のフラッシュ、*言葉* が強調になります。別の作者が作った無料の道具です（v0.14.2 の説明を 2026年12月28日 確認）。</div>
+            <div class="hint" style="margin-top:.5rem;">歌詞の / はカットの切れ目として残し、4秒以上あく所には [間奏] を入れます。JIZURA では、行の終わりの半角の ! が画面のフラッシュ、*言葉* が強調になります。別の作者が作った無料の道具です（v0.14.2 の説明を <span data-checked="2026-12-28">2026年12月28日 確認</span>）。</div>
             <a class="btn" href="https://852wa.github.io/JIZURA/" target="_blank" rel="noopener noreferrer" style="margin-top:.5rem;">JIZURA を開く（外部のページ）</a>
           </div>
         </details>
@@ -705,6 +705,8 @@ body:not(.tall) #bigBtn{display:none;}   /* 横長は、はじめから幅いっ
       <div class="hint only-pc" id="aspectLabel"></div>
     </div>
   </div>
+  <!-- ほかのツールへ行く道。書いている途中の画面を失わないように、別のページで開く -->
+  <footer style="text-align:center;padding:1.2rem 0 .4rem;font-size:.8rem;"><a href="https://karasui1014.github.io/studio-next/" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;min-height:44px;padding:0 .8rem;color:#cbd5e1;">AI音楽部 Studio を開く</a></footer>
 </div>
 
 <!-- 書き出し中 -->
@@ -781,7 +783,9 @@ async function readyFont(){
 /* ---- 状態 ---- */
 const LT=window.LyricTiming;   // 時刻合わせの頭脳（timing.js）
 const LX=window.LyricExport;   // 渡し先ごとのファイル（export.js）
-const BUILD='build63';
+const BUILD='build65';
+// 確認日の書き方は、ほかのツールと同じ「2026年12月28日 確認」。90日を過ぎたら、変わっているかもしれないことも伝える
+function checkedLabel(iso){ const F=window.STUDIO_FACTS; return F&&F.formatChecked?F.formatChecked(iso)+' 確認'+(F.isStale(iso)?'。90日を過ぎたので、変わっているかもしれません':''):iso+' 確認'; }
 const state = {
   font: ALL_FONTS[0], weight:500, size:72, color:'#ffffff',
   strokeColor:'#000000', stroke:6, shadow:true, plate:false, plateColor:'#000000',
@@ -2477,7 +2481,7 @@ const HOWTO_TEXT = `【歌詞テロップ つかいかた】
 方法B：字幕ファイルを読み込む（速い／見た目はソフト依存）
 ──────────────────────────
  subtitles.srt を、字幕（キャプション）の読み込みで取り込む（CapCut のパソコン版・Web版／Premiere Pro／DaVinci Resolve など）。
- CapCut のスマホ版は、字幕ファイルを直接は読み込めません（2026年12月28日 確認）。方法Aか、完成動画を使ってください。
+ CapCut のスマホ版は、字幕ファイルを直接は読み込めません（${checkedLabel('2026-12-28')}）。方法Aか、完成動画を使ってください。
  文字の位置や色はソフト側の設定になります。見た目を完全再現したいなら方法A（透過PNG）を。
 
 ──────────────────────────
@@ -2859,7 +2863,7 @@ function bindControls(){
   $('lyricsInput').addEventListener('paste',e=>{ const t=e.clipboardData&&e.clipboardData.getData('text'); if(t&&looksTimed(t)){ e.preventDefault(); importTimed(t); } });
   const la=$('lyricsInput'); la.addEventListener('dragover',e=>e.preventDefault()); la.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f){ e.preventDefault(); if(/^audio\//.test(f.type)) loadAudio(f); else importFile(f); } });
   $('sunoAskBtn').onclick=()=>copyText($('sunoAsk').textContent);
-  const fx=window.STUDIO_FACTS&&window.STUDIO_FACTS.suno; if(fx&&fx.checkedAt){ const [y,m,d]=fx.checkedAt.split('-'); $('sunoChecked').textContent=`（${y}年${+m}月${+d}日 確認）`; }
+  const fx=window.STUDIO_FACTS&&window.STUDIO_FACTS.suno; if(fx&&fx.checkedAt) $('sunoChecked').textContent=`（${checkedLabel(fx.checkedAt)}）`; document.querySelectorAll('[data-checked]').forEach(e=>{ e.textContent=checkedLabel(e.dataset.checked); });
   $('copyTimesBtn').onclick=()=>{
     if(!lyrics.some(l=>l.text.trim())){ toast('先に歌詞を入力してください'); return; } let n=0;
     copyText(lyrics.filter(l=>l.text.trim()).map(l=>`${++n}. ${l.t!=null?fmtT(l.t):'時刻なし'}  ${l.text}${l.conf==='check'?'  ※要確認':''}`).join('\n'));
@@ -3055,7 +3059,7 @@ self.onmessage = async (ev)=>{
 let alignWorker=null, alignJobSeq=0, alignReject=null;
 function getAlignWorker(){
   if(alignWorker) return alignWorker;
-  const head=`const TIMING_URL=${JSON.stringify(new URL('timing.js?v=63',location.href).href)};\n`;
+  const head=`const TIMING_URL=${JSON.stringify(new URL('timing.js?v=65',location.href).href)};\n`;
   alignWorker=new Worker(URL.createObjectURL(new Blob([head+ALIGN_WORKER_SRC], {type:'text/javascript'})));
   return alignWorker;
 }
@@ -3244,7 +3248,7 @@ const GUIDES=[
     '見た目のまま重ねるなら：「透過PNG一式」を保存して、ZIPを開く',
     'MVを置き、「オーバーレイ」で telop_001.png を追加して、出す時刻と消す時刻（timings.csv）に合わせる',
     '残りの画像も同じように重ねる',
-  ], tip:'スマホ版は字幕ファイルを直接は読み込めません（2026年12月28日 確認）。スマホだけで作るなら、このページの「完成動画」が早いです。'},
+  ], tip:`スマホ版は字幕ファイルを直接は読み込めません（${checkedLabel('2026-12-28')}）。スマホだけで作るなら、このページの「完成動画」が早いです。`},
   {k:'Premiere Pro', steps:[
     '文字だけなら：.srt をプロジェクトに読み込み、タイムラインに置く（キャプションとして入ります）',
     '見た目のまま重ねるなら：「透過PNG一式」のPNGを全部読み込む',
