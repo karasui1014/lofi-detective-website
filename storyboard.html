@@ -895,7 +895,7 @@ input[type=text],input[type=number]{min-height:44px;}
       <div class="drop-zone" id="drop-zone">
         <input type="file" id="audio-input" accept="audio/*">
         <div class="drop-icon">🎵</div>
-        <p>クリックまたはドラッグ＆ドロップ<br><small>MP3 / WAV / M4A / AAC</small></p>
+        <p>押して曲を選びます（ここに置いても入ります）<br><small>MP3 / WAV / M4A / AAC</small></p>
         <div class="filename" id="filename"></div>
       </div>
       <div class="audio-info" id="audio-info">
@@ -922,7 +922,7 @@ input[type=text],input[type=number]{min-height:44px;}
       </div>
       <div class="audio-analysis-card" id="audio-analysis-card">
         <div class="analysis-title">曲を調べた結果</div>
-        <div class="analysis-status" id="analysis-status">分析中...</div>
+        <div class="analysis-status" id="analysis-status">調べています…</div>
         <div id="analysis-results" style="display:none">
           <div class="analysis-grid">
             <div>
@@ -981,7 +981,7 @@ input[type=text],input[type=number]{min-height:44px;}
 歌詞をここに..."></textarea>
       <p class="hint-text">[サビ] や [Chorus] のような見出しがあると、サビの絵がサビに来ます。[イントロ] [間奏] [アウトロ] は、見出しだけで大丈夫です。</p>
       <details class="timed-box" id="timed-box">
-        <summary>歌詞の時刻データを入れる（あると、歌いだしにぴったり合います）</summary>
+        <summary>歌詞の時刻データを入れる（あると、歌いだしに合わせられます）</summary>
         <div class="timed-row">
           <label class="timed-file">📄 ファイルを選ぶ（SRT・LRC・VTT・JSON）<input type="file" accept=".srt,.lrc,.vtt,.json,.txt" onchange="loadSrtFile(this)"></label>
           <button type="button" class="timed-btn" id="timed-clear" onclick="clearTimed()" hidden>時刻データを外す</button>
@@ -1002,7 +1002,7 @@ input[type=text],input[type=number]{min-height:44px;}
       <div class="card-header">
         <div class="step-badge">4</div>
         <span class="card-title">設定</span>
-        <span class="opt-badge">OPTIONAL</span>
+        <span class="opt-badge">書かなくても作れます</span>
       </div>
       <div style="margin-bottom:.75rem;">
         <label for="genre-input">絵の要望（場所・時間・天気・物・人・動き） <span class="help-tip" title="絵コンテ全体に反映させたい演出・雰囲気・小道具などを自由に記入してください。下のキーワードチップから選んでも、自由記述しても、両方併用しても構いません。例：「夜の海で」「失恋ソング」「モノクロ」">?</span></label>
@@ -1014,7 +1014,7 @@ input[type=text],input[type=number]{min-height:44px;}
           <input type="text" id="artist-input" placeholder="曲のタイトルを入力">
         </div>
       </div>
-      <div id="keyword-chain"><p class="kw-wait-note">歌詞を入力するとキーワード選択が表示されます</p></div>
+      <div id="keyword-chain"><p class="kw-wait-note">歌詞を入れると、押すだけで要望に足せる言葉が、ここに出ます</p></div>
       <div style="margin-bottom:.75rem;">
         <div class="field-row">
           <div>
@@ -1041,7 +1041,7 @@ input[type=text],input[type=number]{min-height:44px;}
     <div class="card-header">
       <div class="step-badge">5</div>
       <span class="card-title">参考動画（任意）</span>
-      <span class="opt-badge">OPTIONAL</span>
+      <span class="opt-badge">書かなくても作れます</span>
     </div>
     <p class="hint-text" style="margin-bottom:.65rem;">参考にしたい動画の色あいを、絵の文に入れます。動画の中身や動きは読みません。YouTube の URL を入れたときだけ、サムネイルの画像を YouTube から取りよせます。</p>
     <div class="ref-row">
@@ -1072,7 +1072,7 @@ input[type=text],input[type=number]{min-height:44px;}
 
   <!-- Progress -->
   <div id="progress-area">
-    <div id="progress-text" style="font-size:.78rem;color:var(--text-muted);">分析中...</div>
+    <div id="progress-text" style="font-size:.78rem;color:var(--text-muted);">作っています…</div>
     <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
     <div class="progress-text" id="progress-sub">歌詞を解析しています</div>
   </div>
@@ -1228,7 +1228,7 @@ input[type=text],input[type=number]{min-height:44px;}
 const MV_STYLES = {
   rock: {
     label: 'ロック系MV', emoji: '🎸',
-    desc: 'ライブ感・バンド演奏・激しいカット',
+    desc: 'バンド演奏・強い光・勢いのある動き',
     shots: ['ECU','CU','WS','MS','ECU','CU'],
     poses: ['action','running','dancing','action','crowd','action'],
     bgs: ['city','spotlight','city','spotlight'],
@@ -1240,7 +1240,7 @@ const MV_STYLES = {
   },
   ballad: {
     label: 'バラード系', emoji: '🎹',
-    desc: 'ゆったり・感情的・美しい風景',
+    desc: 'ゆったりした動き・やわらかい光',
     shots: ['WS','MS','CU','WS','CU','MS'],
     poses: ['sitting','standing','crying','lookingup','reaching','sitting'],
     bgs: ['rain','stars','nature','stars'],
@@ -1252,7 +1252,7 @@ const MV_STYLES = {
   },
   emotional: {
     label: '感動系', emoji: '😢',
-    desc: '物語性・感情の起伏・クライマックス',
+    desc: '思い出・気持ちの動き・後ろからの光',
     shots: ['WS','MS','CU','ECU','CU','WS'],
     poses: ['standing','walking','crying','reaching','love','lookingup'],
     bgs: ['nature','rain','stars','nature'],
@@ -1264,7 +1264,7 @@ const MV_STYLES = {
   },
   mysterious: {
     label: '不思議系', emoji: '🌙',
-    desc: '幻想的・非現実・独特の世界観',
+    desc: '夢のような光・景色に合わない物',
     shots: ['EWS','WS','ECU','WS','CU','EWS'],
     poses: ['lookingup','reaching','standing','sitting','reaching','lookingup'],
     bgs: ['stars','default','stars','rain'],
@@ -1276,7 +1276,7 @@ const MV_STYLES = {
   },
   performance: {
     label: 'パフォーマンス中心', emoji: '💃',
-    desc: 'ダンス・歌唱・振り付け・ステージ',
+    desc: 'ダンス・振り付け・歌う姿',
     shots: ['WS','MS','CU','WS','MS','ECU'],
     poses: ['dancing','action','dancing','crowd','dancing','action'],
     bgs: ['spotlight','city','spotlight','spotlight'],
@@ -1288,7 +1288,7 @@ const MV_STYLES = {
   },
   story: {
     label: 'ストーリー仕立て', emoji: '🎬',
-    desc: '短編映画風・キャラクター・物語展開',
+    desc: '短い映画のように、歌詞の場面を追う',
     shots: ['EWS','WS','MS','2S','CU','WS'],
     poses: ['standing','running','love','crying','reaching','standing'],
     bgs: ['city','nature','rain','city'],
@@ -1300,7 +1300,7 @@ const MV_STYLES = {
   },
   concept: {
     label: 'コンセプト・世界観重視', emoji: '🎨',
-    desc: '独自美学・視覚的統一感・芸術性',
+    desc: '色と形をしぼって、見た目をそろえる',
     shots: ['EWS','ECU','WS','EWS','CU','ECU'],
     poses: ['lookingup','reaching','standing','crowd','lookingup','sitting'],
     bgs: ['stars','spotlight','default','stars'],
@@ -1312,7 +1312,7 @@ const MV_STYLES = {
   },
   liveshow: {
     label: 'ライブMV', emoji: '🎤',
-    desc: 'コンサート映像・観客・ステージダイナミクス',
+    desc: 'ステージ・客席・演奏の手もと',
     shots: ['EWS','WS','MS','CU','WS','ECU'],
     poses: ['action','dancing','standing','action','crowd','standing'],
     bgs: ['spotlight','city','spotlight','spotlight'],
@@ -1324,7 +1324,7 @@ const MV_STYLES = {
   },
   bizarre: {
     label: '奇想天外', emoji: '🌀',
-    desc: 'シュール・アート・芸術家の脳内世界',
+    desc: 'ありえない景色・大きさや場所が逆の物',
     shots: ['ECU','EWS','CU','WS','ECU','WS'],
     poses: ['reaching','lookingup','sitting','standing','action','reaching'],
     bgs: ['abstract','stars','default','abstract'],
@@ -1512,7 +1512,7 @@ function refreshKeywordPanel() {
   if (!container) return;
 
   if (!lyrics || lyrics.length < 10) {
-    container.innerHTML = '<p class="kw-wait-note">歌詞を入力するとキーワード選択が表示されます</p>';
+    container.innerHTML = '<p class="kw-wait-note">歌詞を入れると、押すだけで要望に足せる言葉が、ここに出ます</p>';
     return;
   }
 
@@ -1529,12 +1529,12 @@ function refreshKeywordPanel() {
          </button>`
       ).join('');
       html += `<div class="kw-chain-label">
-        スタイル演出（${_kwStep + 1}/${chain.length}）&nbsp;—&nbsp;${step.label}
+        このスタイルに合う言葉（${_kwStep + 1}/${chain.length}）&nbsp;${step.label}。押すと、曲ぜんたいの要望に足します
       </div>
       <div class="kw-chips">${chips}</div>
-      <button class="kw-skip" onclick="skipKwStep()">スキップ →</button>`;
+      <button class="kw-skip" onclick="skipKwStep()">足さずに次へ →</button>`;
     } else {
-      html += `<p class="kw-done-note">✓ スタイルキーワード選択完了</p>`;
+      html += `<p class="kw-done-note">✓ このスタイルに合う言葉は、これで全部です</p>`;
     }
   }
 
@@ -1562,7 +1562,7 @@ function refreshKeywordPanel() {
   });
 
   if (lyricsFound) {
-    html += `<div class="kw-panel-sep"></div><p class="hint-text">歌詞の中の物や場所は、自動でカットに入ります。曲ぜんたいで強く出したいものだけ、押して要望に足してください。</p>${lyricsHtml}`;
+    html += `<div class="kw-panel-sep"></div><p class="hint-text">歌詞の中の物や場所は、自動でカットに入ります。押すと曲ぜんたいの要望になります。全部のカットに効かせたいものだけ、足してください。</p>${lyricsHtml}`;
   } else {
     html += `<div class="kw-panel-sep"></div>`;
   }
@@ -1641,19 +1641,19 @@ function skipKwStep() {
 // ─────────────────────────────────────────
 class AudioAnalyzer {
   async analyze(file, onProgress) {
-    onProgress && onProgress(5, 'オーディオをデコード中...');
+    onProgress && onProgress(5, '曲を読んでいます…');
     const arrayBuf = await file.arrayBuffer();
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const audioBuffer = await ctx.decodeAudioData(arrayBuf);
     await ctx.close();
-    onProgress && onProgress(35, '周波数帯域を分析中...');
+    onProgress && onProgress(35, '音の高さを調べています…');
     const bands = this.analyzeFrequencyBands(audioBuffer);
-    onProgress && onProgress(65, 'BPMを検出中...');
+    onProgress && onProgress(65, '曲の速さを調べています…');
     const bpm = this.detectBPM(audioBuffer);
-    onProgress && onProgress(85, 'エネルギープロファイルを算出中...');
+    onProgress && onProgress(85, '音の大きさを調べています…');
     const energy = this.analyzeEnergy(audioBuffer);
     const beat = this.onsets(audioBuffer);
-    onProgress && onProgress(100, '分析完了');
+    onProgress && onProgress(100, '調べ終わりました');
     return { bpm, bpmCategory: this.categorizeBPM(bpm), ...bands, ...energy, beat, seconds: audioBuffer.duration };
   }
   getMono(buf) {
@@ -1740,11 +1740,9 @@ class AudioAnalyzer {
     if (bpm<160) return 'fast'; return 'very-fast';
   }
   featuresDescription(f) {
-    const bsL=f.bassRatio>0.5?'重厚な低音':f.bassRatio>0.32?'適度な低音':'軽めの低音';
-    const hL=f.highRatio>0.22?'煌びやかな高音':f.highRatio>0.10?'適度な高音':'落ち着いた音色';
-    const dL={dynamic:'起伏のある激しい展開',moderate:'適度な抑揚',flat:'均一なエネルギー'}[f.energyCategory]||'';
-    const pL=f.peakPosition<0.35?'序盤にクライマックス':f.peakPosition<0.65?'中盤にクライマックス':'終盤に向けて盛り上がる';
-    return `${bsL}・${hL}。${dL}で${pL}。`;
+    const move = { dynamic: '静かな所と大きな所の差が大きい曲です。', moderate: '静かな所と大きな所の差は、ほどほどです。', flat: '音の大きさは、曲を通してあまり変わりません。' }[f.energyCategory] || '';
+    const peak = f.peakPosition < 0.35 ? 'はじめのほう' : f.peakPosition < 0.65 ? 'まん中あたり' : '終わりのほう';
+    return move + (f.energyCategory === 'flat' ? '' : `音がいちばん大きいのは、${peak}です。`);
   }
 }
 const audioAnalyzer = new AudioAnalyzer();
@@ -1963,7 +1961,7 @@ function appendPanels(panels, startOffset) {
 // ─────────────────────────────────────────
 async function loadReferenceVideo(file) {
   const status = document.getElementById('ref-status');
-  if (status) status.textContent = '動画を解析中...';
+  if (status) status.textContent = '動画の色を調べています…';
   try {
     const url = URL.createObjectURL(file);
     const video = document.createElement('video');
@@ -2000,18 +1998,18 @@ async function loadReferenceVideo(file) {
       source: 'video'
     };
     renderRefPreview(referenceProfile, file.name);
-    if (status) status.textContent = `✓ ${file.name} を解析（${samples}フレーム）`;
+    if (status) status.textContent = `✓ ${file.name} の色を調べました（${samples}か所）`;
   } catch (e) {
-    if (status) status.textContent = `エラー: ${e.message}`;
+    if (status) status.textContent = 'この動画は開けませんでした。MP4 で書き出し直して、もう一度選んでください。';
   }
 }
 
 async function loadReferenceYouTube(url) {
   const status = document.getElementById('ref-status');
-  if (status) status.textContent = 'YouTubeサムネを解析中...';
+  if (status) status.textContent = 'YouTube の画像の色を調べています…';
   try {
     const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/))([\w-]{11})/);
-    if (!m) throw new Error('URLが無効です');
+    if (!m) throw new Error('YouTube の動画の URL を入れてください。例：https://youtube.com/watch?v=…');
     const id = m[1];
     const thumbs = [
       `https://img.youtube.com/vi/${id}/maxresdefault.jpg`,
@@ -2045,7 +2043,7 @@ async function loadReferenceYouTube(url) {
         loadedCount++;
       } catch (_) { /* skip */ }
     }
-    if (loadedCount === 0) throw new Error('サムネ取得失敗（CORSの可能性）');
+    if (loadedCount === 0) throw new Error('YouTube から画像を取りよせられませんでした。つながっているかを確かめて、もう一度押してください。');
     const finalColors = clusterColors(colors, 5);
     referenceProfile = {
       colors: finalColors,
@@ -2053,9 +2051,9 @@ async function loadReferenceYouTube(url) {
       source: 'youtube'
     };
     renderRefPreview(referenceProfile, `YouTube (${id})`);
-    if (status) status.textContent = `✓ サムネ ${loadedCount}枚を解析`;
+    if (status) status.textContent = `✓ 画像 ${loadedCount}枚の色を調べました`;
   } catch (e) {
-    if (status) status.textContent = `エラー: ${e.message}`;
+    if (status) status.textContent = e.message;
   }
 }
 

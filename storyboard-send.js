@@ -92,6 +92,7 @@ function bundle(cuts, o) {
 
 /* ════ 音 ════ */
 const SOUNDS = [
+  [/^x-car$/, '走る車の低い音|the low hum of a moving car'], [/^free-band$/, 'アンプの小さなうなり|quiet amplifier hum'], [/^free-studio$/, '広い部屋の静かな音|quiet tone of a large room'], [/desert|ruins|battlefield|castle/, '低い風の音|low wind'],
   [/platform|station|train/, '駅の低いざわめき|low station hum'], [/sea|beach|breakwater|lighthouse|island|underwater/, '波の音|gentle waves'], [/forest|mountain|meadow|flowerfield|ricefield|park/, '風と葉の音|wind in the leaves'],
   [/city|alley|crossing|road|highway|konbini|rooftop|bridge/, '遠くの車の音|distant traffic'], [/livehouse|club|theater/, '客席のざわめき|crowd murmur'], [/cafe|bar/, '食器の小さな音|soft clinking of cups'],
 ];

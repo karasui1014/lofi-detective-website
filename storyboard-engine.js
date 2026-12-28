@@ -119,6 +119,7 @@ const EXTRA_WORDS = [
   ['whiteline', 'thing', /白線/, '白い線', 'the white line', ['地面の白い線が、まっすぐ先へのびる|a white line on the ground runs straight ahead'], ['白い線の上だけを選んで、歩いていく|walks along, stepping only on the white line']],
   ['fridge', 'thing', /冷蔵庫/, '冷蔵庫', 'the refrigerator', ['少し開いた冷蔵庫から、白い光が床にもれる|white light spills across the floor from an open refrigerator'], ['冷蔵庫の前に座り、白い光を顔に受ける|sits in front of an open refrigerator, white light on the face']],
   ['hair', 'thing', /髪(?!飾)/, '髪', 'the hair', ['床に落ちたリボンのそばを、光がすべっていく|light slides past a hair ribbon on the floor'], ['髪を耳にかけて、顔を上げる|tucks the hair behind one ear and looks up']],
+  ['farmountain', 'thing', /(?:遠い|遠くの|向こうの)山(?:に雪|の雪|が白)/, '遠くの雪の山', 'the snowy mountains far away', ['遠くの山なみの上のほうだけが、雪で白い|only the tops of the far mountains are white with snow'], ['遠くの雪の山を、目を細めてながめる|gazes at the far snowy mountains with narrowed eyes']],
   ['fence', 'thing', /フェンス|金網/, 'フェンス', 'the wire fence', ['フェンスのひし形の影が、足もとに並ぶ|the diamond-shaped shadow of a wire fence lies on the ground'], ['フェンスに片手をかけて、向こうを見る|holds the wire fence with one hand and looks beyond it']],
   ['numbers', 'thing', /数字|エクセル/, '数字', 'the numbers', ['画面の白い光が、眼鏡のレンズに映る|the white light of a screen shines in a pair of glasses'], ['画面の光を顔に受けて、目をこする|rubs the eyes in the glow of a screen']],
   ['tokyo', 'thing', /東京|\btokyo\b/i, '大きな街', 'the big city', ['高いビルの窓が、奥まで並んでいる|the windows of tall buildings line up into the distance'], ['高いビルのあいだで、上を見上げる|looks up between tall buildings']],
@@ -728,6 +729,7 @@ const okFor = (k, s) => (line) => {
   if (!own && /曲がり角|角を|道の|道が|道路|電線|街灯|塀|信号/.test(line.ja) && !STREETS.has(s.place.id)) return false;
   if (!own && /落ち葉|草の先|道を|木の葉|木漏れ日/.test(line.ja) && !STREETS.has(s.place.id) && !GROUNDS.has(s.place.id)) return false;
   if (!own && /地平|水平線/.test(line.ja) && !OPENS.has(s.place.id)) return false;
+  if (!own && /高い塔/.test(line.ja) && !/^(church|castle|eurocity|city|downtown|village|bigcity|ruins|mansion)$/.test(s.place.id)) return false;
   if (W.offHours(line.ja, s.time)) return false;
   if (/朝日|朝もや|朝の/.test(line.ja) && !/^(dawn|morning)$/.test(s.time)) return false;
   if (/夕日|夕焼け|夕暮れ/.test(line.ja) && s.time !== 'dusk') return false;
@@ -762,9 +764,10 @@ function rename(line, motif, name) {
   return re.test(line.en) ? { ja: line.ja.replace(motif.ja, name.ja), en: line.en.replace(re, (_, x) => (/^an?$/.test(x) ? (/^[aeiou]/.test(now) ? 'an ' : 'a ') : x + ' ') + now), when: line.when } : line;
 }
 /** 動物にもできる動きか。手や道具を使う動き、服や髪の話は外す */
-const PAWS_NO = /手(?!前)|指|腕|ひじ|肩|こぶし|本|ページ|自転車|トランク|ギター|楽器|髪|服|シャツ|そで|えり|ポケット|びん|カップ|グラス|コーヒー|鍵|写真|手紙|便せん|電話|スマホ|携帯|画面|傘|靴|はだし|歌|声|ほほえ|笑|しゃが|涙|ボタン|つぶや|口|背負|かばん|荷物|布|帽子|切符|椅子|イヤホン|サングラス|ひざ|ほお|まくら|席|運転|扉|ドア|踊|ダンス|リズム|まゆ|うなず|読|開け|腰かけ|かかえ|拾|投げ|つか|にぎ|押す|持つ/;
+const PAWS_NO = /最後の形|片足|歩幅|浅く|改札|手(?!前)|指|腕|ひじ|肩|こぶし|本|ページ|自転車|トランク|ギター|楽器|髪|服|シャツ|そで|えり|ポケット|びん|カップ|グラス|コーヒー|鍵|写真|手紙|便せん|電話|スマホ|携帯|画面|傘|靴|はだし|歌|声|ほほえ|笑|しゃが|涙|ボタン|つぶや|口|背負|かばん|荷物|布|帽子|切符|椅子|イヤホン|サングラス|ひざ|ほお|まくら|席|運転|扉|ドア|踊|ダンス|リズム|まゆ|うなず|読|開け|腰かけ|かかえ|拾|投げ|つか|にぎ|押す|持つ/;
 const PAWS_OK = /歩|走|かけ|見上げ|見[るてつ]|ながめ|のぞ|立ち止ま|止まる|横切|眠|のびを|座|丸くな|ふり返|ふり向|通り|目を|顔を上げ|進む|しっぽ|耳|鳴|羽|飛|泳|跳|とび|首をかしげ|吠|現れ|浮/;
 const creatureCan = (ja) => PAWS_OK.test(ja) && !PAWS_NO.test(ja);
+const LAND = /^(cat|dog|fox|rabbit|bear)$/;
 /** そのスタイルらしい絵を候補に足す。印の付いたカット（s.styled）では、歌詞の絵より先に選ばれる */
 function styleLines(kit, s, still, human, add, c) {
   const w = s.styled ? 8 : 0.4;
@@ -809,8 +812,17 @@ function options(c, s, k, section) {
   const off = s.hall ? 3 : 0;
   // 声や話だけの人（「犬の鳴き声」）と、たとえの人（「猫みたい」）は、画面に出さない
   const shown = (f) => !(f.m.kind === 'who' && (f.sim || f.heard)) && !(f.sim && f.m.kind === 'act');
-  s.words.filter(shown).forEach((f) => from(f.m, f.word, (f.m.kind === 'idea' ? 5.4 : f.m.kind === 'time' ? 4.2 : f.sim ? 4.4 : 6) - off, false));
+  // 場所はどのカットにも写るので、「縁側で猫があくび」の行では、縁側の床より猫を先に見せる
+  const seen = s.words.filter(shown).some((f) => /^(who|thing|prop|nature)$/.test(f.m.kind));
+  s.words.filter(shown).forEach((f) => from(f.m, f.word, (f.m.kind === 'place' && seen ? 4.6 : f.m.kind === 'idea' ? 5.4 : f.m.kind === 'time' ? 4.2 : f.sim ? 4.4 : 6) - off, false));
   if (actorBeast && s.words.some((f) => f.m.id === 'sleep')) add(still, { ja: actor.ja + 'が、丸くなって眠っている', en: actor.en + ' sleeps, curled up' }, 7 - off, { id: lead.m.id, word: lead.word, thing: lead.m });
+  // どこにでもいられる動きも用意して、置き場所の決まりで絵が残らないときも、歌った動物は必ず見せる
+  s.words.filter((f) => shown(f) && f.m.creature && LAND.test(f.m.id)).forEach((f) => {
+    const n = whoOf(f.m, f.word); const o = { id: f.m.id, word: f.word, thing: f.m };
+    const yawn = /あくび|yawn/i.test(c.lines.join(' '));
+    if (yawn) add(still, { ja: n.ja + 'が、大きくあくびをする', en: n.en + ' gives a big yawn' }, 7 - off, o);
+    add(still, { ja: n.ja + 'が、耳を動かして、こちらを見る', en: n.en + ' twitches its ears and looks this way' }, 5.7 - off, o);
+  });
   if (k.kit) styleLines(k.kit, s, still, human, add, c);
   // 辞書にカットが無い物は、歌詞の言い方のまま大きく映す
   nouns.filter((n) => n.known && !NOT_A_THING.test(n.head) && !W.motifById(n.id || '-') && !s.words.some((f) => n.head.includes(f.word) || f.word.includes(n.head)))

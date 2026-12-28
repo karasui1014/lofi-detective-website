@@ -155,7 +155,7 @@ test('主人公：題名・サビの主語・くり返し・要望に出る人�
   assert.equal(board(story('窓を開けた'), { request: '猫が主人公' }, 120, 24).song.hero.ja, '猫')
 })
 test('主人公が動物のとき、手・本・自転車などの動きを当てない', () => {
-  for (const style of Object.keys(E.STYLES)) for (const song of Object.values(SONGS)) board(flat(song, T_EN), { style, title: '猫の歌' }).cuts.filter((c) => c.human && c.creature).forEach((c) => assert.doesNotMatch(c.ja, /片手|両手|指|ページ|本を|自転車|トランク|ギター|手紙|マイク|歌|サングラス|傘/, c.ja))
+  for (const style of Object.keys(E.STYLES)) for (const song of Object.values(SONGS)) board(flat(song, T_EN), { style, title: '猫の歌' }).cuts.filter((c) => c.human && c.creature).forEach((c) => assert.doesNotMatch(c.ja, /片手|両手|指|ページ|本を|自転車|トランク|ギター|手紙|マイク|歌|サングラス|傘|片足|最後の形|歩幅|改札/, c.ja))
 })
 test('だれの動きか：歌詞の主語の人が動く', () => {
   assert.ok(board(story('少女は祈りを捧げる'), {}, 120, 24).cuts.some((c) => c.human && c.who.ja === '少女'))
@@ -203,4 +203,8 @@ test('下絵：竜・砂漠・剣・羽根を、別の物で代わりに描か�
   const bad = beast('<img src=x onerror=1>'); assert.doesNotMatch(bad, /<img/); assert.match(bad, /&#60;img/)
   const wide = (placeId) => draw({ placeId, comp: 'wide', ja: '景色' }); assert.equal(new Set(['desert', 'mountain', 'ruins', 'lake', 'sea', 'castle', 'free-studio', 'livehouse'].map(wide)).size, 8)
   const blank = draw({ ja: '何もない' }); for (const ja of ['地面に立った剣に、朝日が当たる', '白い羽根が一枚、ゆっくり落ちてくる', '大きな旗が、風を受けてはためく']) assert.notEqual(draw({ ja }), blank, ja)
+})
+test('絵：場所の床より、そこにいる動物や物を先に見せる', () => {
+  const c = board(flat(D, T_JA)).cuts; assert.ok(c.filter((x) => x.lines.join() === '縁側で猫があくびする').some((x) => /猫が、大きくあくび/.test(x.ja)))
+  assert.ok(c.filter((x) => x.lines.join() === '遠い山に雪が見える').some((x) => /遠くの(?:山なみ|雪の山)/.test(x.ja)))
 })
