@@ -25,6 +25,12 @@ test('診断：崩した所だけを言い当て、おすすめの理由とそ�
   assert.ok(item(pres, 'pres')); assert.equal(A.recommend(pres).id, 'vocal')
   assert.equal(A.recommend(song({ tpDb: -1, lufs: -19, lra: 12 })).id, 'acoustic'); assert.equal(A.recommend(song({ sideDb: -25, corr: 0.99 })).id, 'wide'); assert.equal(A.recommend(song({ sideDb: -99, mono: true })).id, 'clean')
 })
+test('診断：「目安の幅に入っています」は、図の点が本当に幅の中にあるときだけ言う', () => {
+  for (const [lo, hi] of [[50, 125], [160, 315], [400, 2000], [2500, 4000], [5000, 10000], [12500, 20000]]) for (const d of [-14, -9, -6, 6, 9, 14]) {
+    const s = song({ bands: bands(f => (f >= lo && f <= hi ? d : 0)) }), b = A.balance(s.bands), out = k => b.find(z => z.key === k).out
+    if (item(s, 'low').state === 'ok') assert.ok(!out('bass') && !out('mud'), `低い音 ${lo} ${d}`); if (item(s, 'high').state === 'ok') assert.ok(!out('high') && !out('air'), `高い音 ${lo} ${d}`)
+  }
+})
 test('診断：音の山・上限への張りつき・左右・無音・長さ', () => {
   assert.equal(item(song({ tpDb: 0.4 }), 'peak').short, '0 を超えている'); assert.equal(item(song({ tpDb: 0.4, fullScale: 300 }), 'peak').short, '上限に張りつき')
   assert.equal(item(song({ tpDb: 0.4, fullScale: 300 }), 'peak', yt, { fileName: 'a.mp3' }).short, '0 を超えている') // MP3 は戻すときに 0 を超えるだけで、割れているとは限らない
@@ -80,7 +86,7 @@ test('診断の見出し：「整えた・抑えた」は、測った結果を�
   const mudO = bands(f => (f >= 160 && f < 400 ? 7 : 0)), less = d => mudO.map((v, i) => v - (D.THIRDS[i] >= 160 && D.THIRDS[i] < 400 ? d : 0)), s = song({ bands: mudO, tpDb: 0.4 })
   const g = (d, styleId, styleName, o = {}) => A.diagnose(s, { place: yt, fileName: 'a.wav', srcRate: 48000, done: d === null ? null : { r: res({ bands: less(d), ...o }), styleId, styleName } })
   assert.match(g(null).headline, /仕上がるとここに出ます/); assert.doesNotMatch(g(null).headline, /整えます|整えました|抑え/)
-  const flat = g(0.2, 'clean', 'クリーン'); assert.match(flat.headline, /音の山は、仕上げで整えました。低い音は、いまのスタイル（クリーン）では、ほとんど減っていません。おすすめの「AI曲クリーン」/); assert.match(flat.items.find(i => i.key === 'low').after, /ほとんど変わっていません/)
+  const flat = g(0.2, 'clean', 'クリーン'); assert.match(flat.headline, /音の山は、仕上げで整えました。低い音は、いまのスタイル「クリーン」では、ほとんど減っていません。おすすめの「AI曲クリーン」/); assert.match(flat.items.find(i => i.key === 'low').after, /ほとんど変わっていません/)
   const cut = g(1.2, 'desizzle', 'AI曲クリーン（弱め）'); assert.match(cut.headline, /低い音は、仕上げで少し抑えました/); assert.match(cut.items.find(i => i.key === 'low').after, /1\.2dB 減っています/)
   assert.match(g(-1, 'desizzle', 'AI曲クリーン（弱め）').headline, /ほとんど減っていません。$/); assert.match(g(-1, 'clean', 'クリーン').items.find(i => i.key === 'low').after, /増えています/)
   const loud = A.diagnose(song({ lufs: -30, tpDb: -3 }), { place: yt, done: { r: res({ bands: bands(), reached: false }), styleId: 'clean', styleName: 'クリーン' } }); assert.doesNotMatch(loud.headline, /音量は、仕上げで整えました/)

@@ -9,7 +9,7 @@
   const D = node ? require('./dsp.js') : root.MASTER_DSP, PL = node ? require('./places.js') : root.MASTER_PLACES;
   const abs1 = v => Math.abs(v).toFixed(1);
   const r1 = v => { const x = Math.round(v * 10) / 10; return (x === 0 ? 0 : x).toFixed(1); };
-  const ceil1 = v => r1(Math.ceil(v * 10 - 1e-6) / 10); // 山の高さは、低く見せないように切り上げる
+  const ceil1 = v => { const x = r1(Math.ceil(v * 10 - 1e-6) / 10); return x > 0 ? '+' + x : x; }; // 山の高さは、低く見せないように切り上げる。0 を超えたら + を付けて目立たせる
   const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
   /*
@@ -22,7 +22,7 @@
     { key: 'mud', name: 'こもりやすい所', lo: 160, hi: 400, guide: 3.5, width: 4.5 },
     { key: 'pres', name: '声の輪郭', lo: 2500, hi: 4000, guide: -3.7, width: 6 },
     { key: 'high', name: '高い音', lo: 5000, hi: 10000, guide: -8.3, width: 5.5 },
-    { key: 'air', name: 'いちばん上', lo: 12500, hi: 16000, guide: -14, width: 8 },
+    { key: 'air', name: 'いちばん高い音', lo: 12500, hi: 16000, guide: -14, width: 8 },
   ];
   function level(bands, lo, hi) { let s = 0, c = 0; D.THIRDS.forEach((f, i) => { if (f >= lo && f <= hi && Number.isFinite(bands[i])) { s += Math.pow(10, bands[i] / 10); c++; } }); return c ? 10 * Math.log10(s / c) : null; }
   function rough(bands) { const mid = bands ? level(bands, 400, 2000) : null; return mid === null || mid < -100 ? null : ZONES.map(z => { const v = level(bands, z.lo, z.hi); return v === null ? null : v - mid - z.guide; }); }
@@ -81,13 +81,15 @@
       if (mud.out > 0) add('low', '低い音', 'care', 'こもり気味', `200〜400Hz のあたりが、目安より ${Math.round(mud.dev)}dB 多めです。声や楽器がもわっとして聞こえることがあります。`, { term: 'balance', value: sg(mud.dev), by: 'tool', ...moved('mud') });
       else if (bass.out > 0) add('low', '低い音', 'info', '多め', `低音が目安より ${Math.round(bass.dev)}dB 多めです。迫力は出ますが、スマホや小さいスピーカーでは割れて聞こえることがあります。`, { term: 'balance', value: sg(bass.dev), by: 'you' });
       else if (bass.out < 0) add('low', '低い音', 'info', '少なめ', `低音が目安より ${Math.round(-bass.dev)}dB 少なめです。弾き語りなどなら自然です。ドラムやベースのある曲なら、軽く聞こえるかもしれません。`, { term: 'balance', value: sg(bass.dev), by: 'you' });
+      else if (mud.out < 0) add('low', '低い音', 'info', 'すっきり', `200〜400Hz のあたりが、目安より ${Math.round(-mud.dev)}dB 少なめです。すっきりした音ですが、少し薄く聞こえるかもしれません。`, { term: 'balance', value: sg(mud.dev), by: 'you' });
       else add('low', '低い音', 'ok', '目安の幅', '低音もこもりやすい所も、目安の幅に入っています。', { term: 'balance', value: sg(bass.dev) });
       const jump = s.harshAt >= 0 && s.harshOverDb > 2 && s.seconds > 8 ? { at: s.harshAt } : {};
       if (high.out > 0) add('high', '高い音', 'care', '多め', `5〜10kHz が目安より ${Math.round(high.dev)}dB 多めです。シンバルや「さ行」がシャリついたり、耳に刺さったりすることがあります。`, { term: 'balance', value: sg(high.dev), by: 'tool', ...moved('high'), ...jump });
-      else if (air.out > 0) add('high', '高い音', 'info', 'いちばん上が多め', `12kHz より上が目安より ${Math.round(air.dev)}dB 多めです。サーッというざらつきとして聞こえることがあります。`, { term: 'balance', value: sg(air.dev), by: 'tool', ...moved('air'), ...jump });
+      else if (air.out > 0) add('high', '高い音', 'info', 'いちばん高い音が多め', `12kHz より上が目安より ${Math.round(air.dev)}dB 多めです。サーッというざらつきとして聞こえることがあります。`, { term: 'balance', value: sg(air.dev), by: 'tool', ...moved('air'), ...jump });
       else if (high.dev < -20) add('high', '高い音', 'info', 'ほとんどない', '5〜10kHz の音が、ほとんど入っていません。低い音だけの素材なら自然です。', { term: 'balance', value: sg(high.dev), by: 'you' });
       else if (high.out < 0) add('high', '高い音', 'info', '少なめ', `5〜10kHz が目安より ${Math.round(-high.dev)}dB 少なめです。落ち着いた音ですが、少しこもって聞こえるかもしれません。`, { term: 'balance', value: sg(high.dev), by: 'you' });
-      else add('high', '高い音', 'ok', '目安の幅', '刺さりやすい所も、いちばん上も、目安の幅に入っています。', { term: 'balance', value: sg(high.dev) });
+      else if (air.out < 0) add('high', '高い音', 'info', 'いちばん高い音が少なめ', `12kHz より上が、目安より ${Math.round(-air.dev)}dB 少なめです。落ち着いた音色の曲や、MP3 などに圧縮した曲では、よくあることです。`, { term: 'balance', value: sg(air.dev), by: 'you' });
+      else add('high', '高い音', 'ok', '目安の幅', '刺さりやすい所も、いちばん高い音も、目安の幅に入っています。', { term: 'balance', value: sg(high.dev) });
       if (pres.out < 0 && pres.dev > -20) add('pres', '声の輪郭', 'info', '控えめ', `声や楽器の輪郭が出る 2.5〜4kHz が、目安より ${Math.round(-pres.dev)}dB 少なめです。歌が奥に聞こえるかもしれません。`, { term: 'balance', value: sg(pres.dev), by: 'you' });
       else if (pres.out > 0) add('pres', '声の輪郭', 'info', '強め', `2.5〜4kHz が、目安より ${Math.round(pres.dev)}dB 多めです。声が近く聞こえる半面、長く聴くと耳が疲れやすいことがあります。`, { term: 'balance', value: sg(pres.dev), by: 'you' });
     }
@@ -119,7 +121,7 @@
         if (fine.length) say.push(`${about(fine)}仕上げで整えました。`);
         if (less.length) say.push(`${about(less)}仕上げで少し抑えました。`);
         if (short.length) say.push(`${about(short)}目標の手前で止めました。`);
-        if (same.length) say.push(`${about(same)}いまのスタイル（${done.styleName}）では、ほとんど減っていません。${done.styleId === 'desizzle' ? '' : same.some(i => i.key === 'high') ? 'おすすめの「AI曲クリーン」なら、少し抑えられます。' : 'おすすめの「AI曲クリーン」も試せます。'}`);
+        if (same.length) say.push(`${about(same)}いまのスタイル「${done.styleName}」では、ほとんど減っていません。${done.styleId === 'desizzle' ? '' : same.some(i => i.key === 'high') ? 'おすすめの「AI曲クリーン」なら、少し抑えられます。' : 'おすすめの「AI曲クリーン」も試せます。'}`);
       }
       if (mine.length) say.push(`${mine.length === care.length ? '' : about(mine)}仕上げだけでは直りにくいので、下の説明を読んで確かめてください。`);
       headline = say.join('');
@@ -137,7 +139,7 @@
     if (z('high').out > 0) return { id: 'desizzle', clean: lvl, why: `高い音（5〜10kHz）が、目安より ${n(z('high').dev)}dB 多めだからです。刺さる所だけを、少し抑えます。` };
     if (z('mud').out > 0) return { id: 'desizzle', clean: lvl, why: `こもりやすい所（200〜400Hz）が、目安より ${n(z('mud').dev)}dB 多めだからです。ふくらんだ所だけを、少し抑えます。` };
     if (plr >= 16 && s.lra >= 8) return { id: 'acoustic', why: '静かな所と大きい所の差が大きい曲だからです。抑揚をできるだけ残します。' };
-    if (z('air').out > 0) return { id: 'desizzle', clean: 'soft', why: 'いちばん上の高い音が、目安より多めだからです。ざらつきを少しだけ抑えます。' };
+    if (z('air').out > 0) return { id: 'desizzle', clean: 'soft', why: 'いちばん高い音（12kHz より上）が、目安より多めだからです。ざらつきを少しだけ抑えます。' };
     if (b.some(x => x.dev !== null && x.dev < -20)) return { id: 'clean', why: '入っている音の高さがかたよっていて、ふつうの曲とは比べにくいからです。色を付けずに、音量と山の高さだけを整えます。' };
     if (z('high').out < 0) return { id: 'bright', why: `高い音（5〜10kHz）が、目安より ${n(z('high').dev)}dB 少なめだからです。抜けのよい、明るい音に寄せます。` };
     if (z('pres').out < 0) return { id: 'vocal', why: `声の輪郭（2.5〜4kHz）が、目安より ${n(z('pres').dev)}dB 少なめだからです。歌が前に出やすくなります。` };

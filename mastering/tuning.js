@@ -61,7 +61,7 @@
       tame: [{ type: 'shelf', f: 7500, over: -26, rel: -12, ratio: 3, max: 3 }], lowpass: null, drive: 0.04, comp: { threshold: -22, knee: 20, ratio: 2.2, attack: 0.01, release: 0.16 }, width: 1.05, bassMonoHz: 110, lufs: -14, ceilingDb: -1.0 },
 
     { id: 'desizzle', emoji: '✨', name: 'AI曲クリーン', tag: 'AI曲', special: true,
-      note: 'Suno などのAI曲向け。こもり・刺さり・ざらつきが目立ったところだけを、少し抑えます。小さい音は変えません。',
+      note: 'Suno などのAI曲向け。こもり・刺さり・ざらつきが目立ったところだけを、少し抑えます。小さな雑音を持ち上げることはありません。',
       highpass: { f: 30 }, lowShelf: { f: 95, gain: 0.8 }, lowMid: { f: 380, gain: 0, q: 1.0 }, presence: { f: 2800, gain: 0.3, q: 0.9 }, air: { f: 12000, gain: 0 },
       tame: [
         { key: 'mud',   type: 'bell',  f: 280,   q: 0.9, over: -18, rel: -1.5, ratio: 2.5, max: 0 },
@@ -76,7 +76,7 @@
       tame: [], lowpass: { f: 15500 }, drive: 0.10, comp: { threshold: -22, knee: 30, ratio: 1.8, attack: 0.02, release: 0.25 }, width: 0.96, bassMonoHz: 110, lufs: -15, ceilingDb: -1.0 },
 
     { id: 'vintage', emoji: '📻', name: 'ヴィンテージ', tag: 'テープ風', special: false,
-      note: 'カセットやレコード風。いちばん上と下を削り、少しざらっとした味を足します。変化は大きめです。',
+      note: 'カセットやレコード風。いちばん高い音と低い音を削り、少しざらっとした味を足します。変化は大きめです。',
       highpass: { f: 45 }, lowShelf: { f: 130, gain: 2.0 }, lowMid: { f: 280, gain: 1.2, q: 0.8 }, presence: { f: 2500, gain: -1.0, q: 1.0 }, air: { f: 8500, gain: -4.0 },
       tame: [], lowpass: { f: 13000 }, drive: 0.18, comp: { threshold: -20, knee: 24, ratio: 2.2, attack: 0.015, release: 0.2 }, width: 0.90, bassMonoHz: 120, lufs: -14, ceilingDb: -1.0 },
 
@@ -132,7 +132,7 @@
       lowMid: { ...p.lowMid, gain: p.lowMid.gain * k },
       presence: { ...p.presence, gain: p.presence.gain * k },
       air: { ...p.air, gain: p.air.gain * k },
-      tame: p.tame.map(t => ({ ...t, max: t.max * k })),
+      tame: k ? p.tame.map(t => ({ ...t, max: t.max * k })) : [], // 0% では調べてもいないので、「刺さりは見つかりませんでした」と言わせない
       drive: p.drive * k,
       comp: { ...p.comp, ratio: lerp(1, p.comp.ratio, k) },
       width: 1 + (p.width - 1) * k,
