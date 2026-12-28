@@ -302,7 +302,7 @@ const SKY_TIME = { stars: 'night', shootingstar: 'night', fireworks: 'night', mo
 /** 「サビしい」は、寂しいの書き方のひとつ（サビの話ではない） */
 const plainLonely = (text) => String(text || '').replace(/サビし(?=い|く|さ|か|げ)/g, 'さびし');
 /** 辞書に無い言い方を、辞書の言い方にそろえる。位置がずれないよう、文字数は変えない */
-const sameWords = (text) => plainLonely(text).replace(/\bdancing\b/gi, 'dance  ').replace(/野良(?=犬|猫)/g, '　　').replace(/城門|城下/g, '城壁').replace(/スクランブル(?!交差点|エッグ)/g, '交差点　　　');
+const sameWords = (text) => plainLonely(text).replace(/(?:犬|猫|ネコ|イヌ|ねこ|いぬ|人)型(?=.{0,3}ロボ)/g, (x) => '　'.repeat(x.length)).replace(/ロボ(?!ット)/g, 'ロボット').replace(/\bdancing\b/gi, 'dance  ').replace(/野良(?=犬|猫)/g, '　　').replace(/城門|城下/g, '城壁').replace(/スクランブル(?!交差点|エッグ)/g, '交差点　　　');
 /** 泳いだり、水の中に入ったりできる場所 */
 const WATERY = /^(?:sea|beach|lake|underwater|sunkencity|island|breakwater|riverside|waterfall|tropics|bath)$/;
 /** 「ネオンの海」「光の海」は、海の絵にしない */
@@ -1001,7 +1001,9 @@ const CAUTIONS = [
   [/観客|人たち|人ごみ|友だちと/, '大勢の顔は崩れます。後ろ姿か、影にします。'],
   [/自転車|こぐ/, '足とペダルがずれやすいので、足元は映しません。'],
 ];
-function cautionOf(ja) { const c = CAUTIONS.find(([re]) => re.test(ja)); return c ? c[1] : ''; }
+/** 手や体の注意は、人のいるカットだけに出す（だれもいないマイクに「片手で持たせます」と言わない） */
+const BODY_CAUTION = /指が|指は|ペダル|体が重なる/;
+function cautionOf(ja, human) { const c = CAUTIONS.find(([re, text]) => re.test(ja) && (human || !BODY_CAUTION.test(text) || /弾|たた|手元|手もと/.test(ja))); return c ? c[1] : ''; }
 
 /* ════ 7. プロンプトを書く ════ */
 const WEATHER = { rain: pair('雨が降っている|it is raining'), snow: pair('雪が静かに降っている|snow is falling softly') };

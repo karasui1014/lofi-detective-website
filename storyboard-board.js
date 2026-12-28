@@ -315,7 +315,7 @@ function renderNotes() {
     : L.source === 'sound' ? '歌詞の量と、音の大きさの変わり目から割りつけました。時刻は推定なので、曲を流して確かめてください。'
     : '歌詞の量から割りつけました。時刻は推定なので、曲を流して確かめてください。';
   rows.push(how + (L.source !== 'timed' && L.snapped && !board.cuts[0].stamped ? '切れ目は拍に寄せてあります。' : '') + (L.source !== 'timed' ? ' 歌詞の時刻データ（SRT・LRC・Suno の JSON）を入れると、歌いだしに合わせられます。' : ''));
-  if (rep.used.length) rows.push('要望欄から使った言葉：' + rep.used.map((u) => '「' + u.text + '」（' + (u.n === board.cuts.length ? '全部のカット' : board.cuts.length + 'カット中' + u.n + 'カット') + '）').join('、'));
+  if (rep.used.length) rows.push('要望欄から使った言葉：' + rep.used.map((u) => '「' + u.text + '」（' + (u.n === board.cuts.length ? '全部のカット' : (u.of < board.cuts.length ? '書かれた所の' + u.of : board.cuts.length) + 'カット中' + u.n + 'カット') + '）').join('、'));
   $id('sb-notes').innerHTML = rows.concat(L.tips, rep.tips).map((t) => '<li>' + escapeHtml(t) + '</li>').join('');
 }
 

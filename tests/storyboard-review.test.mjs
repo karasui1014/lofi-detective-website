@@ -208,3 +208,15 @@ test('絵：場所の床より、そこにいる動物や物を先に見せる',
   const c = board(flat(D, T_JA)).cuts; assert.ok(c.filter((x) => x.lines.join() === '縁側で猫があくびする').some((x) => /猫が、大きくあくび/.test(x.ja)))
   assert.ok(c.filter((x) => x.lines.join() === '遠い山に雪が見える').some((x) => /遠くの(?:山なみ|雪の山)/.test(x.ja)))
 })
+test('要望：「ネコ型ロボ」は猫ではなくロボット', () => {
+  const ids = (r) => E.readRequest(r).parts.flatMap((p) => p.words.map((w) => w.m.id))
+  assert.deepEqual(ids('青いネコ型ロボ'), ['robot']); assert.deepEqual(ids('猫とロボ'), ['cat', 'robot'])
+})
+test('下絵と注意：「一本」を本の絵にしない。人のいないマイクに、手の注意を出さない', () => {
+  const cuts = board(flat(A, T_EN), { style: 'liveshow' }).cuts; const mic = cuts.find((c) => /スポットライトが一本/.test(c.ja))
+  assert.ok(mic && !mic.human); assert.equal(mic.caution, '')
+  const draw = (ja) => K.draw({ ...mic, ja, comp: 'front' }, {}).body
+  assert.notEqual(draw('スポットライトが一本、床を照らす'), draw('本が、机の上で開いている'))
+  assert.doesNotMatch(K.draw({ ...cuts[5], human: true, creature: true, who: { ja: 'ロボット' }, comp: 'full', ja: 'ロボットが歩く' }, {}).body, /<text/)
+  cuts.filter((c) => c.human && /マイク/.test(c.ja)).forEach((c) => assert.match(c.caution, /片手/))
+})
