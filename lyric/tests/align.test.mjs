@@ -43,3 +43,18 @@ test('同じ「ラララ」の行が続く所は、声の出だしに順に置�
   const r = await T.autoAlign(lines, { duration: s.dur, env, onsets: s.onsets.map(o => ({ t: o[0], s: o[1] })), lead: 0, listen: async (...a) => ({ chunks: (a[3] ? s.heard[a.join('|')] || [] : s.first).map(c => ({ text: c[0], timestamp: [c[1], c[2]] })), wordLevel: true }) })
   lines.forEach((t, i) => { if (!/^ラララ/.test(t)) return; assert.equal(r.lines[i].conf, 'check'); assert.match(r.lines[i].why, /くり返し/); assert.ok(Math.abs(r.lines[i].t - s.truth[i][1]) < 0.3) })
 })
+
+/* ── 英語で始まって日本語が続く行（本物の歌で2秒近くおくれていた形） ── */
+const words = list => list.map(([text, a, b]) => ({ text, timestamp: [a, b] }))
+test('頭の英語がカタカナで書かれても、行の頭は英語の歌い出しにする', () => {
+  const r = T.alignLines(['風が吹いた', 'Higher, higher 雲の高さまで'], [...W('風が吹いた', 5), ...words([['ハ', 10, 10.2], ['イ', 10.2, 10.4], ['ヤ', 10.4, 10.7], ['ハ', 11, 11.2], ['イ', 11.2, 11.4], ['ヤ', 11.4, 11.7]]), ...W('雲の高さまで', 12.2)], { duration: 20, wordLevel: true })
+  assert.ok(Math.abs(r.lines[1].t - 10) < 0.3, `英語の歌い出し（10秒）に置く：${r.lines[1].t}`)
+})
+test('歌詞より1回多く「Higher」と歌っていても、最初の1回を行の頭にする', () => {
+  const r = T.alignLines(['風が吹いた', 'Higher, higher 雲の高さまで'], [...W('風が吹いた', 5), ...words([[' Higher,', 10, 10.6], [' higher,', 10.7, 11.3], [' higher', 11.4, 12]]), ...W('雲の高さまで', 12.2)], { duration: 20, wordLevel: true })
+  assert.ok(Math.abs(r.lines[1].t - 10) < 0.3, `最初の Higher（10秒）に置く：${r.lines[1].t}`)
+})
+test('頭の英語がまったく聞き取れず、声の手がかりもないときは「確か」と言わない', () => {
+  const r = T.alignLines(['風が吹いた', 'Higher, higher 雲の高さまで'], [...W('風が吹いた', 5), ...W('雲の高さまで', 12.2)], { duration: 20, wordLevel: true })
+  assert.equal(r.lines[1].conf, 'check')
+})

@@ -347,6 +347,28 @@ function giveBack(pr, k, place, U, A, L) {
 }
 /** 行の頭が「いけよ いけよ」のように同じ言葉の2回くり返しなら、その1回ぶんの長さ */
 function twice(u) { for (let n = 2; n * 2 < u.length; n++) { let i = 0; while (i < n && u[i].s === u[n + i].s) i++; if (i === n) return n; } return 0; }
+/**
+ * 「Higher, higher 雲の高さまで」のように英語で始まる行の、歌い出しを探す。
+ * 日本語として聴いている AI は、頭の英語を「ハイヤー」「早い早い」のように書いたり、書きもらしたりする。歌詞とは照らし合わせられないので、
+ * 放っておくと日本語が聞こえた所が行の頭になり、2秒近くおくれる。前の行の終わりから、照らし合わせられた所までの間にある声を、英語の部分とみなす。
+ * j0:照らし合わせられた最初の番号 / prevJ:前の行が使った最後の番号 / whole:前の行は終わりまで聞き取れているか / miss:聞き取れなかった頭の拍数
+ */
+function latinHead(A, j0, prevJ, prevEnd, whole, miss, env) {
+  const t0 = A[j0].t, far = t0 - (miss * 0.35 + 1.2), near = t0 - miss * 0.05; let i = j0;   // 英語は伸ばして歌うことも、歌詞より1回多く歌うこともあるので、長めに見る
+  while (i - 1 > prevJ && A[i - 1].t >= prevEnd - 0.05 && A[i].t - A[i - 1].te < 1.2) i--;
+  const run = []; for (let j = i; j < j0; j++) if (A[j].t >= far && A[j].t <= near && !/^[ーっんぁぃぅぇぉゃゅょ]$/.test(A[j].s) && (A[j].phrase || (j === i && whole))) run.push(A[j]);
+  if (run.length) {   // 前の行が終わりまで聞き取れていれば、残りの声はぜんぶこの行のもの。そうでなければ前の行の終わりがまじるので、英語の長さに合う句の頭を選ぶ
+    const want = t0 - miss * 0.3, x = whole ? run[0] : run.reduce((p, q) => Math.abs(q.t - want) < Math.abs(p.t - want) ? q : p);
+    return { t: x.t, sure: !x.edge && !x.bad && (whole || run.length === 1) };
+  }
+  const st = env ? shortStarts(env, Math.max(0, prevEnd - 0.1, far), t0).filter(t => t <= near) : [];   // 何も書かれていなければ、声の立ち上がりまで戻す。「確か」とは言わない
+  return st.length ? { t: st[0], sure: false } : null;
+}
+/** 「Higher, higher」と書いてあっても、3回歌うことがある。AI がぜんぶ聞き取っていると歌詞は後ろの2回に当たるので、続いている同じ言葉の頭まで戻す */
+function latinRepeat(u, A, j, prevJ, prevEnd) {
+  while (j - 1 > prevJ && A[j - 1].lat && A[j - 1].s.length > 1 && !A[j - 1].edge && sim(u[0], A[j - 1]) >= 0.75 && A[j - 1].t >= prevEnd - 0.05 && A[j].t - A[j - 1].te < 1) j--;
+  return j;
+}
 /** 決まった範囲の中で、どの文字がどの文字に当たったか */
 function pairUp(u, A, a, b) {
   const m = u.length, n = b - a, W = n + 1, H = new Float32Array((m + 1) * W), D = new Uint8Array((m + 1) * W);
@@ -449,6 +471,11 @@ function alignLines(lines, chunks, opt) {
       }
       if (bk != null && bk < a[1] && bc < 0.35 + 0.05 * miss) { t = A[bk].t; sure = (A[bk].phrase || miss <= 2.5) && !(miss > 2.5 && q.ratio < 0.6); }   // 頭も中身もあまり聞き取れていない行は「確か」と言わない
       else { t = bk === a[1] && A[a[1]].phrase && miss <= 1.2 ? t : Math.max(prevEnd, pred, 0); sure = miss <= 1.2; }
+    }
+    if (!exact && u[0].lat) {
+      const q0 = k ? L[k - 1] : null, whole = q0 && q0.z ? q0.z[0] === U[k - 1].length - 1 : k <= 1 && !!opt.clean;
+      if (miss > 0) { const h = latinHead(A, a[1], prevJ, prevEnd, whole, miss, opt.env); if (h) { t = h.t; sure = h.sure && (!!(q0 && q0.z) || q.ratio >= 0.65); } else sure = false; }   // 前の行の裏づけがなく、残りの聞き取りもあやしいときは「確か」と言わない
+      else { const j = latinRepeat(u, A, a[1], prevJ, prevEnd); if (j < a[1]) t = A[j].t; }
     }
     // 最初の1語だけが次の語から遠く離れているのは、AI がその語の時刻を取り違えたしるし（別の言葉の歌のあとで起きやすい）
     if (!exact && miss <= 0 && q.pr.length > 2) {
@@ -673,8 +700,9 @@ function planRetries(lines, result, mainLang, dur, heardAt, islands, env) {
 function mergeRetry(lines, result, win, chunks, opt) {
   // 1つ前の行の終わりが区間に入っているなら、その行もいっしょに当てはめる（前の行の終わりの音を、次の行の頭と取り違えない）
   let bf = win.lines[0] - 1; while (bf >= 0 && !result.lines[bf]) bf--; if (bf >= 0 && (result.lines[bf].guess || result.lines[bf].tEnd < win.from + 0.2)) bf = -1;
+  let pv = win.lines[0] - 1; while (pv >= 0 && !result.lines[pv]) pv--; const clean = pv >= 0 && !result.lines[pv].guess && result.lines[pv].tEnd < win.from + 0.6;   // 前の行は、この区間のほぼ手前で終わっている：区間の頭の声は、この行のもの
   const sub = lines.map((t, i) => i === bf || win.lines.indexOf(i) >= 0 ? t : ''), cs = (chunks || []).map((c, i) => ({ text: c.text, edge: i === 0 && win.from > 0 && c.timestamp[0] < 0.06, timestamp: [c.timestamp[0] + win.from, (c.timestamp[1] == null ? c.timestamp[0] : c.timestamp[1]) + win.from] }));
-  const r = alignLines(sub, cs, Object.assign({}, opt, { locked: null, duration: win.to, rate: result.rate })); let n = 0; const R = result.lines.map(x => x && Object.assign({}, x));
+  const r = alignLines(sub, cs, Object.assign({}, opt, { locked: null, duration: win.to, rate: result.rate, clean: clean })); let n = 0; const R = result.lines.map(x => x && Object.assign({}, x));
   const edge = win.from > 0 ? win.from + 0.1 : -1, heads = (result.heads || []).filter(t => t < win.from + 0.3 || t > win.to - 0.3).concat(r.heads.filter(t => t > edge)).sort((x, y) => x - y);
   for (const i of win.lines) {
     const a = R[i], b = r.lines[i]; if (!b || b.guess) continue;
