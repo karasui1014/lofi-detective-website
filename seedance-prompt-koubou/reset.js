@@ -18,7 +18,9 @@
 
     try {
       if ("serviceWorker" in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
+        /* 同じサイトにほかのツールもあるので、この工房の分だけを外す */
+        const here = new URL("./", location.href).href;
+        const regs = (await navigator.serviceWorker.getRegistrations()).filter(r => r.scope === here);
         say("見つかった Service Worker: " + regs.length + "件");
         for (const r of regs) {
           await r.unregister();
@@ -33,7 +35,7 @@
 
     try {
       if (window.caches) {
-        const keys = await caches.keys();
+        const keys = (await caches.keys()).filter(k => k.indexOf("seedance-koubou-") === 0);
         say("見つかったキャッシュ: " + (keys.length ? keys.join(", ") : "なし"));
         for (const k of keys) {
           await caches.delete(k);
