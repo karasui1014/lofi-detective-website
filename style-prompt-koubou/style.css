@@ -476,6 +476,7 @@ label { display: block; margin: 12px 0 6px; font-size: .85rem; color: var(--text
   pointer-events: none;
   transition: opacity .25s, transform .25s;
   box-shadow: var(--shadow);
+  width: max-content; /* 画面の半分で折り返して、言葉の途中で切れるのを防ぐ */
   max-width: 88vw;
   z-index: 100;
 }
