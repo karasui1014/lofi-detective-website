@@ -1,7 +1,7 @@
 /* スタイルプロンプト工房 Service Worker
    ファイルを変えたら、CACHE の版と index.html の ?v= を上げること。 */
 const PREFIX = "style-koubou-";
-const CACHE = PREFIX + "v8";
+const CACHE = PREFIX + "v9";
 const ASSETS = [
   "./",
   "./index.html",

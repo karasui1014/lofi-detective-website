@@ -48,6 +48,7 @@
 
   /* 音の質感・流れ・音まね（wish-sound.js）を、探せる形にする */
   const QUALS = S.QUALITY.map(q => Object.assign({}, q, { find: new RegExp(q.re, "g") }));
+  const PLAIN_NOUN = { hats: "hi-hats", guitar: "guitar", bass: "bass", drums: "drums", synth: "synth", piano: "piano", strings: "strings", brass: "brass", voice: "vocals" };
   const plainOf = w => { const o = isKata(w) ? KATA_MAP.get(w) : OTHERS.find(x => x.w === w), e = o && o.eff.find(x => x.k === "inst" || x.k === "free"); return e ? (e.k === "inst" ? V.PLAIN[e.v] || e.v : e.v) : ""; }; // 三味線 → shamisen
   const NOUNS = S.NOUNS.map(([k, w, gen]) => ({ k, gen: !!gen, find: new RegExp(w, "g") }));
   const CHANGES = S.CHANGE.map(c => Object.assign({}, c, { find: new RegExp(`(?:${S.GRADUAL})[、\\s]?(?:もっと|より)?(?:曲が|曲も|雰囲気が|全体が|音が(?!増|重|加|厚|減|少|消|遠))?(?:${c.re})|(?:${c.re})[ぁ-ん]{0,4}て(?:い|ゆ)く`, "g") }));
@@ -74,7 +75,7 @@
   const OKURI = /^(?:が[るりっらろ]|と(?:す|さ|せ|し(?!て|た))|も[るりっ]|な[るりっ]|や[すしせさか]|で[るて]|ら(?:して|した|す|せ|さ|な))/;
   const WORD_END = /[るうくすつぬむぶぐいたてりみしさけえれかきちびぎめせもん]/;
   // ひらがなで書かれる、意味を持たない言い回し
-  const PHRASE = new RegExp("^(?:" + "ください おねがいします おねがい ほしいです ほしい みたいな みたいに みたい ような ように ようで っぽい っぽく っぽさ っぽ らしい らしく けれども けれど だけど けど だけれど だけ でも ても なれる なれ では には とは へは にも とも からの から まで より など なら ので のに って という といった として とか たい たくなる たく たくて ないで ない なくて なく なんか なんて なんとなく なんとか なん なる なって なった なり ながら する した して しない したい してる している してほしい しそう される された されて させる させて できる できた できれば できたら でき いいです いい よい よく よさ いる いて いた ある あって あった あり くる きて きた いく いって いった みて みたら とても とっても すごく すごい かなり ちょっと すこし もっと もう ずっと きっと やっぱり やはり みんなで みんなが みんなの みんな ひとりで ひとり ふたりで ふたり この その あの どの こんな そんな あんな どんな これ それ あれ ここ そこ どこ こう そう まず そして それから それと また あと とき ときの ころ ころの こと ことの もの ものを やつ ところ ほう うち たち さん ちゃん くん かんじ きもち つくって つくりたい つくる つくり きいて ききたい きける きく きこえる ながれる ながれそう ながして うたう うたって うたえる うたい うた おと きょく です ます でした ました ません だった である だから だと だし れる られる れて られて ている ていた てる てほしい そうな そうで そう すぎない すぎず すぎる すぎ なにか なに いつも いつ いっしょに いっしょ おまかせ かかりそう かかって かかる ありそう ありがち くれる くれ もらう もらえる もらい あげる あげたい しまう しまった やって やる やった わかる わから つかって つかう いれて いれる いれた いれたい あわせて あわせ あう あった むけ むけて むけた ため ための たり だり つつ まま ほど くらい ぐらい ばかり いらない いりません いらなく いらず じゃなくて じゃなく じゃない じゃありません ではなくて ではなく ではない ではありません ありません しません たくさん いっぱい ぜひ なるべく できるだけ あまり そんなに どちらか どっち どちら ただ でて でる でそう しまい ちゃん つける つけて おいて おく たら れば ば けれ ずに ず めの めな きみ ぼく わたし あなた ひと とって ついて ついた いえば いう いって いわゆる".split(" ").sort((x, y) => y.length - x.length).join("|") + ")");
+  const PHRASE = new RegExp("^(?:" + "ください ちゃだめな ちゃだめ ちゃいやだ しかない おねがいします おねがい ほしいです ほしい みたいな みたいに みたい ような ように ようで っぽい っぽく っぽさ っぽ らしい らしく けれども けれど だけど けど だけれど だけ でも ても なれる なれ では には とは へは にも とも からの から まで より など なら ので のに って という といった として とか たい たくなる たく たくて ないで ない なくて なく なんか なんて なんとなく なんとか なん なる なって なった なり ながら する した して しない したい してる している してほしい しそう される された されて させる させて できる できた できれば できたら でき いいです いい よい よく よさ いる いて いた ある あって あった あり くる きて きた いく いって いった みて みたら とても とっても すごく すごい かなり ちょっと すこし もっと もう ずっと きっと やっぱり やはり みんなで みんなが みんなの みんな ひとりで ひとり ふたりで ふたり この その あの どの こんな そんな あんな どんな これ それ あれ ここ そこ どこ こう そう まず そして それから それと また あと とき ときの ころ ころの こと ことの もの ものを やつ ところ ほう うち たち さん ちゃん くん かんじ きもち つくって つくりたい つくる つくり きいて ききたい きける きく きこえる ながれる ながれそう ながして うたう うたって うたえる うたい うた おと きょく です ます でした ました ません だった である だから だと だし れる られる れて られて ている ていた てる てほしい そうな そうで そう すぎない すぎず すぎる すぎ なにか なに いつも いつ いっしょに いっしょ おまかせ かかりそう かかって かかる ありそう ありがち くれる くれ もらう もらえる もらい あげる あげたい しまう しまった やって やる やった わかる わから つかって つかう いれて いれる いれた いれたい あわせて あわせ あう あった むけ むけて むけた ため ための たり だり つつ まま ほど くらい ぐらい ばかり いらない いりません いらなく いらず じゃなくて じゃなく じゃない じゃありません ではなくて ではなく ではない ではありません ありません しません たくさん いっぱい ぜひ なるべく できるだけ あまり そんなに どちらか どっち どちら ただ でて でる でそう しまい ちゃん つける つけて おいて おく たら れば ば けれ ずに ず めの めな きみ ぼく わたし あなた ひと とって ついて ついた いえば いう いって いわゆる".split(" ").sort((x, y) => y.length - x.length).join("|") + ")");
   // 読めた言葉に続く送りがな（切な|くて　激し|い　盛り上|がれる）
   const TAIL = /^(?:しくて|しくない|しくなる|しく|しい|くない|くて|くなって|くなる|く|かった|かっ|いた|い|がれる|がって|がる|がり|げて|げる|げ|まる|まって|まり|める|めて|めない|め|んで|んだ|んだり|みたい(?!な|に)|み|さ(?!れ|せ)|れる|れて|れた|れば|れ|って|った|ってる|る|り|ろ|せる|せて|せ|きって|きる|き|け|けた|けて|え|えて|える|えた|う|す(?![る])|し(?=[、。\s\0]|$)|し(?=た|て)|じて|じる|じ|む|ぶ|べる|べて|ち|つ|わせる|わせ|われる|わ|ら|なす|かす|かし|かせ|か(?=[なにで]))/;
   function leftovers(rest, out, isStop) {
@@ -126,7 +127,7 @@
 
   function readWish(text) {
     const src = nfkc(text).slice(0, 600), low = lower(src), n = low.length;
-    const used = new Array(n).fill(false), filler = new Array(n).fill(false), hits = [], names = [], unread = [], places = [], locals = [];
+    const used = new Array(n).fill(false), filler = new Array(n).fill(false), hits = [], names = [], unread = [], places = [], locals = [], denied = [];
     const free = (a, b) => { for (let i = a; i < b; i++) if (used[i]) return false; return true; };
     const take = (a, b) => { for (let i = a; i < b; i++) used[i] = true; };
     const each = (re, f) => { re.lastIndex = 0; for (let m = re.exec(low); m; m = re.exec(low)) { if (m[0] === "") { re.lastIndex++; continue; } f(m, m.index, m.index + m[0].length); } };
@@ -151,15 +152,18 @@
     });
     each(new RegExp("([ァ-ヶー]{2,}(?:\\s[ァ-ヶー]{2,}){1,2})" + AS_NAME, "g"), (m, a, b) => { if (free(a, b) && !m[1].split(/\s/).every(known)) { names.push(src.slice(a, a + m[1].length)); take(a, b); } });
 
+    // 「藤井 風みたいな」。どちらかが知らない言葉なら、空白をはさんで1つの名前とみなす
+    each(new RegExp("([一-龠々]{1,4}[ァ-ヶーぁ-ん]{0,2}\\s[一-龠々ァ-ヶーぁ-ん]{1,5}?)" + AS_NAME, "g"), (m, a, b) => { const [x, y] = m[1].split(/\s/), all = w => known(w) || OTHERS.some(o => w.startsWith(o.w)); if (free(a, b) && !(all(x)) && !/[、。]/.test(m[1]) && !/^(?:曲|歌|音)/.test(y)) { names.push(src.slice(a, a + m[1].length)); take(a, b); } });
+
     /* 1.5 歌なし。「演歌はいらない」「高い声は入れないで」「和楽器だけ」は、歌なしの話ではない */
     each(NO_SONG, (m, a, b) => {
       const before = low.slice(0, a), p = low[a - 1] || "";
-      if (!free(a, b) || KANJI.test(p) || KATA.test(p) || (m[1] && /[いなたる]$/.test(before)) || (m[1] === "うた" && /[ぁ-ん]/.test(p)) || (m[1] === "声" && (m[2] === "も" || (/の$/.test(before) && !/人の$/.test(before)))) || new RegExp(`(?:${G})の?$`).test(before)) return;
+      if (!free(a, b) || KANJI.test(p) || KATA.test(p) || (m[1] && /[いなたる]$/.test(before)) || (m[1] === "うた" && /[ぁ-ん]/.test(p)) || (m[1] === "歌" && /の$/.test(before) && !/人の$/.test(before)) || (m[1] === "声" && (m[2] === "も" || (/の$/.test(before) && !/人の$/.test(before)))) || new RegExp(`(?:${G})の?$`).test(before)) return;
       push(a, b, [{ k: "singer", v: "inst" }], { loc: "instrumental, no vocals" });
     });
 
     /* 2. 曲の中の場所と、その話がどこまで続くか */
-    each(/(?:いきなり|最初から)?サビ(?:から|で)(?:始ま(?:る|って|り)|スタート|入る)/g, (m, a, b) => push(a, b, [{ k: "free", v: "starts with the chorus" }]));
+    each(/(?:いきなり|最初から)?サビ(?:から|で)(?:始ま(?:る|って|り)|スタート|入る)/g, (m, a, b) => { push(a, b, [{ k: "free", v: "starts with the chorus" }], { loc: "starts with the chorus", label: "サビから始まる" }); places.push({ start: a, end: b, from: a, to: b, secs: ["intro"], label: "イントロ", word: src.slice(a, b), behind: true }); }); // どこもかしこも、ではなく、曲の頭の1か所だけの話
     each(/イントロ(?:は)?(?:なし|無し|いらない|無しで|なしで)/g, (m, a, b) => { if (free(a, b)) push(a, b, [{ k: "info", v: "intro" }]); });
     V.PLACES.forEach(p => each(p.re, (m, a, b) => {
       if (!free(a, b)) return;
@@ -167,11 +171,11 @@
       // 「一日の終わりに」「映画の最後に」は、曲の場所の話ではない
       if (/の$/.test(before) && !/(?:曲|歌)の$/.test(before) && /^(?:最後|ラスト|終わり|最初|はじめ|始|締め|終盤|序盤|前半|後半|入り|エンディング)/.test(m[0])) return;
       if (/^サビ/.test(m[0]) && at === "が" && /(?:な|る|い)$/.test(before)) return; // 「印象に残るサビが…」
-      take(a, b); places.push({ start: a, end: b, secs: p.secs, label: p.label, word: src.slice(a, b) });
+      take(a, b); places.push({ start: a, end: b, secs: p.secs, label: p.label, word: src.slice(a, b), why: p.why });
     }));
     // 「静かに始まって」「ピアノで終わる」は、場所の言葉が後ろに来る
     each(/([^、。\n]{1,14}?)(?:に|く|から|で)(始ま|終わ)(?:って|っていく|り|る)/g, (m, a, b) => {
-      if (places.some(p => p.start >= a - 12 && p.start < b)) return;
+      if (places.some(p => p.start >= a - 12 && p.start < b) || !free(a + m[0].length - 2, b)) return;
       const at = low.indexOf(m[2], a + m[1].length), first = m[2] === "始ま"; take(at, b);
       places.push({ start: a, end: b, from: a, to: at, secs: first ? ["intro", "verse"] : ["last"], label: first ? "最初のほう" : "最後のほう", word: src.slice(at, b), ending: !first, behind: true });
     });
@@ -183,22 +187,34 @@
       let to = from; while (to < stop && !/[。.!?！？\n、,]/.test(low[to])) to++;
       const verb = /(?:する|なる|がる|入る|始まる|終わる|変わる|くる|来る|いく|響く|歌う)(?=[^、。\s])/.exec(low.slice(from, to));
       if (verb) to = from + verb.index + verb[0].length;
+      // 「サビはうるさくしないで、静かに歌い上げる」。断ったあとの「、」の先も、同じ場所の話
+      else if (/[、,]/.test(low[to] || "") && /(?:ないで|なくて|なく|ずに|ず)$/.test(low.slice(from, to))) {
+        let end = to + 1; while (end < stop && !/[。.!?！？\n、,]/.test(low[end])) end++;
+        const nxt = low.slice(to + 1, end); if (nxt.length <= 16 && !/ずっと|曲|ソング|ナンバー|全体|ボーカル|声|[女男]|歌$/.test(nxt) && !OTHERS.concat([...KATA_MAP.values()]).some(o => nxt.includes(o.w) && o.eff.some(e => e.k === "genre" && !e.weak) && !o.loc)) to = end;
+      }
       p.from = from; p.to = to;
     });
     /** 「サックスソロを間奏に」のように、場所の言葉が後ろに来る形 */
-    const placeAfter = b => places.find(q => q.start >= b && /^[をはが]?$/.test(low.slice(b, q.start)) && /^(?:に|で|へ)/.test(low.slice(q.end))) || null;
+    const placeAfter = b => places.find(q => q.start >= b && /^[をはが]?$/.test(low.slice(b, q.start)) && /^(?:に|で|へ|だけ|のみ|から)/.test(low.slice(q.end))) || null;
     const placeAt = a => places.find(p => a >= p.from && a < p.to) || null;
+    /** 「どーんと来ないで」「狂っていかない」。断られた流れや勢いは、指示に入れず、入れなかったことを見せる */
+    const deny = (a, b) => { take(a, b); denied.push({ start: a, place: placeAt(a), word: src.slice(a, b).replace(/[、\s]+$/, "") }); };
 
     /* 2.5 「後半だんだん狂っていく」のような、変わっていく話。「速い」「暗い」を、曲全体のことと読まないように、先に読む */
     CHANGES.forEach(c => each(c.find, (m, a, b) => {
       if (!free(a, b)) return;
       const t = /^[ぁ-ん]{0,6}?(?:て(?:い|ゆ)く|て(?:い|き)って|てくる|なる|なって|なり|する|して|がる|がって|げて|える|えて|まる|まって|れる|れて|った|う)/.exec(low.slice(b)), e = /[くう]$/.test(m[0]) && /て[いゆ]く$/.test(m[0]) ? b : b + (t && free(b, b + t[0].length) ? t[0].length : 0);
+      const no = S.negationVerb(low, a, b); if (no.kind) return deny(a, b + no.len);
       push(a, e, c.rise ? [{ k: "dyn", v: "build" }] : [{ k: "free", v: c.en }], { loc: c.en, label: c.ja, change: true });
     }));
 
-    /* 3. 速さの数字 */
+    /* 3. 速さの数字。「120から140に上がる」は、だんだん変わる話 */
+    each(/(?:bpm|テンポ)?\s*(?:は|を|が|[:=])?\s*(\d{2,3})\s*(?:bpm)?\s*(?:から|→|->)\s*(?:bpm)?\s*(\d{2,3})\s*(?:bpm)?(?:まで|くらい|ぐらい)*(?:に|へ)?(?:だんだん|徐々に|少しずつ)?(?:上が(?:る|って|り)|上げ(?:る|て)?|下が(?:る|って|り)|下げ(?:る|て)?|落と(?:す|して)|落ち(?:る|て)|変わ(?:る|って)|変化(?:する|して)?|加速(?:する|して)?|減速(?:する|して)?|(?:速|早|遅)く(?:なる|なって|する|して)?)?/g, (m, a, b) => {
+      const x = +m[1], y = +m[2], ok = v => v >= 40 && v <= 240; if (!/bpm|テンポ/.test(low) || !ok(x) || !ok(y) || x === y || !free(a, b)) return;
+      push(a, b, [{ k: "bpm", v: x }, { k: "free", v: `gradually ${y > x ? "speeding up" : "slowing down"} to ${y} BPM` }]);
+    });
     each(/(\d{2,3})(?:\s*[-~〜～]\s*(\d{2,3}))?\s*bpm|(?:bpm|テンポ)\s*(?:は|を|[:=])?\s*(\d{2,3})(?:\s*[-~〜～]\s*(\d{2,3}))?/g, (m, a, b) => {
-      const x = +(m[1] || m[3]), y = +(m[2] || m[4] || x), v = Math.round((x + y) / 2);
+      if (!free(a, b)) return; const x = +(m[1] || m[3]), y = +(m[2] || m[4] || x), v = Math.round((x + y) / 2);
       if (v >= 40 && v <= 240) push(a, b, [{ k: "bpm", v }]); else { take(a, b); unread.push({ start: a, word: src.slice(a, b), why: "速さは 40〜240 の数字で書いてください" }); }
     });
     each(/(?:bpm|テンポ)(?:は|が)?\s*(高め|低め)/g, (m, a, b) => { if (free(a, b)) push(a, b, [{ k: "tempo", v: m[1] === "高め" ? "upbeat" : "slow" }]); });
@@ -222,9 +238,22 @@
     each(/(?:男女|男性でも女性でも|女性でも男性でも|男でも女でも|性別)(?:は|の)?(?:、)?(?:どちらでも|どっちでも|問わず|問わない|自由|おまかせ)?(?:いい|良い|よい|OK)?/g, (m, a, b) => { if (free(a, b) && /どちら|どっち|問わ|自由|おまかせ/.test(m[0])) push(a, b, [{ k: "info", v: "free" }]); });
     each(new RegExp(`(?:${G})(?:の声|の?ボーカル)?(?:でも|も)、?(?:${G})(?:の声|の?ボーカル)?でも(?:いい|良い|よい|OK|ok|大丈夫|かまわない|構わない)?`, "g"), (m, a, b) => { if (free(a, b)) push(a, b, [{ k: "info", v: "free" }]); });
     each(/男女(?:の)?(?:ボーカル|で歌|の声|が歌|掛け合い|かけあい|デュエット|ツイン|ふたり|二人)|(?:女性?|男性?)と(?:女性?|男性?)(?:の)?(?:ボーカル|声|デュエット)?(?:で歌|が歌|の掛け合い)?/g, (m, a, b) => { if (free(a, b) && (/男女/.test(m[0]) || (/女/.test(m[0]) && /男/.test(m[0])))) { push(a, b, [{ k: "singer", v: "duet" }], { voice: true, loc: "male and female vocals together" }); spans.push([a - 12, a]); } });
-    each(new RegExp(`(${G})(?:性)?(?:どうし|同士|二人|2人)?の?デュエット`, "g"), (m, a, b) => { if (free(a, b) && okG(a)) push(a, b, [{ k: "singer", v: singerOf(m[1]) }, { k: "free", v: /女/.test(m[1]) ? "two female vocalists" : "two male vocalists" }], { voice: true }); });
+    each(new RegExp(`(${G})(?:性)?(?:どうし|同士|二人|2人)?の?デュエット`, "g"), (m, a, b) => {
+      if (!free(a, b) || !okG(a)) return;
+      // 「低い声の女性と高い声の男性のデュエット」は、男性ふたりではない
+      const from = Math.max(low.lastIndexOf("。", a), low.lastIndexOf("\n", a)) + 1, women = g => /^(?:girl|female)$/.test(singerOf(g)), who = new RegExp(G, "g"), before = low.slice(from, a); let x, pair = false;
+      while ((x = who.exec(before))) if (okG(from + x.index) && women(x[0]) !== women(m[1]) && !S.negation(low, from + x.index, from + x.index + x[0].length).kind) pair = true;
+      if (pair) { push(a, b, [{ k: "singer", v: "duet" }], { voice: true, loc: "male and female vocals together" }); spans.push([a - 12, a]); return; }
+      push(a, b, [{ k: "singer", v: singerOf(m[1]) }, { k: "free", v: /女/.test(m[1]) ? "two female vocalists" : "two male vocalists" }], { voice: true });
+    });
     each(new RegExp(`(${G})(?:たち)?(?:に|へ)?(?:向けた|向けの|向けて|向け|贈る|捧げる|届けたい|届ける|送る)`, "g"), (m, a, b) => { if (!free(a, b) || !okG(a)) return; const w = /(?:[0-9一二三四五六七八九十]{1,3}代の?)?(?:働く|頑張る|がんばる|悩む|若い|大人の)?$/.exec(low.slice(0, a))[0].length; push(a - w, b, [{ k: "info", v: "who" }]); });
-    each(new RegExp(`(${G})の?(?:${VO})?(?:より(?!の)|ではなく|じゃなく|でなく|ではない|じゃない|以外)`, "g"), (m, a, b) => { if (free(a, b) && okG(a)) push(a, b, [{ k: "singer", v: singerOf(m[1]) }], { neg: "no", voice: true, word: src.slice(a, a + m[1].length) + (/(ボーカル|声)/.exec(m[0]) || [""])[0] }); });
+    each(new RegExp(`(${G})の?(?:${VO})?(?:より(?!の)|ではなく|じゃなく|でなく|ではない|じゃない|以外)`, "g"), (m, a, b) => {
+      if (!free(a, b) || !okG(a)) return;
+      const back = /以外$/.test(m[0]) && S.negation(low, a, b); // 「女性の声以外はいらない」は、女性の声がほしい話
+      if (/以外$/.test(m[0]) && /^(?:の(?:楽器|音|パート)|は)/.test(low.slice(b)) && !(back && back.kind)) { voice(m[1], a, b); hits[hits.length - 1].negSure = true; take(a, b - 2); return; } // 「女性ボーカル以外の楽器は控えめ」
+      if (back && back.kind) { voice(m[1], a, b); hits[hits.length - 1].negSure = true; take(a, b + back.len); return; }
+      push(a, b, [{ k: "singer", v: singerOf(m[1]) }], { neg: "no", voice: true, word: src.slice(a, a + m[1].length) + (/(ボーカル|声)/.exec(m[0]) || [""])[0] });
+    });
     each(new RegExp(`(${G})(の|っぽい|による|らしい)?((?:(?!${G})[^、。\\n]){0,12}?)(${VO})(?!優)`, "g"), (m, a, b) => {
       if (!free(a, a + m[1].length) || !okG(a) || /向け|贈|に対|のため/.test(m[3])) return;
       const neg = S.negation(low, a, b).kind ? "no" : "";
@@ -236,8 +265,9 @@
     each(new RegExp(`(${G})(?:が(?:いい|良い|よい|希望)|で(?:お願い|いきたい|作りたい)|希望)`, "g"), (m, a, b) => { if (free(a, b) && okG(a)) { voice(m[1], a, b); take(a, b); } });
     each(/(?:^|[^a-z])(female|male|girl|boy)\s+(?:[a-z-]+\s+)?(?:vocals?|voice|singer|duet)/g, (m, a, b) => { const s = m[0].indexOf(m[1]) + a; if (free(s, b)) { voice(m[1], s, b, NEG_EN.test(low.slice(0, s)) ? "no" : ""); take(s, s + m[1].length); spans.push([s - 16, b]); } });
     // 「低い声の男性」「男性ラップ」
-    each(new RegExp(`(?:${VO})の(${G})(?!に向|へ|向け)`, "g"), (m, a, b) => { const c = b - m[1].length; if (free(c, b) && okG(c)) { voice(m[1], c, b); take(c, b); } });
-    each(new RegExp(`(${G})の?(?=ラップ|ラッパー|シャウト|ウィスパー|ウイスパー|コーラス|ソロ|ツイン)`, "g"), (m, a, b) => { if (free(a, a + m[1].length) && okG(a)) { voice(m[1], a, a + m[1].length); take(a, b); } });
+    each(new RegExp(`(?:${VO})(?:の|(?:では|じゃ|で)ない)(${G})(?!に向|へ|向け)`, "g"), (m, a, b) => { const c = b - m[1].length; if (free(c, b) && okG(c)) { voice(m[1], c, b); take(c, b); } });
+    each(new RegExp(`(?:歌う|歌っている|歌ってる|叫ぶ|ささやく|囁く)(${G})(?!に向|へ|向け|の(?:姿|話|物語|曲))`, "g"), (m, a, b) => { const c = b - m[1].length; if (free(c, b) && okG(c)) { voice(m[1], c, b); take(c, b); } });
+    each(new RegExp(`(${G})の?(?=ラップ|ラッパー|シャウト|ウィスパー|ウイスパー|コーラス|ソロ|ツイン|弾き語り)`, "g"), (m, a, b) => { if (free(a, a + m[1].length) && okG(a)) { voice(m[1], a, a + m[1].length); take(a, b); } });
     // 「シティポップ、女性」のように、ひとことで区切って書いた「女性」は、声の希望と読む
     each(new RegExp(`(?:^|[。、,\\n])\\s*(女性|男性)(?=\\s*(?:$|[。、,\\n]))`, "g"), (m, a, b) => { const c = b - m[1].length; if (free(c, b)) voice(m[1], c, b); });
     // 「女性ではなく男性」のように、声の話が出ているときだけ、ひとりで立つ「男性」も声と読む
@@ -250,7 +280,7 @@
       if (marks.some(x => x.a < b && x.b > a) || (q.notAfter && q.notAfter.test(low.slice(0, a)))) return;
       const p = low[a - 1] || "", f = low[a], l = low[b - 1], n1 = low[b] || "";
       if (KANJI.test(f) && KANJI.test(p) && !/[超激最大真]/.test(p)) return;
-      if (/[ぁ-ん]/.test(f) && /[ぁ-ん]/.test(p) && !/[はをがにもとでのへ]/.test(p)) return; // 「そうなる」の「うなる」、「あかるく」の「かるく」
+      if (/[ぁ-ん]/.test(f) && /[ぁ-ん]/.test(p) && !/[はをがにもとでのへ]/.test(p) && !/(?:あまり|あんまり|もっと|とても|すごく|かなり|少し|ちょっと|しっかり|がっつり|思いっ?きり)$/.test(low.slice(0, a))) return; // 「そうなる」の「うなる」、「あかるく」の「かるく」
       if (KATA.test(f) && KATA.test(p) && !NOUNS.some(x => { x.find.lastIndex = 0; const w = /[ァ-ヶー]+$/.exec(low.slice(0, a)); return w && new RegExp(`^(?:${x.find.source})$`).test(w[0]); })) return;
       if (KATA.test(l) && KATA.test(n1) && !NOUNS.some(x => new RegExp(`^(?:${x.find.source})(?![ァ-ヶー])`).test(low.slice(b)))) return;
       marks.push({ a, b, q });
@@ -258,7 +288,7 @@
     marks.sort((x, y) => x.a - y.a);
     NOUNS.forEach(x => each(x.find, (m, a, b) => {
       const p = low[a - 1] || "", c = low[b] || "";
-      if (nouns.some(y => y.a < b && y.b > a) || (KATA.test(m[0][0]) && KATA.test(p)) || (KATA.test(m[0][m[0].length - 1]) && KATA.test(c) && !marks.some(y => y.a === b))) return;
+      if (nouns.some(y => y.a < b && y.b > a) || (KATA.test(m[0][0]) && KATA.test(p) && !marks.some(y => y.b === a)) || (KATA.test(m[0][m[0].length - 1]) && KATA.test(c) && !marks.some(y => y.a === b))) return;
       if (KANJI.test(m[0][0]) && (KANJI.test(p) || (x.k === "all" && p === "の" && /[雨波鐘針風虫鈴川]の$/.test(low.slice(0, a))) || (m[0].length === 1 && KANJI.test(c)))) return;
       nouns.push({ a, b, k: x.k, gen: x.gen, w: m[0] });
     }));
@@ -268,19 +298,26 @@
     const toneHits = [];
     TONES.forEach(t => each(t.find, (m, a, b) => {
       if (!free(a, b) || NOT_TONE.test(low.slice(0, a)) || (KANJI.test(low[a]) && KANJI.test(low[a - 1] || ""))) return;
-      const after = low.slice(b, b + 18), before = low.slice(0, a);
-      const ahead = new RegExp(`^、?([^。、\\nはがをと]{0,9}?)((?:${G})(?:の(?:${VO}))?|${VO}|歌い方)`).exec(after), other = nouns.some(x => x.k !== "voice" && x.a >= b && x.a <= b + (ahead ? ahead[1].length + 1 : 3));
-      const okAhead = ahead && !other && okG(b + ahead[0].length - ahead[2].length) && !/テンポ|曲|ジャンル/.test(ahead[1]);
-      const back = new RegExp(`((?:${G})(?:の)?)?(?:${VO}|キー|音程)(は|が|も|を|の|で|、|\\s)+([^。\\n]{0,8})$`).exec(before), close = back && (/^(?:もう)?(?:少し|ちょっと|やや|とても|すごく|かなり|もっと|全体的に)?$/.test(back[3]) || new RegExp(`^(?:${TONE_ANY})(?:て|で|、)*$`).test(back[3]));
-      if (!okAhead && !(close && !other)) return;
-      const end = okAhead ? b + ahead[0].length : b, start = okAhead ? a : back.index, zone = low.slice(okAhead ? Math.max(0, a - 8) : start, end), who = new RegExp(G, "g");
+      // 「高くはない女性の声」。打ち消しが、うしろの「女性」より手前にあれば、断られたのは高さだけ。その先から相手を探す
+      const inner = S.negation(low, a, b), b0 = b + (inner.kind ? inner.len : 0), after = low.slice(b0, b0 + 18), before = low.slice(0, a);
+      const ahead = new RegExp(`^、?([^。、\\nはがをと]{0,9}?)((?:${G})(?:の(?:${VO}))?|(?:${VO})(?:の(?:${G}))?|歌い方)`).exec(after), other = nouns.some(x => x.k !== "voice" && x.a >= b0 && x.a <= b0 + (ahead ? ahead[1].length + 1 : 3));
+      const okAhead = ahead && !other && okG(b0 + ahead[0].length - ahead[2].length) && !/テンポ|曲|ジャンル/.test(ahead[1]);
+      // 「男女のツインボーカルで、男性は低め」のように、声の話をしている文なら、「男性は」だけでも声のことと読む
+      const alone = /ボーカル|ヴォーカル|声|デュエット|ツイン|コーラス|歌/.test(low) && new RegExp(`(${G})()(は|が|も)([^。、\\n]{0,8})$`).exec(before), solo = alone && okG(alone.index) && [alone[0], alone[1], alone[3], alone[4]]; if (solo) solo.index = alone.index;
+      const BACK = new RegExp(`((?:${G})(?:の)?)?(?:${VO}|キー|音程)(は|が|も|を|の|で|、|\\s)+((?:(?!${VO})[^。\\n]){0,8})$`), back = solo || BACK.exec(before), close = back && (/^(?:もう)?(?:少し|ちょっと|やや|とても|すごく|かなり|もっと|全体的に)?$/.test(back[3]) || new RegExp(`^(?:${TONE_ANY})(?:て|で|、)*$`).test(back[3]));
+      const self = !okAhead && inner.kind && new RegExp(VO).test(low.slice(b, b0)); // 「高い声は苦手」
+      if (!okAhead && !self && !(close && !other)) return;
+      const end = okAhead ? b0 + ahead[0].length : b, start = okAhead || self ? a : back.index, zone = low.slice(okAhead || self ? Math.max(0, a - 8) : start, end), who = new RegExp(G, "g");
       let g = "", x; while ((x = who.exec(zone))) g = singerOf(x[0]);
-      const no = S.negation(low, a, okAhead ? Math.max(end, end + (/^の?(?:${VO})/.exec(low.slice(end)) || [""])[0].length) : b);
-      const from = okAhead ? a : start;
-      toneHits.push({ start: from, end: okAhead ? end : b, a, b, word: src.slice(from, okAhead ? end : b), v: t.v, g, no });
+      // 「男性ボーカルが低め、女性ボーカルが高め」。すぐ前に「男性ボーカルが」とあれば、うしろの「女性」には付けない
+      const mine = !self && close && back[1] && /^[はがも]/.test(back[2]); if (mine) g = singerOf(back[1]);
+      const no = inner.kind ? inner : S.negation(low, a, okAhead ? Math.max(end, end + (/^の?(?:${VO})/.exec(low.slice(end)) || [""])[0].length) : b);
+      const from = okAhead && !mine ? a : start, till = okAhead && !mine && !inner.kind ? end : b;
+      toneHits.push({ start: from, end: till, a, b, word: src.slice(from, till), v: t.v, g, no, who: mine && back === solo ? [back.index, back.index + back[1].length] : null });
     }));
     toneHits.sort((x, y) => x.a - y.a).forEach(x => {
       if (!free(x.a, x.b)) return;
+      if (x.who && free(...x.who)) { if (!hits.some(h => h.voice)) voice(low.slice(...x.who), ...x.who); take(...x.who); }
       take(x.a, x.b); if (x.no.kind) take(x.end, x.end + x.no.len);
       hits.push({ start: x.a, end: x.b, word: x.word, eff: [{ k: "tone", v: x.v }], loc: S.TONE_FREE[x.v], neg: x.no.kind, negSure: true, want: x.no.want, negWord: x.no.kind ? src.slice(x.start, x.end + x.no.len) : "", g: x.g, tone: true });
     });
@@ -289,18 +326,22 @@
       const { a, b, q } = k; if (!free(a, b)) return;
       const cover = (x, y) => { let t = ""; for (let j = x; j < y;) { const n2 = marks.find(z => z.a === j && z !== k); if (n2) { t += "\u0001"; j = n2.b; } else t += low[j++]; } return t; };
       const next = nouns.find(x => x.a >= b && x.a - b <= 14), prev = [...nouns].reverse().find(x => x.b <= a && a - x.b <= 26);
-      const gapB = prev ? cover(prev.b, a) : null, gapA = next ? (next.k === "voice" ? cover(b, next.a).replace(new RegExp(`${TONE_ANY}|${G}|の`, "g"), "") : cover(b, next.a)) : null;
-      const direct = prev && /^(?:の(?:音色?|ソロ|リフ|フレーズ|部分))?(?:は|が|を|も)(?:もっと|少し|ちょっと|すごく|かなり)?$/.test(gapB);
+      // 「歪んでいない｜クリーンなギター」「重くない｜ドラム」。打ち消しが楽器より手前にあるときは、断られたのは質感だけ。楽器は残す
+      const inner = S.negation(low, a, b), cut = next && inner.kind && b + inner.len <= next.a ? b + inner.len : b;
+      const gapB = prev ? cover(prev.b, a) : null, gapA = next ? (next.k === "voice" ? cover(cut, next.a).replace(new RegExp(`${TONE_ANY}|${G}|の`, "g"), "") : cover(cut, next.a)) : null;
+      const direct = prev && /^(?:の(?:音色?|ソロ|リフ|フレーズ|部分))?(?:だけ|のみ)?(?:は|が|を|も)(?:あまり|あんまり|そんなに|そこまで|それほど|もっと|少し|ちょっと|すごく|かなり)?$/.test(gapB);
       // 「重い|ドラム」「歪ませ|た|ギター」。「重く、ベースは」の「重く」は、後ろの楽器の話ではない
-      const attr = next && !(gapA === "" && /[^響]く$/.test(low.slice(a, b))) && /^(?:(?:て|で|くて)?、?\u0001|い|な|の|た|だ|る|感じの|ような|よう|している|してる|した|と|めの|き|っとした|鳴る|鳴らす)*$/.test(gapA);
-      const loose = prev && /[はがをもにでの]/.test(gapB[0] || "") && /^(?:の(?:音色?|ソロ|リフ|フレーズ|部分))?(?:は|を|が|も|に|には|にも|で|の)?(?:もっと|もう少し|少し|ちょっと|すごく|とても|かなり|思いっ?きり|がっつり|ガッツリ|しっかり|全体的?に|ちゃんと|できるだけ|と|て|く|させて|させ|して|い|、|\s|\u0001)*$/.test(gapB);
-      const n3 = direct ? prev : attr ? next : loose ? prev : null, en = n3 ? (n3.k === "own" ? (plainOf(n3.w) && `${q.any} ${plainOf(n3.w)}`) : q.to[n3.k]) : q.to.none;
+      const attr = next && !(gapA === "" && cut === b && /[^響]く$/.test(low.slice(a, b))) && /^(?:(?:て|で|くて)?、?\u0001|い|な|の|た|だ|る|感じの|ような|よう|している|してる|した|と|めの|き|っとした|鳴る|鳴らす)*$/.test(gapA);
+      const loose = prev && /[はがをもにでのだ]/.test(gapB[0] || "") && /^(?:の(?:音色?|ソロ|リフ|フレーズ|部分))?(?:だけ|のみ)?(?:は|を|が|も|に|には|にも|で|の)?(?:あまり|あんまり|そんなに|そこまで|それほど|もっと|もう少し|少し|ちょっと|すごく|とても|かなり|思いっ?きり|がっつり|ガッツリ|しっかり|全体的?に|ちゃんと|できるだけ|と|て|く|させて|させ|して|い|、|\s|\u0001)*$/.test(gapB);
+      const n3 = direct ? prev : attr ? next : loose ? prev : null; let en = n3 ? (n3.k === "own" ? (plainOf(n3.w) && `${q.any} ${plainOf(n3.w)}`) : q.to[n3.k]) : q.to.none;
       if (!en) return; // 相手が無い「重たい曲」などは、ふつうの言葉として読む
-      const from = n3 && n3 === prev ? prev.a : a, to = n3 && n3 === next ? next.b : b, no = S.negation(low, a, to);
+      const from = n3 && n3 === prev ? prev.a : a, to = n3 && n3 === next && cut === b ? next.b : b; let no = cut === b ? S.negation(low, a, to) : inner;
+      // 「ギターを歪ませすぎないで」は、少しだけ歪ませる話。ロックの定番の強い歪みには、しない
+      if (no.kind === "soft" && !no.may && en === "inst:distg") { en = "lightly overdriven guitar"; take(to, to + no.len); no = { kind: "", len: 0 }; }
       const [, inst, v] = /^(?:(inst|quality):)?(.+)$/.exec(en);
       take(a, b); if (!no.kind && n3 && n3.gen) take(n3.a, n3.b); // 断られたときは、楽器そのものは残す
       if (no.kind) take(to, to + no.len);
-      hits.push({ start: from, end: to, word: src.slice(from, to), eff: [{ k: inst || "free", v }].concat(q.e ? [{ k: "e", v: q.e }] : []), loc: inst ? "" : v, label: n3 ? `${src.slice(n3.a, n3.b)}：${q.ja}` : q.ja, neg: no.kind, negSure: true, want: no.want, negWord: no.kind ? src.slice(from, to + no.len) : "", sound: true });
+      hits.push({ start: from, end: to, word: src.slice(from, to), eff: [{ k: inst || "free", v }].concat(q.e && !/^lightly/.test(v) ? [{ k: "e", v: q.e }] : []), loc: inst ? "" : v, label: n3 ? `${src.slice(n3.a, n3.b)}：${q.ja}` : q.ja, neg: no.kind, negSure: true, want: no.want, may: no.may, negWord: no.kind ? src.slice(from, to + no.len).replace(/[、\s]+$/, "") : "", sound: true, refuse: q.no ? `${q.no} ${(n3 && (n3.k === "own" ? plainOf(n3.w) : PLAIN_NOUN[n3.k])) || "sound"}` : "" });
     });
 
     /* 5. 一部の話のときだけ読む言葉 */
@@ -309,13 +350,15 @@
       const e = inst && inst.eff.find(x => x.k === "inst" || x.k === "gen");
       if (!e || !free(a, b)) return;
       const p = placeAt(a) || places.find(q => q.end <= a && a - q.end <= 2) || placeAfter(b);
+      const no = S.negation(low, a, b); // 「ギターソロなし」
+      if (no.kind) { const v = `${e.k === "gen" ? V.PLAIN_GEN[e.v] : V.PLAIN[e.v] || e.v} solo`; push(a, b, [{ k: "free", v }], { neg: "no", negSure: true, want: true, solo: v, negWord: src.slice(a, b + no.len) }); take(b, b + no.len); return; }
       take(a, b); locals.push({ start: a, place: p, word: src.slice(a, b), en: `${/長/.test(m[0]) ? "extended " : ""}${e.k === "gen" ? V.PLAIN_GEN[e.v] : V.PLAIN[e.v] || e.v} solo`, label: `${src.slice(a, a + m[1].length)}のソロ`, solo: true });
     });
     // 「どーん」「ぶわっと」。場所の話ならそこの指示に、そうでなければ曲全体の勢いに
     BURSTS.forEach(l => each(l.find, (m, a, b) => {
       if (!free(a, b) || (KATA.test(m[0][0]) && KATA.test(low[a - 1] || "")) || (/[ぁ-ん]/.test(m[0][0]) && /[ぁ-ん]/.test(low[a - 1] || "") && !/[はをがにもとでのへ]/.test(low[a - 1])) || (KATA.test(m[0][m[0].length - 1]) && KATA.test(low[b] || ""))) return;
-      const p = placeAt(a), t = /^(?:っと|ッと|と|っ|ッ)?(?:来る|くる|広がる|広がって|広がり|開ける|開く|鳴る|鳴らす|入る|盛り上がる|盛り上がって|弾ける|上がる|いく)?/.exec(low.slice(b))[0].length, no = S.negation(low, a, b + t);
-      if (no.kind) { take(a, b + t + no.len); unread.push({ start: a, end: b, word: src.slice(a, b + t + no.len), why: "「しない」と読んだので、入れていません" }); return; }
+      const p = placeAt(a), t = /^(?:っと|ッと|と|っ|ッ)?(?:来る|くる|広がる|広がって|広がり|開ける|開く|鳴る|鳴らす|入る|盛り上がる|盛り上がって|弾ける|上がる|いく)?/.exec(low.slice(b))[0].length, n1 = S.negationVerb(low, a, b), n2 = S.negationVerb(low, a, b + t);
+      if (n1.kind || n2.kind) return deny(a, n1.kind ? b + n1.len : b + t + n2.len);
       if (p) { take(a, b + t); locals.push({ start: a, place: p, word: src.slice(a, b), en: l.en, label: l.ja, boom: true }); }
       else push(a, b + t, /soaring/.test(l.en) ? [{ k: "free", v: "wide soaring sound" }, { k: "e", v: .3 }] : [{ k: "dyn", v: "explosive" }, { k: "mood", v: "energetic", weak: true }, { k: "e", v: .6 }], { word: src.slice(a, b), label: l.ja });
     }));
@@ -326,9 +369,9 @@
       if (l.fx === "acapella" && !p) return push(a, b, [{ k: "free", v: "a cappella with vocals only" }], { label: l.label });
       if (!p && !(l.fx === "keyup" || l.fx === "acapella" || l.loc === "fade out" || l.stop)) return;
       if (l.ending) { if (p) p.ending = true; take(a, b); return; }
-      const no = S.negation(low, a, b); if (no.kind) { take(a, b + no.len); unread.push({ start: a, end: b, word: src.slice(a, b + no.len), why: "「しない」と読んだので、入れていません" }); return; }
+      const no = S.negationVerb(low, a, b); if (no.kind) return deny(a, b + no.len);
       if (l.stop && !p) return push(a, b, [{ k: "free", v: "sudden stops and brief silences" }], { label: l.label });
-      take(a, b); locals.push({ start: a, place: p, word: src.slice(a, b), en: l.stop && p && p.label === "Bメロ" ? "brief silence right before the chorus" : l.loc || "", fx: l.fx || "", label: l.label, boom: l.boom, rise: l.rise });
+      take(a, b); locals.push({ start: a, place: p, word: src.slice(a, b), en: l.stop && p && /^(?:Bメロ|最後のサビの前)$/.test(p.label) ? "brief silence right before the chorus" : l.loc || "", fx: l.fx || "", label: l.label, boom: l.boom, rise: l.rise });
     }));
 
     /* 6. 言葉の表 */
@@ -356,16 +399,33 @@
 
     /* 7. 打ち消し・「だけ」・声の話かどうか・曲のどこの話か */
     hits.sort((x, y) => x.start - y.start);
+    /* 「ピアノ以外の楽器はいらない」は、ピアノだけがほしい話。「ピアノ以外の曲」は、どうしたいのか決めきれないので、入れずに知らせる */
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const h = hits[i], m = /^(?:の(?:音色?|声))?以外(?:の(?:楽器|音色?|もの|物|やつ|パート|サウンド|曲|ジャンル))?/.exec(low.slice(h.end)); if (!m || h.neg || h.voice) continue;
+      const e = h.end + m[0].length, no = S.negation(low, h.start, e), list = [h];
+      for (let j = i - 1; j >= 0 && /^(?:の音)?(?:と|や|、|・|,)\s*$/.test(low.slice(hits[j].end, list[0].start)); j--) list.unshift(hits[j]);
+      const word = src.slice(list[0].start, e);
+      if (no.kind) { take(h.end, e + no.len); list.forEach(x => { x.keep = true; x.word2 = `${x.word}以外${src.slice(e, e + no.len)}`; }); }
+      else if (/^(?:は|を)?(?:なら|だったら|であれば)/.test(low.slice(e))) { take(h.end, e); list.forEach(x => { x.neg = "no"; x.negSure = true; x.negWord = word; }); }
+      else { take(h.end, e); hits.splice(i - list.length + 1, list.length); i -= list.length - 1; unread.push({ start: list[0].start, end: e, word, why: `「以外」をどうしたいのか、読み取れませんでした。「${h.word}だけ」か「${h.word}なし」と書くと伝わります` }); }
+    }
+    each(/(?:ほか|他|その他|それ以外)(?:の(?:楽器|音|もの|パート))?/g, (m, a, b) => { const no = S.negation(low, a, b); if (no.kind && free(a, b) && (hits.some(h => h.keep) || /(?:だけ|のみ)/.test(low.slice(0, a)))) take(a, b + no.len); }); // 「ピアノだけで、ほかの楽器はいらない」
     hits.forEach(h => {
       const tail = low.slice(h.end, h.end + 18);
+      if (h.keep) h.negSure = true;
+      const pile = !h.neg && h.loc === "stacked harmonies" && /^(?:が|は|を)?重[ねな](?:っ|ら)?(?=[てなずま])/.exec(tail), nope = pile && S.negation(low, h.start, h.end + pile[0].length); // 「コーラスが重なっていない」
+      if (nope && nope.kind) { h.neg = "no"; h.negSure = true; h.negWord = src.slice(h.start, h.end + pile[0].length + nope.len); take(h.end, h.end + pile[0].length + nope.len); }
       if (!h.neg && !h.negSure && !h.eff.some(e => e.k === "info")) {
         const no = S.negation(low, h.start, h.end);
-        if (no.kind) { h.neg = no.kind; h.want = no.want; const mild = S.MILD.exec(low.slice(Math.max(0, h.start - 8), h.start)), from = mild ? h.start - mild[0].length : h.start; h.negWord = src.slice(from, h.end + no.len).replace(/[、\s]+$/, ""); take(from, h.start); take(h.end, h.end + no.len); }
+        if (no.kind) { h.neg = no.kind; h.want = no.want; h.may = no.may; const mild = S.MILD.exec(low.slice(Math.max(0, h.start - 8), h.start)), from = mild ? h.start - mild[0].length : h.start; h.negWord = src.slice(from, h.end + no.len).replace(/[、\s]+$/, ""); take(from, h.start); take(h.end, h.end + no.len); }
         else if (NEG_EN.test(low.slice(0, h.start))) h.neg = "no";
       }
-      h.only = /^(?:と(?:声|歌|ボーカル))?(?:だけ|のみ|一本|1本)/.test(tail);
+      // 「ギターだけ歪ませて」は、ギター1本の曲の話ではない
+      h.only = !!h.keep || (!h.sound && /^(?:と(?:声|歌|ボーカル))?(?:だけ|のみ|一本|1本)(?=$|[、。\s\nでのにがをはとだ])/.test(tail));
       h.isVoice = spans.some(([a, b]) => h.start >= a && h.end <= b) && !/[、。\n]/.test(low.slice(h.end, (spans.find(([a, b]) => h.start >= a && h.end <= b) || [0, h.end])[1]));
       const p = placeAt(h.start) || (h.eff.some(e => e.k === "inst" || e.k === "gen") ? placeAfter(h.end) : null);
+      if (p && p.start >= h.end && /^(?:だけ|のみ|から)/.test(low.slice(p.end)) && p.secs[0] !== "intro") h.late = true; // 「ドラムは後半だけ」
+      if (h.eff.some(e => e.k === "info")) { h.at = p; return; }
       // 「サビで爆発するロック」のロックは曲全体の話。「サビはロックに」だけを一部の話とみなす
       // 「サビでオーケストラが入る」「後半からバンドが入る」は、その場所の楽器の話（英語は loc に置いてある）
       const world = h.eff.some(e => ["genre", "western", "bpm", "era", "info"].includes(e.k));
@@ -377,6 +437,9 @@
 
     // 「ギターとドラムはいらない」。並べて断られたものは、全部断られている
     for (let i = hits.length - 2; i >= 0; i--) { const a = hits[i], b = hits[i + 1]; if (b.neg === "no" && !a.neg && !a.sound && a.eff.some(e => ["inst", "gen", "genre"].includes(e.k) && !e.weak) && b.eff.some(e => ["inst", "gen", "genre", "free", "quality"].includes(e.k)) && /^(?:の音)?(?:と|や|とか|も|・|&|または|か)$/.test(low.slice(a.end, b.start))) { a.neg = "no"; a.want = b.want; a.negWord = src.slice(a.start, a.end) + "も" + src.slice(b.end, b.start + (b.negWord || "").length).replace(/^[はがも]/, ""); } }
+
+    // 「うるさいロックは苦手」。断られた言葉にすぐ付いている「うるさい」も、ほしい音ではない
+    for (let i = hits.length - 2; i >= 0; i--) { const a = hits[i], b = hits[i + 1]; if (b.neg === "no" && !b.sound && !b.solo && !a.neg && !a.voice && !a.sound && a.eff.some(e => ["mood", "tempo", "free", "quality", "tone", "prod", "era"].includes(e.k)) && b.eff.some(e => ["genre", "inst", "gen"].includes(e.k)) && /^(?:しい|い|な|的な|っぽい|ている|てる|した|の)?$/.test(low.slice(a.end, b.start))) { a.neg = "no"; a.negSure = true; a.want = b.want; a.negWord = src.slice(a.start, b.start) + (b.negWord || b.word); } }
 
     // 「花火大会」「夏期講習」の「大会」は、読めた言葉の続きとして見せる（途中で切れた言葉を、画面に出さない）
     hits.forEach(h => { const m = !h.voice && !h.neg && KANJI.test(low[h.end - 1]) && /^[一-龠々]{1,3}/.exec(low.slice(h.end)); if (m && free(h.end, h.end + m[0].length)) { h.word += src.slice(h.end, h.end + m[0].length); take(h.end, h.end + m[0].length); h.end += m[0].length; } });
@@ -414,7 +477,7 @@
     // もう読めた言葉の一部は出さない（「男女の掛け合い」を読めているのに「男女」を出す、など）
     for (let i = unread.length - 1; i >= 0; i--) if (!unread[i].why && hits.some(h => !h.neg && h.word !== unread[i].word && h.word.includes(unread[i].word))) unread.splice(i, 1);
     unread.sort((x, y) => x.start - y.start);
-    return { src, low, hits, locals, places, names: uniq(names), unread };
+    return { src, low, hits, locals, places, names: uniq(names), unread, denied };
   }
 
   /* ============================================================
@@ -448,17 +511,20 @@
     const whole = r.hits.filter(h => !h.place && !h.neg), strong = (h, k) => h.eff.filter(e => e.k === k && !e.weak).map(e => e.v), soft = (h, k) => h.eff.filter(e => e.k === k && e.weak).map(e => e.v);
     whole.forEach(h => strong(h, "info").forEach(v => { mark(h); info.push({ word: h.word, why: V.INFO[v] }); }));
 
-    /* 入れたくないもの。質感の英語は長いので、除外欄には「heavy drums」のように縮めて書く */
-    const shorter = v => { const w = v.split(" "); return w.length > 2 ? `${w[0]} ${w[w.length - 1]}` : v; };
+    /* 入れたくないもの。質感は、除外欄には「heavy drums」のように短く書く（refuse は readWish が付ける） */
     r.hits.filter(h => h.neg && !h.place).forEach(h => {
       mark(h);
       if (h.neg === "no") h.eff.filter(e => !e.weak).forEach(e => {
-        const en = e.k === "inst" ? V.PLAIN[e.v] || byId(I, e.v).tag : e.k === "gen" ? V.PLAIN_GEN[e.v] : e.k === "genre" ? byId(DB.genres, e.v).tag : e.k === "quality" && e.v === "rap" ? "rap" : e.k === "tone" ? (h.want ? S.TONE_FREE[e.v] : "") : e.k === "mood" ? (h.want && NO_MOOD[e.v]) || "" : e.k === "free" ? (h.sound ? shorter(e.v) : e.v) : "";
-        if (en && !sel.excludeExtra.includes(en)) { sel.excludeExtra.push(en); out.push({ word: h.word, en }); }
+        const en = e.k === "inst" ? V.PLAIN[e.v] || byId(I, e.v).tag : e.k === "gen" ? V.PLAIN_GEN[e.v] : e.k === "genre" ? byId(DB.genres, e.v).tag : e.k === "quality" && e.v === "rap" ? "rap" : e.k === "tone" ? (h.want ? S.TONE_FREE[e.v] : "") : e.k === "mood" ? (h.want && NO_MOOD[e.v]) || "" : e.k === "free" ? (h.sound ? "" : e.v) : "";
+        if (en && !h.sound && !sel.excludeExtra.includes(en)) { sel.excludeExtra.push(en); out.push({ word: h.word, en }); }
       });
+      if (h.neg === "no" && h.refuse) { if (!sel.excludeExtra.includes(h.refuse)) sel.excludeExtra.push(h.refuse); out.push({ word: h.negWord, en: h.refuse }); return; }
       const names = h.eff.filter(e => ["mood", "singer", "tone", "tempo", "prod", "era", "quality", "dyn"].includes(e.k) && !e.weak);
-      if (!out.some(o => o.word === h.word)) unused.push({ word: h.negWord || h.word, why: h.neg === "soft" ? "ほどほどに、という意味に読んだので、選んでいません" : h.want ? "「〜したくない」と読んだので、選んでいません" : names.length ? "「ではない」と読んだので、選んでいません" : "「なし」と読んだので、入れていません" });
+      if (!out.some(o => o.word === h.word)) unused.push({ word: h.negWord || h.word, why: h.may ? "「なくてもよい」と読んだので、選んでいません。除外にも入れていません" : h.neg === "soft" ? "ほどほどに、という意味に読んだので、選んでいません" : h.want ? "「〜したくない」と読んだので、選んでいません" : names.length ? "「ではない」と読んだので、選んでいません" : "「なし」と読んだので、入れていません" });
     });
+
+    /* 「きれいじゃないギター」。おまかせで選ぶ楽器が、断られた質感に戻らないようにする */
+    const refusedInst = r.hits.filter(h => h.neg && !h.place && h.sound).flatMap(h => strong(h, "inst"));
 
     /* ジャンル。「ジャズっぽいヒップホップ」は、後ろが主役 */
     let gs = [];
@@ -521,9 +587,10 @@
     /* 声の高さと太さ。声が決まっていれば声の言葉に付け（deep male vocals）、決まっていなければ「低い声」だけを足す */
     const tones = whole.filter(h => strong(h, "tone").length), PITCH = ["low", "high"], groups = uniq(tones.map(h => h.g).filter(Boolean));
     if (singer === "duet" && groups.length) groups.forEach(g => { // 「低い男性と高い女性」は、だれの声が低いのかも書く
-      const l = tones.filter(h => h.g === g), en = `${W.TONES.filter(t => l.some(h => strong(h, "tone").includes(t.id))).map(t => t.tag).join(" ")} ${/^(?:female|girl)$/.test(g) ? "female" : "male"} voice`;
+      const mine = tones.filter(h => h.g === g), kindOf = h => PITCH.includes(strong(h, "tone")[0]), l = mine.filter((h, i) => { const first = mine.find(x => kindOf(x) === kindOf(h)); if (strong(first, "tone")[0] === strong(h, "tone")[0]) return true; drop(h, `「${first.word}」と逆なので、入れていません`); return false; }), en = `${W.TONES.filter(t => l.some(h => strong(h, "tone").includes(t.id))).map(t => t.tag).join(" ")} ${/^(?:female|girl)$/.test(g) ? "female" : "male"} voice`;
       l.forEach(mark); sel.free.push(en); row("free", en, l.map(h => h.word), { free: true });
     });
+    if (singer === "duet" && groups.length) tones.filter(h => !h.used).forEach(h => drop(h, "どちらの声のことか、読み取れなかったので、入れていません"));
     tones.filter(h => !h.used).forEach(h => {
       const v = strong(h, "tone")[0], same = x => PITCH.includes(x) === PITCH.includes(v);
       if (singer === "inst") return drop(h, "歌なしの曲にしたので、入れていません");
@@ -563,6 +630,7 @@
       const want = whole.filter(h => strong(h, "tempo").length || strong(h, "bpm").length)[0];
       if (want) { const num = strong(want, "bpm")[0], [lo, hi] = num ? [num, num] : byId(DB.tempoPresets, strong(want, "tempo")[0]).range.split("〜").map(Number); Object.keys(score).forEach(g => { const b = byId(DB.genres, g).bpm; score[g] += Math.max(lo, b[0]) <= Math.min(hi, b[1]) ? .5 : -2; }); }
       Object.keys(score).forEach(g => { if (E > .6 && QUIET.includes(g)) score[g] -= 2; if (E < -.5 && LOUD.includes(g)) score[g] -= 2; if (singer && singer !== "inst" && ["ambient", "lofi"].includes(g)) score[g] -= 1; });
+      r.hits.filter(h => h.neg && !h.place).forEach(h => h.eff.forEach(e => { if (e.k === "genre" && !e.weak) delete score[e.v]; })); // 「三味線は入れるけど、和風にしすぎないで」から、和風を見当で選ばない
       const order = Object.keys(score).filter(g => score[g] > 0).sort((a, b) => score[b] - score[a]);
       if (order.length) {
         const g = order[0]; sel.genres = [g]; alts = order.slice(1, 4).filter(x => score[x] >= score[g] * .35);
@@ -611,7 +679,7 @@
     whole.forEach(h => { if (soft(h, "tempo").length && (num || said.length) && !h.used) mark(h); });
 
     /* 楽器 */
-    const lvl = E < -.45 || (singer === "choir" && E < .3) ? 0 : E > .7 ? 2 : 1, fam = id => CORE.family(byId(I, id).tag), asked = uniq(whole.flatMap(h => strong(h, "free")).map(CORE.family).filter(Boolean)), banned = id => (asked.includes(fam(id)) && !whole.some(h => strong(h, "inst").includes(id))) || sel.excludeExtra.some(x => { const t = byId(I, id).tag; return CORE.hasPhrase(t, x) || CORE.family(x) && CORE.family(x) === fam(id) && V.PLAIN_GEN[CORE.family(x)]; });
+    const lvl = E < -.45 || (singer === "choir" && E < .3) ? 0 : E > .7 ? 2 : 1, fam = id => CORE.family(byId(I, id).tag), asked = uniq(whole.flatMap(h => strong(h, "free")).map(CORE.family).filter(Boolean)), banned = id => refusedInst.includes(id) || (asked.includes(fam(id)) && !whole.some(h => strong(h, "inst").includes(id))) || sel.excludeExtra.some(x => { const t = byId(I, id).tag; return CORE.hasPhrase(t, x) || CORE.family(x) && CORE.family(x) === fam(id) && V.PLAIN_GEN[CORE.family(x)]; });
     const addInst = (v, h, o) => {
       if (sel.inst.includes(v)) { mark(h); row("inst", v, [h.word]); return; }
       if (sel.inst.length >= 5) return drop(h, "楽器は5つまでなので、入れていません");
@@ -621,12 +689,12 @@
     whole.filter(h => strong(h, "gen").length).forEach(h => {
       const k = strong(h, "gen")[0], same = sel.inst.find(id => fam(id) === k);
       if (same) { mark(h); row("inst", same, [h.word]); return; }
-      const t = V.GEN[k], by = (G0 && t.by[G0.id]) || t.def, no = v => sel.excludeExtra.some(x => CORE.hasPhrase(byId(I, v).tag, x));
+      const t = V.GEN[k], by = (G0 && t.by[G0.id]) || t.def, no = v => refusedInst.includes(v) || sel.excludeExtra.some(x => CORE.hasPhrase(byId(I, v).tag, x));
       if (asked.includes(k)) { mark(h); const x = whole.find(y => strong(y, "free").some(v => CORE.family(v) === k)); info.push({ word: h.word, why: `「${x.word}」のほうに、まとめて入れました` }); return; } // 「重たいドラム」と「ドラム」が両方あるとき
-      addInst(no(by[lvl]) ? [...by, ...t.def].find(v => !no(v)) || by[lvl] : by[lvl], h); // 「ギターは歪ませないで」なら、歪んでいないギターにする
+      addInst(no(by[lvl]) ? (k === "guitar" && refusedInst.includes("cleang") && !no("eguitar") ? ["eguitar"] : [...by, ...t.def]).find(v => !no(v)) || by[lvl] : by[lvl], h); // 「ギターは歪ませないで」なら、歪んでいないギターにする
     });
     const only = whole.some(h => h.only && (strong(h, "inst").length || strong(h, "gen").length)), names = whole.filter(h => soft(h, "inst").length);
-    if (only) { const en = sel.inst.length === 1 ? `solo ${V.PLAIN[sel.inst[0]] || byId(I, sel.inst[0]).tag}` : "stripped-down arrangement"; sel.free.push(en); row("free", en, whole.filter(h => h.only).map(h => `${h.word}だけ`), { label: "ほかの楽器を入れない", free: true }); }
+    if (only) { const en = sel.inst.length === 1 ? `solo ${V.PLAIN[sel.inst[0]] || byId(I, sel.inst[0]).tag}` : "stripped-down arrangement"; sel.free.push(en); row("free", en, whole.filter(h => h.only).map(h => h.word2 || `${h.word}だけ`), { label: "ほかの楽器を入れない", free: true }); }
     if (!sel.inst.length && G0) {
       const base = (lvl === 0 ? V.CALM_INST : E >= 1 ? V.HIGH_INST : {})[G0.id] || (names.length && (V.STAPLE[G0.id] || V.BASE[G0.id]));
       if (base) {
@@ -660,7 +728,7 @@
     /* 曲の一部の話 */
     const seen = new Map();
     const note = (p, secs, en, fx, label, word) => {
-      if (!secs.length) { unused.push({ word: `${p.word}：${word}`, why: "「2番だけ」のような指定は、歌詞を入れてから、歌詞の区切りで選べます" }); return; }
+      if (!secs.length) { unused.push({ word: `${p.word}：${word}`, why: p.why || "「2番だけ」のような指定は、歌詞を入れてから、歌詞の区切りで選べます" }); return; }
       secs.forEach(s => {
         if (fx) { const l = sel.sectionFX[s] = sel.sectionFX[s] || []; if (!l.includes(fx) && l.length < 3) l.push(fx); }
         else if (en) { const l = sel.sectionNotes[s] = sel.sectionNotes[s] || []; if (!l.includes(en)) l.push(en); }
@@ -675,12 +743,13 @@
     r.hits.filter(h => h.place).forEach(h => {
       h.used = true; const p = h.place, secs = secsOf(p, {}), inst = h.eff.find(e => e.k === "inst" || e.k === "gen");
       if (h.neg) {
+        if (h.solo) return note(p, secs, `no ${h.solo}`, "", `${h.word}なし`, h.word);
         const plain = inst && (inst.k === "gen" ? V.PLAIN_GEN[inst.v] : V.PLAIN[inst.v] || byId(I, inst.v).tag);
         if (h.neg === "no" && plain) return /drums?$/.test(plain) ? note(p, secs, "", "nodrums", "ドラムなし", h.word) : note(p, secs, `no ${plain}`, "", `${h.word}なし`, h.word);
-        unused.push({ word: `${p.word}：${h.word}`, why: "「ではない」と読んだので、入れていません" }); return;
+        unused.push({ word: `${p.word}：${h.negWord || h.word}`, why: h.neg === "soft" ? "ほどほどに、という意味に読んだので、入れていません" : "「ではない」と読んだので、入れていません" }); return;
       }
       // 「後半からドラムが入る」
-      const comes = !h.only && /^(?:の音)?(?:が|も)?[^、。\n]{0,4}?(?:入って|入る|入り|加わ|登場|乗って|乗る)/.test(r.low.slice(h.end, p.to || h.end + 12)), enter = v => (comes ? `${v} ${/s$/.test(v) && !/bass$/.test(v) ? "come" : "comes"} in` : v), said2 = h.label || h.word;
+      const comes = !h.only && (h.late || /^(?:の音)?(?:が|も)?[^、。\n]{0,4}?(?:入って|入る|入り|加わ|登場|乗って|乗る)/.test(r.low.slice(h.end, p.to || h.end + 12))), enter = v => (comes ? `${v} ${/s$/.test(v) && !/bass$/.test(v) ? "come" : "comes"} in` : v), said2 = h.label || h.word;
       if (inst && comes) { const v = inst.k === "gen" ? V.PLAIN_GEN[inst.v] : V.PLAIN[inst.v] || byId(I, inst.v).tag; return note(p, secs, enter(v), "", `${said2}が入る`, h.word); }
       if (inst) { const v = inst.k === "gen" ? V.PLAIN_GEN[inst.v] : byId(I, inst.v).tag; return note(p, secs, h.only ? `${inst.k === "gen" ? v : V.PLAIN[inst.v] || v} only` : v, "", h.only ? `${h.word}だけ` : said2, h.word); }
       if (h.loc && h.eff.some(e => e.k === "genre")) return note(p, secs, h.loc === "full orchestra" && comes ? "full orchestra comes in" : h.loc, "", LOC_JA[h.loc] || h.word, h.word);
@@ -709,7 +778,8 @@
     // 「最初は静かで、最後のサビで爆発」は、曲全体の展開としても書いておく
     if (sel.dyn === "none" && r.locals.some(l => l.boom && l.place) && !(moodSure && sel.moods.some(m => ["peaceful", "chill", "cozy"].includes(m)))) { sel.dyn = "explosive"; row("dyn", "explosive", r.locals.filter(l => l.boom).map(l => l.word)); }
     const ORDER = ["intro", "verse", "prechorus", "chorus", "bridge", "lastchorus", "outro"]; flow.sort((a, b) => ORDER.indexOf(a.secs[0]) - ORDER.indexOf(b.secs[0]));
-    r.places.forEach(p => { if (!flow.some(f => seen.get(p.label) === f) && !r.locals.some(l => l.place === p) && !r.hits.some(h => h.place === p) && !unused.some(u => u.word.startsWith(p.word))) unused.push({ word: p.word, why: "ここをどうしたいのかを、読み取れませんでした" }); });
+    r.denied.forEach(d => unused.push({ word: d.place && d.place.start < d.start ? `${d.place.word}：${d.word}` : d.word, why: "「しない」と読んだので、入れていません" }));
+    r.places.forEach(p => { if (r.denied.some(d => d.place === p)) return; if (!flow.some(f => seen.get(p.label) === f) && !r.locals.some(l => l.place === p) && !r.hits.some(h => h.place === p || h.at === p) && !unused.some(u => u.word.startsWith(p.word))) unused.push({ word: p.word, why: "ここをどうしたいのかを、読み取れませんでした" }); });
 
     whole.forEach(h => { if (!h.used) drop(h, h.why ? h.why : h.eff.some(e => !e.weak && e.k !== "e") ? "ほかの言葉を先に使いました" : "ほかの言葉のほうが、はっきりしていたので、使っていません"); });
     /* 除外と頼みごとの見張り。「ギターはいらない。でもアコギはほしい」のように食い違うときは、
@@ -731,7 +801,7 @@
     const seenU = []; const once = l => l.filter(u => { const k = u.word + u.why; if (seenU.includes(k)) return false; seenU.push(k); return true; });
     return { src: r.src, sel, rows, flow, out, unused: once(unused), unread: once(unread), info: once(info), alts, adds, energy: E, empty: !rows.length && !flow.length && !out.length };
   }
-  const LOC_JA = {
+  const LOC_JA = { "starts with the chorus": "サビから始まる",
     melancholic: "切なく", "bright and uplifting": "明るく", "high energy": "激しく", "fast and driving": "疾走感を出す", powerful: "力強く", dreamy: "夢のように", "laid-back": "ゆったりと", dark: "暗く", "epic and soaring": "壮大に", romantic: "ロマンチックに",
     "sweet and tender": "甘く", mysterious: "ミステリアスに", hopeful: "希望を持たせて", "emotional and uplifting": "感動的に", triumphant: "高らかに", emotional: "感情をこめて", playful: "楽しく", "cute and playful": "かわいく", sparkling: "キラキラと", sensual: "色っぽく",
     aggressive: "攻めた感じに", "quiet and sparse": "静かに", "soft and gentle": "やさしく", euphoric: "開放的に", "warm and tender": "あたたかく", haunting: "怪しく", "choir joins in": "合唱が入る", "whispered vocals": "ささやく声で", "rap verse": "ラップにする", "shouted vocals": "叫ぶように歌う",

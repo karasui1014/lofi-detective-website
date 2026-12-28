@@ -189,6 +189,7 @@
     /* ---------- 速さ ---------- */
     ["tempo:veryslow e:-.8", "とてもゆっくり/すごくゆっくり/かなりゆっくり/very slow"],
     ["tempo:slow e:-.5", "ゆっくりしたテンポ/ゆったりしたテンポ/ゆっくり/スローテンポ/スロー/テンポ遅め/テンポは遅め/遅すぎ/遅め/遅い/遅く/slow", "loc:slower_feel"],
+    ["e:-.6", "軽め/軽い/軽く/ライトな"],
     ["tempo:mid", "ミドルテンポ/ミディアムテンポ/ミッドテンポ/ミディアム/ミドル/mid-tempo/mid tempo"],
     ["tempo:upbeat e:.5", "アップテンポ/テンポのいい/テンポの良い/テンポが良い/テンポがいい/テンポよく/テンポよい/テンポ速め/テンポは速め/テンポ早め/速め/早め/軽快/uptempo/up-tempo/upbeat", "loc:upbeat"],
     ["tempo:fast e:.7", "ハイテンポ/ハイスピード/高速/速すぎ/早すぎ/速いテンポ/テンポの速い/テンポが速い/テンポの早い/テンポが早い/早いテンポ/速い/速く/fast", "loc:faster_feel"],
@@ -269,7 +270,7 @@
     ["mood?:dreamy e:-.5 genre?:ambient", "水中/海底/深海/水族館/クラゲ"], ["mood?:dreamy e:-.4 genre?:ambient genre?:synthwave", "宇宙/銀河/星空/星/流れ星/天の川/月/月明かり/満月/space"],
     ["mood?:peaceful e:-.6 genre?:acoustic genre?:ambient", "森/森の中/森林/自然/草原/田舎/山/山奥/木漏れ日"],
     ["mood?:uplifting e:.3 genre?:jpop genre?:jrock", "青空/空/晴れた日/太陽/日差し"],
-    ["mood?:nostalgic e:0 genre?:citypop genre?:synthwave", "都会/街/街角/街並み/繁華街/ネオン/摩天楼/夜景/高速道路/首都高/city"],
+    ["mood?:nostalgic e:0 genre?:citypop genre?:synthwave", "都会/街/街角/街並み/繁華街/ネオン/摩天楼/夜景/高速道路/首都高/夜の高速/夜中の高速/深夜の高速/首都高速/高速を走/高速を飛ば/高速のドライブ/city"],
     ["mood?:nostalgic e:.4 genre?:citypop genre?:synthwave", "ドライブ/drive"],
     ["mood?:cozy e:-.8 genre?:bossa genre?:jazz genre?:acoustic", "カフェ/喫茶店/コーヒー/珈琲/cafe"],
     ["mood?:chill e:-1 singer?:inst dyn?:steady genre?:lofi genre?:ambient", "作業用bgm/作業用/作業/勉強用/勉強中/勉強/読書/study"],
@@ -321,6 +322,11 @@
 
   /* 曲の中の場所。secs は歌詞の区切りの id */
   const PLACES = [
+    // 「2番のサビだけ転調」を、ぜんぶのサビに広げない
+    { re: /(?:[1-4一二三四]番(?:目)?の?|(?:最初|はじめ|始め)の)(?:サビ|[ABab]メロ)(?:だけ|のみ)?/g, secs: [], label: "1番・2番", why: "「2番のサビだけ」のような指定は、歌詞を入れてから、歌詞の区切りで選べます" },
+    { re: /(?:最後の|ラストの?|大|ラス)サビ以外(?:の(?:所|ところ|部分|パート))?|(?:[A-Da-d]メロ|イントロ|前奏|間奏|ブリッジ|アウトロ|最後|ラスト|最初)以外(?:の(?:所|ところ|部分|パート))?/g, secs: [], label: "以外", why: "「〇〇以外」が、どの区切りのことかを決めきれませんでした。「Aメロは」のように、入れたい所を書いてください" },
+    { re: /サビ以外(?:の(?:所|ところ|部分|パート))?/g, secs: ["verse", "prechorus"], label: "サビ以外（Aメロ・Bメロ）" },
+    { re: /(?:(?:最後|ラスト|さいご)の(?:大)?サビ|ラスサビ|ラストサビ|大サビ)の?(?:直)?前/g, secs: ["bridge"], label: "最後のサビの前" },
     { re: /(?:最後|ラスト|さいご)の(?:大)?サビ|ラスサビ|ラストサビ|大サビ/g, secs: ["lastchorus"], label: "最後のサビ" },
     { re: /落ちサビ/g, secs: ["bridge"], label: "落ちサビ" },
     { re: /サビ(?:の|に入る|が来る)?(?:直)?前|Bメロ|ビーメロ/gi, secs: ["prechorus"], label: "Bメロ" },
