@@ -174,6 +174,8 @@ const KINDS = ['intro', 'verse', 'pre', 'chorus', 'post', 'bridge', 'interlude',
 const packCut = (c) => Object.assign({}, c, { treats: (c.treats || []).map((t) => t[0]), tried: (c.tried || []).slice(-12) });
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max || 600) : '');
+/** 1行の短い名前。改行や見えない文字は、すき間にする */
+const plain = (v, max) => str(v, max).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]+/g, ' ').trim();
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
 const words = (v, d) => (v && typeof v.ja === 'string' && typeof v.en === 'string' ? { ja: str(v.ja), en: str(v.en) } : d);
 /** 値が、決まった表の名前かどうか。'constructor' のような、表に無い名前を通さない */
@@ -200,7 +202,7 @@ const okPicture = (v) => typeof v === 'string' && PICTURE.test(v);
 /** 入力欄の中身。知らない値はもとの値にして、読める分だけ使う */
 function cleanInput(x) {
   const v = x && typeof x === 'object' ? x : {};
-  const ref = v.reference && typeof v.reference === 'object' && Array.isArray(v.reference.colors) ? { colors: v.reference.colors.filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 8), brightness: clamp(num(v.reference.brightness, 0.5), 0, 1), source: str(v.reference.source, 20), label: str(v.reference.label, 120) } : null;
+  const ref = v.reference && typeof v.reference === 'object' && Array.isArray(v.reference.colors) ? { colors: v.reference.colors.filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 8), brightness: clamp(num(v.reference.brightness, 0.5), 0, 1), source: str(v.reference.source, 20), label: plain(v.reference.label, 120) } : null;
   return {
     lyrics: str(v.lyrics, 40000), request: str(v.request, 4000), title: str(v.title, 300), titleAuto: str(v.titleAuto, 300), look: known(E.LOOKS, v.look, 'anime'), ratio: E.RATIOS.includes(v.ratio) ? v.ratio : E.RATIOS[0], style: known(E.STYLES, v.style, 'story'),
     count: clamp(Math.round(num(v.count, 12)), 4, 400), shift: clamp(num(v.shift, 0), -10, 10), stamps: (Array.isArray(v.stamps) ? v.stamps : []).filter((t) => typeof t === 'number' && isFinite(t) && t >= 0).slice(0, 400),
@@ -214,9 +216,9 @@ function cleanTimed(t) {
 }
 function cleanBeats(b) {
   if (!b || !Array.isArray(b.beats)) return null;
-  const beats = b.beats.filter((t) => typeof t === 'number' && isFinite(t) || (t && isFinite(t.t))).slice(0, 5000).map((t) => (typeof t === 'number' ? t : Object.assign({ t: num(t.t, 0), bar: t.bar === undefined ? null : t.bar })));
+  const beats = b.beats.filter((t) => typeof t === 'number' && isFinite(t) || (t && isFinite(t.t))).slice(0, 5000).map((t) => (typeof t === 'number' ? t : ({ t: num(t.t, 0), bar: num(t.bar, null) })));
   if (!beats.length) return null;
-  return Object.assign({}, { beats, bpm: num(b.bpm, null), sections: (Array.isArray(b.sections) ? b.sections : []).filter((s) => s && isFinite(s.start)).slice(0, 60).map((s) => Object.assign({}, s, { start: num(s.start, 0), end: num(s.end, null), label: str(s.label, 60) })) });
+  return Object.assign({}, { beats, bpm: num(b.bpm, null), sections: (Array.isArray(b.sections) ? b.sections : []).filter((s) => s && isFinite(s.start)).slice(0, 60).map((s) => ({ start: num(s.start, 0), end: num(s.end, null), label: str(s.label, 60) })) });
 }
 /** 音の分析の結果。もとの音は入れない（ここから曲は聞けない） */
 function packAudio(name, seconds, f) {

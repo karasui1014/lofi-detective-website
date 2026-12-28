@@ -736,13 +736,15 @@ function imagePrompt(c) {
   return { ja, en };
 }
 /** 背景だけの絵。人物や物を後から重ねるとき用なので、動く主役は書かない */
-function backgroundPrompt(c) {
+function backgroundPrompt(c, o) {
   const look = LOOKS[c.look] || LOOKS.none; const t = pair(TIME_NAME[c.time]); const w = c.weather ? WEATHER[c.weather] : null;
   const wide = /^(EWS|WS)$/.test(COMPS[c.comp].shot);
+  // 渡す文のほうで比率を決めるとき（Suno）は書かない。1つの文に比率が2つ並ぶため
+  const noRatio = !!(o && o.noRatio);
   const view = wide ? COMPS[c.human ? (c.comp === 'low' || c.comp === 'side' ? c.comp : 'wide') : c.comp] : { ja: '主役の後ろに見える範囲だけの画', en: 'only the part of the place seen behind the subject' };
   return {
-    ja: join(['背景だけの絵', c.place.ja + '、' + t.ja, view.ja, w && w.ja, c.light.ja, c.look === 'mono' ? '' : '色は' + c.color.ja, look.ja, '人物は入れない', '文字は入れない', '横縦比 ' + c.ratio], '。') + '。',
-    en: join(['Background plate only', cap(c.place.en) + ', ' + t.en, cap(view.en), w && cap(w.en), cap(c.light.en), c.look === 'mono' ? '' : 'Color: ' + c.color.en, look.en && cap(look.en), 'No people', 'No text', 'Aspect ratio ' + c.ratio], '. ') + '.',
+    ja: join(['背景だけの絵', c.place.ja + '、' + t.ja, view.ja, w && w.ja, c.light.ja, c.look === 'mono' ? '' : '色は' + c.color.ja, look.ja, '人物は入れない', '文字は入れない', noRatio ? '' : '横縦比 ' + c.ratio], '。') + '。',
+    en: join(['Background plate only', cap(c.place.en) + ', ' + t.en, cap(view.en), w && cap(w.en), cap(c.light.en), c.look === 'mono' ? '' : 'Color: ' + c.color.en, look.en && cap(look.en), 'No people', 'No text', noRatio ? '' : 'Aspect ratio ' + c.ratio], '. ') + '.',
   };
 }
 /**

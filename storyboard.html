@@ -2071,6 +2071,7 @@ function clearReference() {
   if (urlEl) urlEl.value = '';
 }
 
+/** label は動画のファイル名か、読みこんだ控えの中の文字。人からもらった控えのこともあるので、必ず文字として出す */
 function renderRefPreview(profile, label) {
   profile.label = label;
   if (typeof touchInput === 'function') touchInput();
@@ -2081,7 +2082,7 @@ function renderRefPreview(profile, label) {
   ).join('');
   const moodLabel = profile.brightness > 0.55 ? '明るい' : profile.brightness < 0.32 ? '暗い' : '中間';
   el.innerHTML = `
-    <div class="ref-label">${label}</div>
+    <div class="ref-label">${escapeHtml(label)}</div>
     <div class="ref-swatches">${swatches}</div>
     <div class="ref-mood">トーン: ${moodLabel} (${Math.round(profile.brightness*100)}%)</div>`;
 }

@@ -30,10 +30,34 @@ const SECTION_RULES = [
 ];
 const HAS_NO_SONG = { intro: 1, interlude: 1, outro: 1 };
 /** かっこの無い行を見出しと見なすのは、この形だけ。「Hook me up」のような歌詞を見出しにしないため */
-const BARE_HEAD = /^(?:(?:pre[-\s]?chorus|post[-\s]?chorus|verse|chorus|bridge|hook|intro|outro|interlude|instrumental)\s*[0-9]*|(?:[a-dＡ-Ｄ]メロ|(?:大|落ち|ラス|ラスト)?サビ|イントロ|アウトロ|間奏|前奏|後奏|ギターソロ|ブリッジ|[0-9０-９]番)\s*[0-9０-９]*)\s*[:：]?$/i;
+const BARE_HEAD = /^(?:(?:(?:final|last)\s+)?(?:pre[-\s]?chorus|post[-\s]?chorus|verse|chorus|bridge|hook|intro|outro|interlude|instrumental)\s*[0-9]*|(?:[a-d]メロ|(?:大|落ち|ラス|ラスト|最後の)?サビ(?:前|後)?|イントロ|アウトロ|エンディング|間奏|前奏|後奏|(?:ギター|ピアノ)ソロ|ブリッジ)\s*[0-9]*)$/i;
+const CIRCLED = '①②③④⑤⑥⑦⑧⑨';
+/** 見出しの前後につける飾り。「■サビ」「# サビ」「―サビ―」「**Chorus**」など */
+const DECOR = '[\\s　■□◆◇●○◎▼▽▲△▶▷★☆♪♫♬※・#＃*＊_=＝~〜～|｜ー―—–−\\-]*';
+const DECOR_AROUND = new RegExp('^' + DECOR + '(.*?)' + DECOR + '$');
+/** 歌詞ではなく見出しのつもりで付けた飾りか（「・」や「♪」は歌詞の頭にも付くので入れない） */
+const HEADISH = /^\s*(?:[■□◆◇●◎▼▽▲△▶▷★☆#＃]|\*\*|[―—–−-]\s*[^―—–−\s-].*[―—–−-]\s*$|[〈《≪].{1,12}[〉》≫]\s*$)/;
+/**
+ * 見出しの書き方をそろえる。飾り・「1番」・「（1回目）」・「×2」を外し、丸数字はふつうの数字にする。
+ * 「1番Bメロ」の「1番」を残すと、番号のほうが先に当たってAメロになってしまうため。
+ */
+function headName(text) {
+  let s = String(text).trim().replace(/[①-⑨]/g, (c) => ' ' + (CIRCLED.indexOf(c) + 1)).replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  s = s.match(DECOR_AROUND)[1].replace(/[:：]\s*$/, '').trim();
+  s = s.replace(/\s*[(（]\s*(?:[0-9一二三]\s*(?:回目|番|つ目)|くり返し|繰り返し|リピート|repeat|[x×]\s*[0-9])\s*[)）]$/i, '').replace(/\s*[x×✕]\s*[0-9]$/i, '').trim();
+  const no = s.match(/^([0-9一二三四])\s*番\s*(?:の)?\s*(.*)$/);
+  return no ? (no[2].match(DECOR_AROUND)[1] || no[1] + '番') : s;
+}
+const isHeadName = (s) => BARE_HEAD.test(s) || /^[0-9一二三四]番$/.test(s);
+/** [A]・【B】・[2A] のように、記号だけで書いた見出し。かっこがある時だけ見出しと見なす */
+const LETTER_HEAD = { A: ['verse', 'Aメロ'], B: ['pre', 'Bメロ'], C: ['bridge', 'ブリッジ'], D: ['bridge', 'ブリッジ'], S: ['chorus', 'サビ'] };
+function letterHead(inside) {
+  const m = headName(inside).match(/^[0-9]?\s*([A-DS])\s*[0-9]?['’]?$/);
+  return m ? { kind: LETTER_HEAD[m[1]][0], label: LETTER_HEAD[m[1]][1], name: inside, quiet: false } : null;
+}
 
 function sectionOf(name) {
-  const n = String(name || '').trim();
+  const n = headName(name || '');
   if (!n) return null;
   for (const [kind, re, label] of SECTION_RULES) {
     if (!re.test(n)) continue;
@@ -54,24 +78,25 @@ const ROUND_NOTE = /部分|パート|だけ|のみ|なし|無し|静か|激し�
 function readRow(raw) {
   const t = String(raw).trim();
   if (!t) return { type: 'blank' };
-  const head = t.match(/^[\[［【〔(（<＜]\s*([^\]］】〕)）>＞]{1,60})\s*[\]］】〕)）>＞]\s*(.*)$/);
+  const head = t.match(/^[\[［【〔(（<＜〈《≪]\s*([^\]］】〕)）>＞〉》≫]{1,60}(?:[)）](?=\s*[\]］】〕]))?)\s*[\]］】〕)）>＞〉》≫]\s*(.*)$/);
   if (head) {
-    const round = /^[(（]/.test(t);
+    const round = /^[(（<＜〈《≪]/.test(t);
     const inside = head[1].trim();
     const rest = head[2].trim();
-    const sec = sectionOf(inside);
+    const sec = sectionOf(inside) || (round ? null : letterHead(inside));
     // 丸かっこは「(Oh yeah)」のように歌うことが多いので、区切りの名前だけの行に限る
-    if (sec && (!round || (!rest && BARE_HEAD.test(inside)))) return { type: 'head', sec, rest };
+    if (sec && (!round || (!rest && isHeadName(headName(inside))))) return { type: 'head', sec, rest };
     if (/^[\[［【]/.test(t)) return { type: 'note', text: inside, rest };
-    if (round && !rest && ROUND_NOTE.test(inside) && inside.length <= 24) return { type: 'note', text: inside, rest: '' };
+    if (/^[(（]/.test(t) && !rest && ROUND_NOTE.test(inside) && inside.length <= 24) return { type: 'note', text: inside, rest: '' };
   }
-  if (BARE_HEAD.test(t)) {
-    const sec = sectionOf(t.replace(/[:：]$/, ''));
+  if (isHeadName(headName(t))) {
+    const sec = sectionOf(t);
     if (sec) return { type: 'head', sec, rest: '' };
   }
   // 行の途中にある [whisper] などの指示は、歌詞から外す
   const clean = t.replace(/[\[［][^\]］]*[\]］]/g, ' ').replace(/[ 　]{2,}/g, ' ').trim();
-  return clean ? { type: 'line', text: clean } : { type: 'blank' };
+  // 見出しのつもりらしいのに名前が分からない行は、あとで「見出しですか」と聞く
+  return clean ? { type: 'line', text: clean, headish: (HEADISH.test(t) && t.length <= 18) || /^[0-9]?[A-DS][0-9]?$/.test(t) } : { type: 'blank' };
 }
 
 /** 歌うのにかかる時間のめやす（漢字は平均2拍弱、英語は1語1.6拍ほど） */
@@ -90,13 +115,16 @@ const flat = (s) => String(s).toLowerCase().replace(/[\s　、。,.!！?？「�
 
 /**
  * 歌詞を区切りに分ける。
- * 返すもの：{ sections:[{kind,label,name,lines:[文字],note}], tagged, tips:[文] }
+ * 返すもの：{ sections:[{kind,label,name,lines:[文字],note}], tagged（見出しがある）, gapped（空行で区切ってある）, tips:[文] }
  */
 function readLyrics(raw) {
   const tips = [];
-  const rows = String(raw || '').replace(/\r\n?/g, '\n').split('\n').map(readRow);
+  const rows = oneBlank(String(raw || '').replace(/\r\n?/g, '\n').split('\n').map(readRow));
   const tagged = rows.some((r) => r.type === 'head');
+  const odd = [...new Set(rows.filter((r) => r.headish).map((r) => r.text))];
+  if (odd.length) tips.push(odd.slice(0, 3).map((x) => '「' + x + '」').join('') + 'は見出しですか？ どの部分か分からなかったので、歌詞として置きました。見出しなら [Aメロ]・[サビ]・[間奏] のように書き直してください。');
   let sections = [];
+  let gapped = false;
   let cur = null;
   const open = (sec) => {
     cur = Object.assign({ kind: 'verse', label: 'Aメロ', name: '', quiet: false }, sec, { lines: [], note: '' });
@@ -127,15 +155,56 @@ function readLyrics(raw) {
     if (repeated) tips.push('歌詞が書かれていないサビは、前のサビと同じ歌詞として置きました。');
     sections = sections.filter((s) => s.lines.length || HAS_NO_SONG[s.kind]);
   } else {
-    sections = sections.filter((s) => s.lines.length).flatMap(splitLong);
+    sections = sections.filter((s) => s.lines.length);
+    gapped = sections.length > 1;
+    sections = sections.flatMap(splitLong);
     markRepeats(sections);
   }
-  return { sections, tagged, tips };
+  return { sections, tagged, gapped, tips };
 }
 
-/** ひとかたまりで貼られた長い歌詞は、4行ずつに分ける */
+/** 1行ごとに空行をはさんだ歌詞では、空行は区切りではない。2行以上あいた所だけを区切りにする */
+function oneBlank(rows) {
+  const groups = [];
+  let inside = false;
+  rows.forEach((r) => {
+    if (r.type === 'blank') { inside = false; return; }
+    if (inside) groups[groups.length - 1] += 1; else groups.push(1);
+    inside = true;
+  });
+  const single = groups.filter((n) => n === 1).length;
+  if (rows.some((r) => r.type === 'head') || groups.length < 6 || single < groups.length * 0.8) return rows;
+  return rows.filter((r, i) => r.type !== 'blank' || (rows[i - 1] && rows[i - 1].type === 'blank'));
+}
+
+/**
+ * 2行以上つづけて同じ歌詞がくり返される所（サビらしい所）の切れ目。
+ * 返すのは、新しいかたまりが始まる行の番号。空行も見出しも無い歌詞で、サビの頭を行数で切ってしまわないため。
+ */
+function repeatEdges(texts) {
+  const k = texts.map(flat);
+  const n = k.length;
+  const same = (i, j) => k[i].length > 3 && k[i] === k[j];
+  const edges = new Set();
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (!same(i, j) || (i && same(i - 1, j - 1))) continue;
+      let L = 1;
+      while (j + L < n && i + L < j && same(i + L, j + L)) L++;
+      if (L >= 2) [i, i + L, j, j + L].forEach((x) => edges.add(x));
+    }
+  }
+  return edges;
+}
+/** ひとかたまりで貼られた長い歌詞は、くり返しの切れ目か、4行ずつに分ける */
 function splitLong(s) {
   if (s.lines.length <= 8) return [s];
+  const edges = repeatEdges(s.lines);
+  if (edges.size) {
+    const parts = [];
+    s.lines.forEach((l, i) => { const p = parts[parts.length - 1]; if (!p || edges.has(i) || p.length >= 8) parts.push([l]); else p.push(l); });
+    return parts.map((lines, i) => Object.assign({}, s, { lines, note: i ? '' : s.note }));
+  }
   const out = [];
   for (let i = 0; i < s.lines.length; i += 4) {
     out.push(Object.assign({}, s, { lines: s.lines.slice(i, i + 4), note: i ? '' : s.note }));
@@ -581,11 +650,13 @@ function matchLines(mine, timed) {
 function blocksFromLines(lines) {
   const blocks = [];
   const tagged = lines.some((x) => x.tag);
+  // LRC は行の終わりが推定なので、ゆっくり歌うサビの途中にも間が空いて見える。くり返しで切れ目が分かるときは、長い間だけで切る
+  const edges = tagged ? new Set() : repeatEdges(lines.map((l) => l.text));
   let cur = null;
   let prev = null;
-  lines.forEach((l) => {
+  lines.forEach((l, i) => {
     const sec = l.tag ? sectionOf(l.tag) : null;
-    if (!cur || sec || (prev && l.start - prev.end > 4) || (!tagged && cur.lines.length >= 8)) {
+    if (!cur || sec || edges.has(i) || (prev && l.start - prev.end > (edges.size ? 6 : 4)) || (!tagged && cur.lines.length >= 8)) {
       cur = Object.assign({ kind: 'verse', label: '歌', name: '', quiet: false }, sec, { lines: [], note: '', tagged: !!sec });
       blocks.push(cur);
     }
@@ -683,7 +754,10 @@ function placeSong(o) {
       fillTimes(rows);
       if (miss) tips.push('時刻データに見つからなかった' + miss + '行は、前後の行のあいだに置きました。');
       let k = 0;
-      blocks = read.tagged ? read.sections.map((s) => Object.assign({}, s, { lines: s.lines.map(() => rows[k++]) })) : blocksFromLines(rows);
+      // 区切りとサビは歌詞の欄から取り、時刻データからは行の時刻だけを取る。
+      // 区切りが1つも書かれていないとき（と、時刻データのほうに見出しがあるとき）だけ、時刻の並びから区切る
+      const own = read.tagged || (read.gapped && !rows.some((r) => r.tag));
+      blocks = own ? read.sections.map((s) => Object.assign({}, s, { lines: s.lines.map(() => rows[k++]) })) : blocksFromLines(rows);
     }
   }
   if (use) {

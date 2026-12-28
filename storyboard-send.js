@@ -272,7 +272,7 @@ function sunoSequence(cuts, opt, model, range, facts, warnings) {
   const people = uniqBy(cuts.filter((c) => c.human).map((c) => c.who), (w) => w.ja).map((w, i) => Object.assign({ id: 'P' + (i + 1) }, w));
   const count = {};
   cuts.forEach((c) => { count[c.placeId] = (count[c.placeId] || 0) + 1; });
-  const places = uniqBy(cuts, (c) => c.placeId).sort((a, b) => count[b.placeId] - count[a.placeId]).slice(0, 6).map((c, i) => ({ id: 'L' + (i + 1), key: c.placeId, ja: c.place.ja, en: c.place.en, prompt: E.backgroundPrompt(c).en }));
+  const places = uniqBy(cuts, (c) => c.placeId).sort((a, b) => count[b.placeId] - count[a.placeId]).slice(0, 6).map((c, i) => ({ id: 'L' + (i + 1), key: c.placeId, ja: c.place.ja, en: c.place.en, prompt: E.backgroundPrompt(c, { noRatio: true }).en }));
   const main = cuts[0];
   const sings = cuts.filter((c) => c.sing);
   const aspect = /^(1:1|9:16|16:9)$/.test(opt.ratio) ? opt.ratio : opt.ratio === '4:5' ? '9:16' : '16:9';
