@@ -75,7 +75,7 @@ function init() {
     state.quality = state.quality === q.id ? null : q.id;
   });
   buildChips("#tempo-chips", DB.tempoPresets, t => t.label, t => `${t.range} BPM`, t => {
-    if (state.tempoWord === t.id) { state.tempoWord = null; state.bpm = null; }
+    if (state.tempoWord === t.id) { state.tempoWord = null; state.bpm = null; $("#bpm-input").value = ""; }
     else { state.tempoWord = t.id; state.bpm = t.bpm; $("#bpm-input").value = t.bpm; }
   });
   buildChips("#key-chips", DB.keys, k => k.label, k => k.hint, k => {
@@ -171,8 +171,8 @@ function init() {
   $("#bpm-input").addEventListener("input", e => {
     const v = parseInt(e.target.value, 10);
     state.bpm = (v >= 40 && v <= 240) ? v : null;
+    state.tempoWord = null;
     if (state.bpm) {
-      state.tempoWord = null;
       DB.tempoPresets.forEach(t => {
         const [lo, hi] = t.range.split("〜").map(Number);
         if (state.bpm >= lo && state.bpm <= hi) state.tempoWord = t.id;
@@ -180,6 +180,13 @@ function init() {
     }
     markStale();
     render();
+  });
+
+  // 範囲の外の数字は使えない。黙って別の速さにせず、書き終えたところで知らせて欄を空にする
+  $("#bpm-input").addEventListener("change", e => {
+    if (!e.target.value || state.bpm) return;
+    e.target.value = "";
+    toast("速さは 40〜240 の数字で入れてください");
   });
 
   $("#autofill-toggle").addEventListener("change", e => { state.autoFill = e.target.checked; markStale(); render(); });
