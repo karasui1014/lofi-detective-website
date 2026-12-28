@@ -143,7 +143,8 @@ function zip(files, when) {
 }
 
 /** ファイルの名前に使えない文字をよける */
-function safeName(s, fallback) { const n = String(s || '').replace(/\.[A-Za-z0-9]{2,4}$/, '').replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, '_').replace(/^[_.]+|[_.]+$/g, ''); return [...n].slice(0, 40).join('') || fallback || '歌詞'; }
+/** ファイル名にする曲名。マスタリングの画面で保存した WAV は「曲名_mastered_youtube_…_48k_24bit.wav」なので、うしろの設定は外して元の曲名にそろえる */
+function safeName(s, fallback) { const n = String(s || '').replace(/\.[A-Za-z0-9]{2,4}$/, '').replace(/(.)_mastered(_[a-z0-9.-]+)*_\d+(\.\d+)?k_\d+bit( ?\(\d+\))?$/i, '$1').replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, '_').replace(/^[_.]+|[_.]+$/g, ''); return [...n].slice(0, 40).join('').replace(/_+$/, '') || fallback || '歌詞'; }
 
 return { srtTime, vttTime, lrcTime, assTime, rowsOf, flat, timedChars, tidy, srt, vtt, lrc, jizura, kit, ass, assText, assColor, karaoke, csv, crc32, zip, safeName, BREAK };
 });
