@@ -646,7 +646,11 @@ function applySimple(s) {
 
   s.beats = groups.map((g, i) => {
     const b = newBeat(secs[i]);
-    b.event = g.map(x => x.text).filter(Boolean).join("、");
+    /* 同じ人が続けて話すときは「少女が座る、少女が口を開いて言う」とくり返さない */
+    b.event = g.map((x, j) => {
+      const who = j && TALK_ONLY.test(x.text) ? personOf(x.text) : "";
+      return who && who === personOf(g[j - 1].text) ? x.text.slice(who.length + 1) : x.text;
+    }).filter(Boolean).join("、");
     /* 台本に「カメラが寄る」のように書いてあれば、そちらを使う（動きが2つにならないように） */
     b.move = cameraMoves(b.event, "").moves.length ? "" : cams[i % cams.length] || "";
     return b;

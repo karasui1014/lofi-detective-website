@@ -89,6 +89,7 @@ test('せりふだけの行でも、だれが話すかを書く（R14）', () =>
   const s = simple('女の子が坂を下りる\n「行こう」と言う')
   assert.equal(s.beats.map((b) => b.event).join('/').includes('女の子が口を開いて言う'), true)
   assert.equal(s.audio.dialogues[0].speaker, '女の子')
+  assert.equal(simple('少女が窓辺に座る\n「行こう」と言う', { duration: 4 }).beats[0].event, '少女が窓辺に座る、口を開いて言う')   // 1カットにまとまるときは、くり返さない
   // 人でない行をはさんでも、前の人を覚えている
   assert.equal(K.parseScript('少年が立つ\n風が吹く\n「さむい」とつぶやく')[2].text, '少年が口を開いてつぶやく')
   // だれも出てきていなければ、作り話で人を足さない

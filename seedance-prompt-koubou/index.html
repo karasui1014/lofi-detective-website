@@ -13,7 +13,7 @@
 <title>シーダンス2.5 プロンプト工房 | Seedance 2.6・2.5 のプロンプト作成ツール</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -240,7 +240,7 @@
       <h2 class="panel-title mt"><span class="step-num">5</span>固定</h2>
       <p class="panel-note">
         <strong>途中で変わってほしくないもの</strong>を選んでください。
-        選んだものは「変えない」という指示になります。必ず守られるわけではありませんが、崩れにくくなります。
+        選んだものは「変えない」という指示になります。必ず守られるわけではありませんが、崩れを減らす助けになります。
       </p>
       <div class="pick-row" id="fix-picks"></div>
 
@@ -328,7 +328,7 @@
     <section class="panel" id="step-refs" data-pro>
       <h2 class="panel-title"><span class="step-num">4</span>参照する素材</h2>
       <p class="panel-note">
-        ここに置く絵は<strong>あなたが見分けるための控え</strong>です。AIには送られません。<br>
+        ここに置く絵は<strong>あなたが見分けるための控え</strong>です。この工房からは、どこにも送りません。<br>
         できたプロンプトの @Image 1 などの番号どおりに、<strong>作る画面のほうにも素材を入れて</strong>ください。<br>
         実在の人の顔が写った写真や動画は、参照に使えません（公式の決まり）。
       </p>
@@ -354,7 +354,7 @@
         <div class="field">
           <label for="edit-src">元の動画の長さ<span class="opt">（秒・任意）</span></label>
           <input type="number" id="edit-src" inputmode="decimal" min="0" placeholder="例:15">
-          <p class="hint">編集できるのは4〜30秒の動画です。20秒までが安定します。</p>
+          <p class="hint">編集できるのは4〜30秒の動画です。20秒までが安定しやすいです。</p>
         </div>
         <div class="field">
           <label for="edit-keep">とくに変えてほしくないもの<span class="opt">（任意）</span></label>
@@ -426,7 +426,7 @@
 
     <!-- ⑦ カット表 -->
     <section class="panel highlight" id="step-beats" data-pro>
-      <h2 class="panel-title"><span class="step-num">7</span><span id="beats-title">カット表（時間割）</span><span class="core-badge">心臓部</span></h2>
+      <h2 class="panel-title"><span class="step-num">7</span><span id="beats-title">カット表（時間割）</span><span class="core-badge">いちばん大事</span></h2>
       <p class="panel-note">
         動画を区切って、それぞれで<strong>何が起きるか</strong>を書きます。<br>
         コツは<strong>静 → 動 → 静</strong>。1つのカットに、主な動きは1つ。カメラの動きも1つだけ。
@@ -652,16 +652,16 @@
 
 <!-- 版・上限・確認日の「全ツール共通の事実」。日付の書き方と、古くなったかどうかの判定に使う -->
 <script src="../shared/ai-facts.js"></script>
-<script src="data.js?v=10"></script>
-<script src="words.js?v=10"></script>
-<script src="core.js?v=10"></script>
-<script src="store.js?v=10"></script>
-<script src="builder.js?v=10"></script>
-<script src="validator.js?v=10"></script>
-<script src="check.js?v=10"></script>
-<script src="explain.js?v=10"></script>
-<script src="ai.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="data.js?v=11"></script>
+<script src="words.js?v=11"></script>
+<script src="core.js?v=11"></script>
+<script src="store.js?v=11"></script>
+<script src="builder.js?v=11"></script>
+<script src="validator.js?v=11"></script>
+<script src="check.js?v=11"></script>
+<script src="explain.js?v=11"></script>
+<script src="ai.js?v=11"></script>
+<script src="app.js?v=11"></script>
 <!-- 制作者証明(タイトルを5回連続クリックで表示。無断転用時の対抗用) -->
 <script src="provenance.js"></script>
 </body>

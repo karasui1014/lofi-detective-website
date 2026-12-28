@@ -16,7 +16,7 @@ test('読み込むファイルは全部あり、オフライン用の控えの�
 test('版番号が、画面・控え・表示でそろっている', () => {
   const v = sw.match(/CACHE_PREFIX \+ "(v\d+)"/)[1]
   assert.ok(K.APP_VERSION.startsWith(v + ' '))
-  const q = [...html.matchAll(/\?v=(\d+)/g)].map((m) => 'v' + m[1])
+  const q = [...(html + read('リセット.html')).matchAll(/\?v=(\d+)/g)].map((m) => 'v' + m[1])
   assert.ok(q.length >= 8 && q.every((x) => x === v), q.join())
 })
 
@@ -38,4 +38,9 @@ test('かんたんの見本の文は、そのまま入れても気になる所�
   const s = simple(m[1].replace(/&#10;/g, '\n').replace(/^例[:：]\s*/, ''))
   assert.deepEqual(plain(Array.from(K.Validator.run(s)).filter((x) => x.level !== 'info')), [])
   assert.ok(s.beats.length >= 2)
+})
+
+test('「全部消す」は、壊れて取っておいたデータも消す（R16）', () => {
+  const r = read('reset.js')
+  for (const k of [K.STORE_KEY, K.BROKEN_KEY]) assert.ok(r.slice(r.indexOf('btn-wipe')).includes('"' + k + '"'), k)
 })
