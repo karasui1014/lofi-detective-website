@@ -258,7 +258,7 @@ function buildHeard(chunks, opt) {
     if (typeof e !== 'number' || !isFinite(e) || e < s) e = s;
     const t = String(c.text || ''); if (!t) continue;
     if (opt.duration && s > opt.duration + 0.05) continue;   // 曲が終わったあとの時刻は AI の見失い
-    words.push({ s: s, e: e, a: text.length, b: text.length + t.length, m: 0, bad: !!c.bad, line: !!c.line }); text += t;
+    words.push({ s: s, e: e, a: text.length, b: text.length + t.length, m: 0, bad: !!c.bad, line: !!c.line, edge: !!c.edge }); text += t;
   }
   const units = toUnits(text), out = [];
   let wi = 0; const own = units.map(u => { while (wi < words.length - 1 && words[wi].b <= u.i) wi++; return wi; });
@@ -271,7 +271,7 @@ function buildHeard(chunks, opt) {
   const seen = {};
   units.forEach((u, k) => {
     const w = words[own[k]], done = seen[own[k]] || 0, tot = w.m || 1, sp = w.e - w.s;
-    out.push(Object.assign({}, u, { t: w.s + sp * done / tot, te: w.s + sp * Math.min(1, (done + u.m) / tot), head: done === 0, word: own[k], bad: w.bad, line: w.line }));
+    out.push(Object.assign({}, u, { t: w.s + sp * done / tot, te: w.s + sp * Math.min(1, (done + u.m) / tot), head: done === 0, word: own[k], bad: w.bad, line: w.line, edge: w.edge && done === 0 }));
     seen[own[k]] = done + u.m;
   });
   for (let k = 0; k < out.length; k++) {   // 句の頭（前に間がある）か
@@ -343,7 +343,7 @@ function alignLines(lines, chunks, opt) {
   opt = opt || {}; const exact = !!opt.exact, wordLevel = opt.wordLevel !== false, dur = opt.duration > 0 ? opt.duration : Infinity, locked = opt.locked || {};
   const res = lines.map(() => null), idx = [], U = [];
   lines.forEach((t, i) => { const u = toUnits(t); if (u.length) { idx.push(i); U.push(u); } });
-  const N = idx.length; if (!N) return { lines: res, ok: 0, check: 0, total: 0, verdict: 'bad', heard: 0 };
+  const N = idx.length; if (!N) return { lines: res, ok: 0, check: 0, total: 0, verdict: 'bad', heard: 0, heads: [] };
   const A = buildHeard(chunks, { wordLevel: wordLevel, exact: exact, env: opt.env, duration: opt.duration }), n = A.length;
   const blankBefore = idx.map((x, k) => k === 0 || x - idx[k - 1] > 1);
   const lock = idx.map(x => typeof locked[x] === 'number' ? locked[x] : null);
@@ -385,26 +385,26 @@ function alignLines(lines, chunks, opt) {
     let mw = 0; for (const p of pr) mw += p[2] * U[k][p[0]].w; const a = pr[0], z = pr[pr.length - 1], mm = sumM(U[k], a[0], z[0]);
     L[k] = { pr: pr, ratio: mw / wt[k], a: a, z: z }; if (mm > 3) rates.push((A[z[1]].t - A[a[1]].t) / mm);
   }
-  rates.sort((x, y) => x - y); const gRate = Math.min(0.4, Math.max(0.07, rates.length ? rates[rates.length >> 1] : 0.16));
+  rates.sort((x, y) => x - y); const gRate = opt.rate && !rates.length ? opt.rate : Math.min(0.4, Math.max(0.07, rates.length ? rates[rates.length >> 1] : 0.16));
   let prevJ = -1, prevEnd = 0;
   for (let k = 0; k < N; k++) {
-    if (lock[k] != null) { L[k] = { t: lock[k], end: lock[k] + mor[k] * gRate + 0.2, conf: 'ok', why: null, locked: true }; prevEnd = lock[k] + 0.2; continue; }
+    if (lock[k] != null) { L[k] = { t: lock[k], end: (opt.lockedEnd && opt.lockedEnd[idx[k]]) || lock[k] + mor[k] * gRate + 0.2, conf: 'ok', why: null, locked: true }; prevEnd = lock[k] + 0.2; continue; }
     const q = L[k]; if (!q) continue; const u = U[k], a = q.a, z = q.z, miss = sumM(u, 0, a[0]); let t = A[a[1]].t, sure = true, split = false;
     const span = sumM(u, a[0], z[0]), rate = span > 3 ? Math.min(0.45, Math.max(0.06, (A[z[1]].t - A[a[1]].t) / span)) : gRate;
     if (miss > 0) {   // 行の頭が聞き取れていない：聞き違えた文字の時刻か、句の頭を探す
       const pred = t - miss * Math.min(rate, 0.3); let bk = null, bc = 1e9;
       for (let j = a[1]; j > prevJ && j >= a[1] - 40; j--) {
         if (A[j].t < prevEnd - 0.05) break; if (j < a[1] && A[j + 1].t - A[j].te > 1.2) break;
-        const c = Math.abs(A[j].t - pred) - (A[j].phrase ? 0.35 : 0); if (c < bc) { bc = c; bk = j; }
+        if (A[j].edge) continue; const c = Math.abs(A[j].t - pred) - (A[j].phrase ? 0.35 : 0); if (c < bc) { bc = c; bk = j; }
       }
       if (bk != null && bk < a[1] && bc < 0.35 + 0.05 * miss) { t = A[bk].t; sure = A[bk].phrase || miss <= 2.5; }
       else { t = bk === a[1] && A[a[1]].phrase && miss <= 1.2 ? t : Math.max(prevEnd, pred, 0); sure = miss <= 1.2; }
     }
     // 最初の1語だけが次の語から遠く離れているのは、AI がその語の時刻を取り違えたしるし（別の言葉の歌のあとで起きやすい）
     if (!exact && miss <= 0 && q.pr.length > 2) {
-      let g = 0; while (g + 1 < q.pr.length && A[q.pr[g + 1][1]].t - A[q.pr[g][1]].te < Math.max(0.7, gRate * 4)) g++;
-      const lone = g + 1 < q.pr.length && A[q.pr[g][1]].te - A[a[1]].t < 0.22 && A[q.pr[g][1]].word === A[a[1]].word && sumM(u, 0, q.pr[g][0] + 1) <= 4, nx = q.pr[g + 1];
-      if (lone && !/[\s\/／、,]/.test(lines[idx[k]].slice(u[q.pr[g][0]].e, u[nx[0]].i))) { t = Math.max(prevEnd, A[nx[1]].t - sumM(u, 0, nx[0]) * Math.min(gRate, 0.25)); sure = false; }
+      let g = 0; while (g + 1 < q.pr.length && A[q.pr[g + 1][1]].t - A[q.pr[g][1]].te < (A[a[1]].edge ? 0.35 : Math.max(0.7, gRate * 4))) g++;
+      const lone = g + 1 < q.pr.length && (A[q.pr[g][1]].te - A[a[1]].t < 0.22 || A[a[1]].edge) && A[q.pr[g][1]].word === A[a[1]].word && sumM(u, 0, q.pr[g][0] + 1) <= 4, nx = q.pr[g + 1];
+      if (lone && !(u[0].lat ? /[\/／,]/ : /[\s\/／、,]/).test(lines[idx[k]].slice(u[q.pr[g][0]].e, u[nx[0]].i))) { t = Math.max(prevEnd, A[nx[1]].t - sumM(u, 0, nx[0]) * Math.min(gRate, 0.25)); sure = false; }
     }
     if (exact && !A[a[1]].head) { split = A[a[1]].line; }
     const tailMiss = sumM(u, z[0] + 1); let end = A[z[1]].te + tailMiss * Math.min(rate, 0.3);
@@ -426,9 +426,10 @@ function alignLines(lines, chunks, opt) {
     let e = k; while (e < N && !(L[e] && L[e].t != null)) e++;
     const from = k > 0 ? Math.max(L[k - 1].end, L[k - 1].t + 0.3) + 0.1 : 0.1, to = e < N ? L[e].t - 0.1 : (isFinite(dur) ? dur - 0.3 : from + 1e4), cnt = e - k, total = (() => { let s = 0; for (let z = k; z < e; z++) s += need(z); return s; })();
     // 手がかり：同じ範囲で、歌詞に当てはまらなかった聞き取りの「句の頭」
-    let heads = A.filter(x => x.phrase && !x.bad && x.t >= from - 0.15 && x.t <= to - 0.25).map(x => x.t); heads = heads.filter((t, i) => !i || t - heads[i - 1] > 0.5);
-    if (!heads.length && opt.env && !exact) heads = voiceStarts(opt.env, from, to);
-    const at = assignHeads(heads, k, e, need, to);
+    const heads = []; for (const t of A.filter(x => x.phrase && !x.bad).map(x => x.t).concat(exact ? [] : opt.heads || []).sort((x, y) => x - y)) if (t >= from - 0.15 && t <= to - 0.25 && !(heads.length && t - heads[heads.length - 1].t < 0.4)) heads.push({ t: t, w: 0.25, c: 0 });
+    if (heads.length < cnt && opt.env && !exact) for (const t of voiceStarts(opt.env, from, to)) if (!heads.some(h => Math.abs(h.t - t) < 0.6)) heads.push({ t: t, w: 0.04, c: 0.12 });   // 音の立ち上がりだけの手がかりは弱めに扱う
+    heads.sort((x, y) => x.t - y.t);
+    const at = assignHeads(heads, cnt, z => lines[idx[k + z]], z => need(k + z), from, to, z => blankBefore[k + z], e >= N || blankBefore[e], k === 0);
     if (at) { for (let z = k; z < e; z++) L[z] = { t: at[z - k], conf: 'check', why: exact ? 'far' : 'unheard', guess: true }; }
     else {
       const span = to - from; const T = new Array(cnt);
@@ -459,7 +460,7 @@ function alignLines(lines, chunks, opt) {
   }
   let ok = 0, heard = 0; res.forEach(r => { if (r) { if (r.conf === 'ok') ok++; if (!r.guess && !r.locked) heard++; } });
   const share = ok / N;
-  return { lines: res, ok: ok, check: N - ok, total: N, heard: heard, verdict: share >= 0.7 ? 'good' : share >= 0.3 ? 'partial' : 'bad', rate: gRate };
+  return { lines: res, ok: ok, check: N - ok, total: N, heard: heard, verdict: share >= 0.7 ? 'good' : share >= 0.3 ? 'partial' : 'bad', rate: gRate, heads: A.filter(x => x.phrase && !x.bad).map(x => x.t) };
 }
 /**
  * 「まわれまわれ」のような同じ行が3つ以上続く所は、AI が回数を数えまちがえやすい。
@@ -473,7 +474,7 @@ function evenRepeats(U, L, A, blank, dur, mor, rate) {
     const iv = []; for (let z = k + 1; z < e; z++) iv.push(L[z].t - L[z - 1].t);
     if (L.slice(k, e).every(q => q.conf === 'ok') && Math.max.apply(null, iv) < Math.min.apply(null, iv) * 1.3) { k = e; continue; }
     const lo = k ? L[k - 1].end - 0.2 : 0, hi = (() => { let z = e, s = 0; while (z < U.length && L[z].guess) { s += mor[z] * rate + 0.2; z++; } return (z < U.length ? L[z].t : Math.min(dur, 1e9)) - s; })();
-    const hs = A.filter(x => x.phrase && x.t >= lo && x.t < hi - 0.1).map(x => x.t), pmin = Math.max(0.35, mor[k] * rate * 0.7), pmax = mor[k] * rate * 2.6 + 1.2;
+    const hs = A.filter(x => x.phrase && x.t >= lo && x.t < hi - 0.1).map(x => x.t).concat(L.slice(k, e).filter(q => q.pr && q.ratio >= 0.75 && !A[q.a[1]].bad).map(q => q.t)).sort((x, y) => x - y).filter((t, i, z) => !i || t - z[i - 1] > 0.12), pmin = Math.max(0.35, mor[k] * rate * 0.7), pmax = mor[k] * rate * 2.2 + 0.9;
     let best = null;
     for (let i = 0; i < Math.min(4, hs.length); i++) for (let j = i + 1; j < Math.min(hs.length, i + 40); j++) for (let q = 1; q < K; q++) {
       const p = (hs[j] - hs[i]) / q; if (p < pmin || p > pmax || hs[i] + (K - 1) * p + pmin * 0.7 > hi + 0.2) continue;
@@ -501,25 +502,36 @@ function voiceStarts(env, from, to) {
   for (let i = a; i < b - 25; i++) { const on = envMean(env, i * ENV_HOP, i * ENV_HOP + 0.06) > th; if (on) { if (quiet >= 35) out.push(i * ENV_HOP); quiet = 0; } else quiet++; }
   return out;
 }
-/** 行 k..e-1 を、句の頭 heads に順番どおり割り当てる。無理なら null */
-function assignHeads(heads, k, e, need, to) {
-  const M = heads.length, K = e - k; if (!M || K > 40) return null;
-  const F = Array.from({ length: K + 1 }, () => new Array(M + 1).fill(1e9)), Bk = Array.from({ length: K + 1 }, () => new Array(M + 1).fill(0));
-  for (let j = 0; j <= M; j++) F[0][j] = j * 0.25;
+/**
+ * cnt 行を、句の頭 heads に順番どおり割り当てる。「/」で切った行は、途中でも息つぎがあるものとして扱う。無理なら null。
+ * 空行をはさまずに続く行は、続けて歌うのがふつうなので、間が空くほど減点する。
+ */
+function assignHeads(heads, cnt, textOf, needOf, from, to, blankOf, looseEnd, looseStart) {
+  const M = heads.length, seg = []; if (!M || cnt > 40) return null;
+  for (let z = 0; z < cnt; z++) { const p = String(textOf(z)).split(/[\/／]/).map(x => sumM(toUnits(x))).filter(x => x > 0), all = p.reduce((x, y) => x + y, 0) || 1; (p.length ? p : [1]).forEach((m, i) => seg.push({ first: i === 0, gap: i === 0 && blankOf(z) ? 0.01 : 0.12, need: needOf(z) * (p.length ? m / all : 1) })); }
+  if (looseStart) seg[0].gap = 0.01;
+  // F[i][j]: i 個目までの句を置き、最後に j 番目の頭を使ったときの点（小さいほど良い）
+  const K = seg.length, F = Array.from({ length: K + 1 }, () => new Array(M + 1).fill(1e9)), Bk = Array.from({ length: K + 1 }, () => new Array(M + 1).fill(0)), sk = [0]; for (let j = 0; j < M; j++) sk.push(sk[j] + heads[j].w);
+  F[0][0] = 0;
   for (let i = 1; i <= K; i++) for (let j = 0; j <= M; j++) {
-    let v = F[i - 1][j] + 0.9, b = 1; if (i === 1 && j === 0) v += 0.3;
-    if (j) { if (F[i][j - 1] + 0.25 < v) { v = F[i][j - 1] + 0.25; b = 2; } const d = (j < M ? heads[j] : Math.min(to, heads[j - 1] + 8)) - heads[j - 1], c = F[i - 1][j - 1] + Math.min(1.2, Math.abs(Math.log(Math.max(0.2, d) / need(k + i - 1))) * 0.6); if (c < v) { v = c; b = 3; } }
+    let v = F[i - 1][j] + (seg[i - 1].first ? 0.9 : 0.25) + (i === 1 && j === 0 ? 0.2 : 0), b = -1;   // 手がかりなしで続けて置く
+    if (j) for (let q = 0; q < j; q++) {
+      if (F[i - 1][q] >= 1e9) continue; const t = heads[j - 1].t, p = q ? heads[q - 1].t : from; let nd = 0, w = i - 2; if (q) { for (; w >= 0 && Bk[w + 1][q] === -1; w--) nd += seg[w].need; if (w >= 0) nd += seg[w].need; }
+      const idle = Math.max(0, t - p - nd), tight = Math.max(0, nd - (t - p)), c = F[i - 1][q] + (sk[j - 1] - sk[q]) + heads[j - 1].c + Math.min(1.6, idle * seg[i - 1].gap) + Math.min(1.5, tight / Math.max(0.5, nd) * 1.6);
+      if (c < v) { v = c; b = q; }
+    }
     F[i][j] = v; Bk[i][j] = b;
   }
-  const T = new Array(K).fill(null); let i = K, j = M; while (i > 0) { const b = Bk[i][j]; if (b === 3) { T[i - 1] = heads[j - 1]; i--; j--; } else if (b === 2) j--; else i--; }
+  let bj = 0, bv = 1e9; for (let j = 0; j <= M; j++) { const idle = Math.max(0, to - (j ? heads[j - 1].t : from) - seg[K - 1].need), v = F[K][j] + (sk[M] - sk[j]) + Math.min(1.6, idle * (looseEnd ? 0.01 : 0.12)) + (seg[K - 1].need > (to - (j ? heads[j - 1].t : from)) * 1.4 ? 0.6 : 0); if (v < bv) { bv = v; bj = j; } }
+  const T = new Array(K).fill(null); for (let i = K, j = bj; i > 0; i--) { const b = Bk[i][j]; if (b >= 0) { T[i - 1] = heads[j - 1].t; j = b; } }
   if (T.every(x => x == null)) return null;
   for (let z = 0; z < K; z++) if (T[z] == null) {
     let y = z; while (y < K && T[y] == null) y++;
-    if (z === 0) { let r = T[y]; for (let x = y - 1; x >= 0; x--) { r -= need(k + x); T[x] = Math.max(0.05 * (x + 1), r); } }
-    else { let sp = 0; for (let x = z - 1; x < y; x++) sp += need(k + x); const room = (y < K ? T[y] : to) - T[z - 1], sc = Math.min(1, room / sp); for (let x = z; x < y; x++) T[x] = T[x - 1] + need(k + x - 1) * sc; }
+    if (z === 0) { let r = T[y]; for (let x = y - 1; x >= 0; x--) { r -= seg[x].need; T[x] = Math.max(0.05 * (x + 1), r); } }
+    else { let sp = 0; for (let x = z - 1; x < y; x++) sp += seg[x].need; const room = (y < K ? T[y] : to) - T[z - 1], sc = Math.min(1, room / sp); for (let x = z; x < y; x++) T[x] = T[x - 1] + seg[x - 1].need * sc; }
     z = y;
   }
-  return T;
+  return T.filter((t, z) => seg[z].first);
 }
 /** 1文字ごとの時刻（カラオケ表示・語ごとの書き出し用）。[...text] の順に並ぶ */
 function charTimes(text, u, pr, A, t0, t1, shift) {
@@ -544,33 +556,44 @@ function guessLanguage(lines) {
 }
 /**
  * 要確認の行のまわりだけ、切り出して聴き直す計画。英語まじりの行は英語で聴き直す。
- * 曲ぜんぶを2回聴くと待ち時間が倍になるので、最大 max か所。
+ * 長い区間をまとめて聴かせると、AI が同じ言葉をくり返す幻聴を起こしやすいので、1回は16秒までに切る。
+ * heardAt は、もう聴き直した区間の記録 [{from,to,lang,again}]。同じ所は、切り出し方を変えて2回まで。
  */
-function planRetries(lines, result, mainLang, dur, max, round) {
-  const out = [], R = result.lines, idx = lines.map((t, i) => i).filter(i => R[i]);
+const WIN = 16, STEP = 13;
+function planRetries(lines, result, mainLang, dur, heardAt) {
+  const out = [], R = result.lines, idx = lines.map((t, i) => i).filter(i => R[i]), lg = k => guessLanguage([lines[idx[k]]]), open = k => R[idx[k]].conf !== 'ok' && !R[idx[k]].locked;
+  heardAt = heardAt || [];
+  const covered = (f, t, lang, again) => { let c = 0; for (const h of heardAt) if (h.lang === lang && h.again === again) c = Math.max(c, (Math.min(t, h.to) - Math.max(f, h.from)) / (t - f)); return c > 0.7; };
   for (let k = 0; k < idx.length; k++) {
-    if (R[idx[k]].conf === 'ok' || R[idx[k]].locked) continue;
-    let e = k; const lg = i => guessLanguage([lines[idx[i]]]), L0 = lg(k);
-    while (e + 1 < idx.length && R[idx[e + 1]].conf !== 'ok' && !R[idx[e + 1]].locked && lg(e + 1) === L0) e++;
-    const a = k > 0 ? R[idx[k - 1]] : null, b = e + 1 < idx.length ? R[idx[e + 1]] : null;
-    let from = a ? Math.max(0, Math.min(a.tEnd, R[idx[k]].t) - 0.4) : Math.max(0, R[idx[k]].t - 8), to = b ? b.t + 0.3 : Math.min(dur, R[idx[e]].tEnd + 8);
-    if (to - from > 28) { const c = R[idx[k]].t; from = Math.max(from, c - 6); to = Math.min(to, from + 28); }
-    if (round > 1) { from = Math.max(0, from - 1.7); to = Math.min(dur, to + 0.9); }
-    if (to - from > 0.8) out.push({ from: +from.toFixed(2), to: +to.toFixed(2), lang: L0, lines: idx.slice(k, e + 1), alt: L0 !== mainLang });
+    if (!open(k)) continue; const L0 = lg(k); let e = k;
+    while (e + 1 < idx.length && open(e + 1) && lg(e + 1) === L0) e++;
+    let a = k - 1; while (a >= 0 && R[idx[a]].guess) a--; let b = e + 1; while (b < idx.length && R[idx[b]].guess) b++;
+    const floor = a >= 0 ? R[idx[a]].tEnd : 0, ceil = b < idx.length ? R[idx[b]].t : dur, first = R[idx[k]], last = R[idx[e]];
+    // どこで歌ったか分からない行は前後の確かな行のあいだ全部、場所の見当がついている行はそのまわりだけ
+    let lo = floor - 0.4, hi = ceil + 0.3; if (!first.guess) lo = Math.max(Math.min(lo, first.t - 0.4), first.t - 7); if (!last.guess) hi = Math.min(hi, last.tEnd + 6); lo = Math.max(0, lo); hi = Math.min(dur, hi);
+    for (let again = 1, hit = false; again <= 2 && !hit; again++) {
+      const l2 = again > 1 ? Math.max(0, lo - 1.7) : lo, h2 = again > 1 ? Math.min(dur, hi + 0.9) : hi, one = h2 - l2 <= WIN + 3;
+      for (let f = one ? l2 : l2 + (again > 1 ? 6.5 : 0); f < h2 - (one ? 0.8 : 3); f += STEP) {
+        const t = one ? h2 : Math.min(h2, f + WIN); if (t - f < 0.8) break;
+        if (!covered(f, t, L0, again)) { out.push({ from: +f.toFixed(2), to: +t.toFixed(2), lang: L0, lines: idx.slice(k, e + 1), alt: L0 !== mainLang, again: again }); hit = true; break; }
+        if (one) break;
+      }
+    }
     k = e;
   }
-  return out.sort((x, y) => (y.alt - x.alt) || (y.lines.length - x.lines.length) || (x.from - y.from)).slice(0, max || 6).sort((x, y) => x.from - y.from);
+  return out.sort((x, y) => (x.again - y.again) || (y.alt - x.alt) || (x.from - y.from));
 }
 /** 聴き直した結果で、良くなった行だけ差し替える */
 function mergeRetry(lines, result, win, chunks, opt) {
-  const sub = lines.map((t, i) => win.lines.indexOf(i) >= 0 ? t : ''), cs = (chunks || []).map(c => ({ text: c.text, timestamp: [c.timestamp[0] + win.from, (c.timestamp[1] == null ? c.timestamp[0] : c.timestamp[1]) + win.from] }));
-  const r = alignLines(sub, cs, Object.assign({}, opt, { locked: null, duration: win.to })); let n = 0; const R = result.lines.slice();
+  const sub = lines.map((t, i) => win.lines.indexOf(i) >= 0 ? t : ''), cs = (chunks || []).map((c, i) => ({ text: c.text, edge: i === 0 && win.from > 0 && c.timestamp[0] < 0.06, timestamp: [c.timestamp[0] + win.from, (c.timestamp[1] == null ? c.timestamp[0] : c.timestamp[1]) + win.from] }));
+  const r = alignLines(sub, cs, Object.assign({}, opt, { locked: null, duration: win.to, rate: result.rate })); let n = 0; const R = result.lines.map(x => x && Object.assign({}, x));
+  const edge = win.from > 0 ? win.from + 0.1 : -1, heads = (result.heads || []).filter(t => t < win.from + 0.3 || t > win.to - 0.3).concat(r.heads.filter(t => t > edge)).sort((x, y) => x - y);
   for (const i of win.lines) {
     const a = R[i], b = r.lines[i]; if (!b || b.guess) continue;
-    const p = prevT(R, i), q = nextT(R, i, win.lines);
+    const p = prevT(R, i), q = nextT(R, i);
     if ((b.conf === 'ok' || (b.ratio >= 0.4 && b.ratio > a.ratio + 0.15)) && b.t > p && b.t < q) { R[i] = b; n++; }
   }
-  return finish(R, n);
+  return finish(R, n, lines, Object.assign({}, opt, { rate: result.rate, heads: heads }));
 }
 /**
  * 自動の時刻合わせ全体の流れ。listen(from, to, lang, again) は「その区間を AI に聴かせて [{text,timestamp}] を返す」関数で、
@@ -579,23 +602,30 @@ function mergeRetry(lines, result, win, chunks, opt) {
 async function autoAlign(lines, opt) {
   const dur = opt.duration, lang = opt.lang || guessLanguage(lines), base = { env: opt.env, onsets: opt.onsets, duration: dur, lead: opt.lead, wordLevel: true };
   const first = await opt.listen(0, dur, lang, 0); base.wordLevel = first.wordLevel !== false;
-  let r = alignLines(lines, first.chunks, Object.assign({ locked: opt.locked }, base)), left = Math.min(150, Math.max(40, dur * 0.9)), done = 0;
-  for (let round = 1; round <= 2; round++) {   // 1回目と切り出し方を変えて聴くと、幻聴や聞きのがしが直ることが多い
-    const plan = planRetries(lines, r, lang, dur, 6, round); if (!plan.length) break; let better = 0;
-    for (const w of plan) {
-      const len = w.to - w.from; if (len > left) continue; left -= len; done++;
-      if (opt.onRetry) opt.onRetry(done, w, plan.length);
-      const c = await opt.listen(w.from, w.to, w.lang, round), m = mergeRetry(lines, r, w, c.chunks, Object.assign({}, base, { wordLevel: c.wordLevel !== false })); better += m.changed; r = m;
-    }
-    if (!better && round > 1) break;
+  let r = alignLines(lines, first.chunks, Object.assign({ locked: opt.locked }, base)); r = finish(r.lines, 0, lines, Object.assign({}, base, { rate: r.rate, heads: r.heads })); let left = Math.min(200, Math.max(70, dur * 1.1)), done = 0; const heardAt = [];
+  for (let guard = 0; guard < 14; guard++) {   // 1か所直るたびに、残りの計画を立て直す（前後の行が決まると、次はもっと狭く聴ける）
+    const plan = planRetries(lines, r, lang, dur, heardAt), w = plan.find(x => x.to - x.from <= left); if (!w) break;
+    left -= w.to - w.from; done++; heardAt.push(w);
+    if (opt.onRetry) opt.onRetry(done, w, done + plan.length - 1);
+    const c = await opt.listen(w.from, w.to, w.lang, w.again); r = mergeRetry(lines, r, w, c.chunks, Object.assign({}, base, { wordLevel: c.wordLevel !== false }));
   }
   r.retries = done; r.lang = lang; return r;
 }
-function prevT(R, i) { for (let k = i - 1; k >= 0; k--) if (R[k]) return R[k].guess ? -1 : R[k].t; return -1; }
-function nextT(R, i, skip) { for (let k = i + 1; k < R.length; k++) if (R[k] && !(R[k].guess && skip.indexOf(k) >= 0)) return R[k].t; return Infinity; }
-function finish(R, changed) {
-  let ok = 0, N = 0, heard = 0, pv = null; for (const r of R) if (r) { N++; if (pv && r.t < pv.t + 0.12 && !r.locked) { const d = pv.t + 0.12 - r.t; r.t += d; r.tEnd = Math.max(r.tEnd, r.t + 0.2); } if (pv && pv.tEnd > r.t) pv.tEnd = Math.max(pv.t + 0.12, r.t); if (r.conf === 'ok') ok++; if (!r.guess && !r.locked) heard++; pv = r; }
-  return { lines: R, ok: ok, check: N - ok, total: N, heard: heard, changed: changed || 0, verdict: ok / Math.max(1, N) >= 0.7 ? 'good' : ok / Math.max(1, N) >= 0.3 ? 'partial' : 'bad' };
+function prevT(R, i) { for (let k = i - 1; k >= 0; k--) if (R[k] && !R[k].guess) return R[k].t; return -1; }
+function nextT(R, i) { for (let k = i + 1; k < R.length; k++) if (R[k] && !R[k].guess) return R[k].t; return Infinity; }
+/** 確かな行を動かさず、推定の行だけを置き直してから数える */
+function finish(R, changed, lines, opt) {
+  const ids = R.map((r, i) => i).filter(i => R[i]), need = i => sumM(toUnits(lines[i])) * 0.05;
+  for (let again = true; again;) {   // 歌えないほど詰まった2行は、どちらかの時刻がまちがい
+    again = false; let p = -1, sp = 0;
+    for (const i of ids) { if (R[i].guess) { sp += need(i); continue; } if (p >= 0 && R[i].t - R[p].t < sp + need(p)) { const a = R[p], b = R[i], x = a.locked ? i : b.locked ? p : ((a.conf === 'ok') - (b.conf === 'ok') || a.ratio - b.ratio) >= 0 ? i : p; if (!R[x].locked) { R[x] = Object.assign({}, R[x], { guess: true, conf: 'check', code: 'unheard', why: WHY.unheard, ct: null }); again = true; break; } } p = i; sp = 0; }
+  }
+  if (ids.some(i => R[i].guess) && ids.some(i => !R[i].guess)) {
+    const lk = {}, le = {}; ids.forEach(i => { if (!R[i].guess) { lk[i] = R[i].t; le[i] = R[i].tEnd; } });
+    const f = alignLines(lines, [], Object.assign({}, opt, { locked: lk, lockedEnd: le, lead: 0, exact: false })); ids.forEach(i => { if (R[i].guess && f.lines[i]) R[i] = f.lines[i]; });
+  }
+  let ok = 0, heard = 0, pv = null; for (const i of ids) { const r = R[i]; if (pv && r.t < pv.t + 0.12 && !r.locked) { r.t = +(pv.t + 0.12).toFixed(3); r.tEnd = Math.max(r.tEnd, r.t + 0.2); } if (pv && pv.tEnd > r.t) pv.tEnd = Math.max(pv.t + 0.12, r.t); if (r.conf === 'ok') ok++; if (!r.guess && !r.locked) heard++; pv = r; }
+  const N = ids.length, sh = ok / Math.max(1, N); return { lines: R, ok: ok, check: N - ok, total: N, heard: heard, changed: changed || 0, rate: opt.rate, heads: opt.heads, verdict: sh >= 0.7 ? 'good' : sh >= 0.3 ? 'partial' : 'bad' };
 }
 
 /** 時刻のない行だけ、前後の行から推定して埋める（行を足したときに使う） */
@@ -699,7 +729,7 @@ const latinEdge = (a, b) => /[A-Za-z0-9'’,.!?;:)]$/.test(a) && /^[A-Za-z0-9'�
 /** 語の並び → 行の並び [{text, start, end, words:[{text,start,end,bad}]}] */
 function groupWords(words, rows) {
   const lines = []; let cur = null, prev = null, guessed = false;
-  const breaks = rows || words.some(w => /\n/.test(w.text)), wordy = !breaks && words.filter(w => toUnits(w.text).length > 6).length > words.length * 0.4;
+  const breaks = rows || words.some(w => /\n/.test(w.text)), wordy = !breaks && words.filter(w => { const n = toUnits(w.text).length; return n > 6 || (n >= 4 && w.e != null && w.e - w.s >= 1.5); }).length > words.length * 0.4;
   const open = () => { cur = { text: '', words: [] }; lines.push(cur); };
   for (const w of words) {
     const parts = String(w.text).replace(/\r/g, '').split('\n');
@@ -746,7 +776,8 @@ function parseJson(text) {
       if (rows.length >= 2) j = rows; else return { error: 'JSON の途中が欠けているようです。もう一度、最初から最後までコピーして貼ってください。' };
     }
   }
-  const f = findTimed(j); if (!f) return { error: 'この JSON の中に、文字と時刻（start / end など）の組が見つかりませんでした。' };
+  const f = findTimed(j); if (!f && j && /process|pending|queue|running/i.test(String(j.status || ''))) return { error: 'まだ時刻の用意が終わっていないデータです（status が完了になっていません）。少し待って、もう一度取り直してください。' };
+  if (!f) return { error: 'この JSON の中に、文字と時刻（start / end など）の組が見つかりませんでした。' };
   const st = f.words.map(w => w.s).filter(v => v != null), mx = Math.max.apply(null, st), ms = f.words.some(w => w.ms) || (mx > 3600) || (st.length > 2 && st.every(v => Number.isInteger(v)) && mx / st.length > 60);
   const wd = f.words.map(w => Object.assign({}, w, { s: w.s == null ? null : ms ? w.s / 1000 : w.s, e: w.e == null ? null : ms ? w.e / 1000 : w.e }));
   const g = groupWords(wd, f.rows); return { format: 'json', unit: g.unit, guessed: g.guessed, lines: g.lines };
@@ -798,7 +829,7 @@ function parseTimed(input) {
   else if (/\d{1,2}:\d{1,2}[.,]\d{1,3}\s*-->/.test(text)) r = parseCues(text, false);
   else if ((text.match(/^\s*\[\s*\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\s*\]/gm) || []).length >= Math.min(2, Math.max(1, text.split('\n').filter(l => l.trim()).length * 0.3))) r = parseLrc(text);
   else if (/^[{\[]/.test(text) && /["':]/.test(text) && /[}\],]/.test(text) && /"[^"]*"\s*:|\[\s*(?:\[|\{)/.test(text)) r = parseJson(text);
-  else if (/^[^\n]{0,200}\n?\s*[{\[]\s*"/.test(text) && /"(?:start|end|word)[^"]*"\s*:/.test(text)) r = parseJson(text);
+  else if (/[{\[]/.test(text) && /"(?:start|begin|word|time)[^"]*"\s*:/i.test(text)) r = parseJson(text);   // AI の返事ごと、前後の説明文つきで貼られたもの
   if (!r || r.error) return r;
   const ws = []; r.lines.forEach(l => (l.words || []).forEach((w, i) => { w.lineHead = i === 0; ws.push(w); })); repairWords(ws);
   r.lines.forEach(l => { if (l.words && l.words.length) { l.start = l.words[0].start; l.end = l.words[l.words.length - 1].end; } });
