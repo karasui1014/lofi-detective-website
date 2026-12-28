@@ -44,7 +44,7 @@
 
   function createSelection() {
     return {
-      genres: [], moods: [], singer: null, quality: null, bpm: null, tempoWord: null, key: "none", meter: "44", groove: "none",
+      genres: [], moods: [], singer: null, tones: [], quality: null, bpm: null, tempoWord: null, key: "none", meter: "44", groove: "none",
       inst: [], prod: "none", era: "none", dyn: "none", extras: [], free: "", autoFill: true,
       sectionFX: {}, sectionNotes: {}, excludeExtra: [], lyricEdits: {}, addBridge: false,
       answers: {} // 相談や歌詞の提案の答え。取り消すときのための控えで、文の組み立てには使わない
@@ -157,14 +157,16 @@
     const quality = singer && singer.id !== "inst" ? byId(DB.voiceQualities, sel.quality) : null;
     if (singer) {
       const after = quality && W.QUALITY_AFTER[quality.id];
-      const fromDict = !quality && extras.find(x => { const m = VOICE_DICT.exec(x); return m && low(m[1]) === singer.id; });
+      // 「少女」の英語には high-pitched が入っているので、「高め」は重ねない
+      const tones = singer.id === "inst" ? [] : W.TONES.filter(t => (sel.tones || []).includes(t.id) && !hasPhrase(singer.tag, t.tag)), tone = tones.map(t => t.tag + " ").join("");
+      const fromDict = !quality && !tones.length && extras.find(x => { const m = VOICE_DICT.exec(x); return m && low(m[1]) === singer.id; });
       if (fromDict) {
         // 「female vocals」と「female vocals (breathy)」を並べず、くわしい方を声の位置に置く
         add("声", true, fromDict, ctx.extraJa ? ctx.extraJa(fromDict) : singer.label, { id: "voice", verbatim: true, singer: singer.id });
         extras = extras.filter(x => x !== fromDict);
       } else {
-        const tag = !quality ? singer.tag : after ? `${singer.tag} ${after.tag}` : `${quality.tag} ${singer.tag}`;
-        add("声", true, tag, shortLabel(singer.label) + (quality ? `（${quality.label}）` : ""), { id: "voice", singer: singer.id, quality: quality ? quality.id : null });
+        const tag = tone + (!quality ? singer.tag : after ? `${singer.tag} ${after.tag}` : `${quality.tag} ${singer.tag}`), more = tones.map(t => t.label).concat(quality ? quality.label : []);
+        add("声", true, tag, shortLabel(singer.label) + (more.length ? `（${more.join("・")}）` : ""), { id: "voice", singer: singer.id, quality: quality ? quality.id : null, tones: tones.map(t => t.tag) });
       }
     }
 
@@ -268,7 +270,7 @@
   function voiceSentence(v) {
     if (v.singer === "inst") return "with no vocals";
     if (v.verbatim) return `with ${v.tag}`;
-    const after = v.quality && W.QUALITY_AFTER[v.quality], q = !after && v.quality ? W.QUALITY[v.quality] : "";
+    const after = v.quality && W.QUALITY_AFTER[v.quality], q = (v.tones || []).concat(!after && v.quality ? W.QUALITY[v.quality] : []).join(", ");
     const verb = v.quality === "rap" ? "performed" : "sung", tail = after ? ` ${after.sentence}` : "";
     if (v.singer === "duet") return `${verb} as a duet by ${q ? q + " " : ""}male and female voices${tail}`;
     const who = [q, W.SINGER[v.singer]].filter(Boolean).join(v.singer === "girl" || v.singer === "boy" ? ", " : " ");
@@ -281,29 +283,32 @@
      data.js の excl は「そのジャンルでよく外す音」。組み合わせによっては、自分で選んだものを消してしまう。
      そこで、できあがったスタイルの言葉と1つずつ照らし、ぶつかるものは入れない。 */
   const CLASH = {
-    "lo-fi": /lo-?fi|dusty|vinyl|tape saturation/, "muddy mix": /lo-?fi|dusty/,
+    "lo-fi": /lo-?fi|dusty|vinyl|tape saturation|muffled|old radio/, "muddy mix": /lo-?fi|dusty|muffled|old radio/,
+    /* 「歪ませて」「重たいドラム」「こもらせて」のような、質感の頼みごととぶつかるもの */
     "edm drop": /\bedm\b|\bdrop\b|big room|festival/, "edm synth": /\bedm\b|supersaw|house|techno|electropop|synth/, "edm": /\bedm\b|supersaw|\bhouse\b|techno|festival|massive drop|big room|electropop|drum and bass/,
-    "distorted guitar": /distort|metal|punk|j-rock|power chord|raw garage/, "rock guitar": /rock|metal|punk|guitar/,
-    "loud drums": /punchy|big room|double bass|driving kick|808|break ?beat|four-on|explosive|massive|fast drums|taiko/,
-    "heavy drums": /punchy|big room|double bass|driving kick|808|break ?beat|explosive|massive|fast drums|taiko|timpani|heavy/,
-    "autotune": /vocoder|vocal chops|glitch|robotic/, "hip hop beat": /hip hop|boom bap|\btrap\b|\brap\b|808/, "slow tempo": /\bslow\b|half-time|laid-back/,
-    "dark": /\bdark\b|haunting/, "dark synth": /\bdark\b|haunting|synth/, "heavy distortion": /distort|metal|punk|power chord/, "distortion": /distort|metal|punk|power chord/,
-    "acoustic": /acoustic|piano|upright|brush|violin|cello|strings|shamisen|koto|shaku|flute|nylon|organic|sax|trumpet|jazz|folk|bossa|marimba/,
+    "distorted guitar": /distort|metal|punk|j-rock|power chord|raw garage|shredding|howling|heavy.*guitar/, "rock guitar": /rock|metal|punk|guitar/,
+    "loud drums": /punchy|loud|hard-hitting|pounding|roaring|heavy.*drums|fat.*drums|crunchy|big reverberant|big room|double bass|driving kick|808|break ?beat|four-on|explosive|massive|fast drums|taiko/,
+    "heavy drums": /punchy|loud|hard-hitting|pounding|roaring|fat.*drums|crunchy|big reverberant|big room|double bass|driving kick|808|break ?beat|explosive|massive|fast drums|taiko|timpani|heavy/,
+    "autotune": /autotun|vocoder|vocal chops|glitch|robotic/, "hip hop beat": /hip hop|boom bap|\btrap\b|\brap\b|808/, "slow tempo": /\bslow(?:er|ing)?\b|half-time|laid-back|calming down/,
+    "dark": /\bdark(?:er)?\b|haunting|ominous|unhinged/, "dark synth": /\bdark(?:er)?\b|haunting|ominous|synth/, "heavy distortion": /distort|metal|punk|power chord|shredding|howling|growling|gritty|aggressive/, "distortion": /distort|metal|punk|power chord|shredding|howling|growling|gritty|crunchy/,
+    "acoustic": /acoustic|piano|upright|brush|violin|cello|strings|shamisen|koto|shaku|flute|nylon|organic|sax|trumpet|jazz|folk|bossa|marimba|harp\b|live instruments|live drums|djembe|tabla|sitar|sanshin|erhu|kalimba|handpan|banjo|mandolin|bagpipes|clarinet|oboe|horn|trombone|congas|cajon|ukulele|accordion|harmonica|hand percussion/,
     "organic band sound": /organic|acoustic|band|jazz|brush|upright|funk|j-rock/, "organic drums": /organic|acoustic|brush|live|punchy|soft drums|tight drums/,
     "jazz": /jazz|swing|upright|brush|sax|muted trumpet|bossa/, "ballad": /ballad/, "slow ballad": /ballad/, "pop vocals": /\bpop\b|vocals|electropop/, "western pop": /\bpop\b/,
     "pop": /\bpop\b|anime|electropop/, "polished pop": /\bpop\b|polished/, "polished pop production": /\bpop\b|polished/,
     "rock band": /rock|metal|punk|band/, "rock": /rock|metal|punk|distort|power chord/,
     "synth": /synth|\bpads?\b|arpeggio|808|\bedm\b|techno|house|electro|chip|moog|vocoder/, "electronic drums": /808|drum machine|electronic|\bedm\b|techno|house|trap|four-on|gated/,
-    "pop drums": /\bpop\b|punchy|gated/, "rap": /\brap\b|hip hop|\btrap\b/, "chill": /chill|peaceful|warm and cozy|laid-back|cozy|lo-?fi/, "metal": /metal|double bass|distort/,
-    "drums": /drum|kick|beat|snare|percussion|taiko|timpani|808|claps?|hi-hat|tom fills/, "percussion": /drum|kick|beat|snare|percussion|taiko|timpani|808|claps?|hi-hat|marimba|tom fills/,
-    "orchestral": /orchestr|strings|violin|cello|horns|timpani|cinematic|brass/, "trap": /\btrap\b|808|hi-hats/, "vocals": /(?:female|male|choir|duet|pop) vocals|\bvocals \(|choir|\brap\b/
+    "pop drums": /\bpop\b|punchy|gated/, "rap": /\brap\b|rapid-fire|hip hop|\btrap\b/, "chill": /chill|peaceful|soft|gentle|calming|warm and cozy|laid-back|cozy|lo-?fi/, "metal": /metal|double bass|distort/,
+    "drums": /drum|kick|beat|snare|percussion|taiko|timpani|808|claps?|hi-hat|tom fills|djembe|tabla|congas|cajon|full band/, "percussion": /drum|kick|beat|snare|percussion|taiko|timpani|808|claps?|hi-hat|marimba|tom fills|djembe|tabla|congas|cajon|full band/,
+    "orchestral": /orchestra|orchestr|strings|violin|cello|horns|timpani|cinematic|brass/, "trap": /\btrap\b|808|hi-hats/, "vocals": /(?:female|male|choir|duet|pop) vocals|\bvocals \(|choir|\brap\b/
   };
+  /** 除外の言葉 x が、頼まれている英語 w を消してしまいそうか */
+  const clash = (x, w) => { const t = low(x), y = low(w); return hasPhrase(y, t) || hasPhrase(t, y) || !!(CLASH[t] && CLASH[t].test(y)); };
   const STOP = new Set(["mix", "sound", "beat", "tempo", "production", "drums", "drum", "guitar", "synth", "vocals", "band", "slow", "loud", "heavy"]);
 
   /** from：その語をすすめたジャンル。混ぜる相手のふだんの楽器まで消さないよう、相手の定番も見る */
   function clashesWithStyle(term, built, from) {
     const partner = from ? built.gs.filter(g => g.id !== from).flatMap(g => g.inst.concat(g.prod)) : [];
-    const texts = built.parts.filter(p => p.singer !== "inst").map(p => p.tag).concat(built.gs.map(g => g.tag), partner).map(low);
+    const texts = built.parts.filter(p => p.singer !== "inst").map(p => p.tag).concat(built.gs.map(g => g.tag), partner, built.notes2 || []).map(low);
     const t = low(term), rule = CLASH[t];
     if (t === "slow tempo" && ((built.bpm && built.bpm < 110) || built.ms.some(m => CALM.includes(m.id)))) return true; // 静かな曲を頼んだのに、遅いのを断らない
     if (t === "slow ballad" && built.bpm && built.bpm < 90) return true;
@@ -315,6 +320,8 @@
   }
 
   function buildExclude(DB, sel, built, limit) {
+    // 「サビでピアノ」のような曲の途中の頼みごとも、除外で消さない
+    built = Object.assign({}, built, { notes2: Object.values(sel.sectionNotes || {}).flat().filter(x => !/^no\b/i.test(x)) });
     const inst = sel.singer === "inst", keep = [], dropped = [];
     const push = t => { if (t && !keep.some(k => low(k) === low(t))) keep.push(t); };
     if (inst) push("vocals"); // 必ず先頭。以前は、数で切ったときに落ちることがあった
@@ -408,7 +415,7 @@
       const near = (x, v) => v >= x.bpm[0] - 15 && v <= x.bpm[1] + 15, inside = v => v >= g[0].bpm[0] && v <= g[0].bpm[1];
       // 静かな曲を頼んでいるなら、定番より遅いのは、頼みどおり
       const slowOk = sel.bpm >= 55 && sel.bpm < g[0].bpm[0] && sel.moods.some(x => CALM.includes(x));
-      if (!slowOk && !g.some(x => near(x, sel.bpm))) {
+      if (!slowOk && !splitPieces(sel.free).some(x => W.OWN_TEMPO[low(x)] && Math.abs(W.OWN_TEMPO[low(x)] - sel.bpm) <= 15) && !g.some(x => near(x, sel.bpm))) {
         const other = [sel.bpm / 2, sel.bpm * 2].map(Math.round).find(inside), best = autoBpm(g);
         add("bpm-genre", "warn", `${g[0].label}でよく使われる速さは、${g[0].bpm[0]}〜${g[0].bpm[1]} BPM です。${sel.bpm} だと、違う曲調になることがあります。` + (other ? `数え方が倍か半分になっているだけなら、${other} BPM です。` : ""),
           uniq([other, best].filter(Boolean)).map(v => ({ label: `${v} BPM にする`, ops: [["setBpm", v]] })));
@@ -448,6 +455,7 @@
       added.filter(p => re.test(p.tag)).forEach(p => add(`voice-${low(p.tag)}`, "warn", `「${L(DB.singers, sel.singer)}」と「${p.tag}」で、声が食い違っています。`, [drop(p), { label: `声を「${manly ? "女性" : "男性"}ボーカル」に変える`, ops: [["set", "singer", manly ? "female" : "male"]] }, { label: "男女デュエットにする", ops: [["set", "singer", "duet"], ...drop(p).ops] }]));
       if (ctx.usesWho && ctx.usesWho.some(w => w === "both" || w === (manly ? "female" : "male"))) add("who-singer", "warn", `歌詞で${manly ? "女性" : "男性"}の声も指定していますが、スタイル欄は「${L(DB.singers, sel.singer)}」だけです。`, [{ label: "男女デュエットにする", ops: [["set", "singer", "duet"]] }, { label: "歌詞の声の指定を外す", ops: [["clearWho"]] }]);
     }
+    if (sel.singer === "girl" && (sel.tones || []).includes("low")) add("tone-girl", "warn", "声の「少女（ハイトーン）」と「低め」が逆です。", [{ label: "声を「女性ボーカル」に変える", ops: [["set", "singer", "female"]] }, { label: "「低め」を外す", ops: [["removeFrom", "tones", "low"]] }]);
     if (sel.singer === "duet" && ctx.hasLyrics && !(ctx.usesWho || []).length) add("duet-who", "tip", "どちらがどこを歌うかを決めると、デュエットらしくなります。歌詞の区切りごとに選べます。", [{ label: "歌い分けの例を入れる", ops: [["suggestWho"]] }]);
     if (mine.some(p => p.id === "voice") && sel.quality) added.filter(p => VOICE_DICT.test(p.tag)).forEach(p => {
       if (/female/i.test(p.tag) === womanly && (manly || womanly)) add("voice-twice", "tip", `声の説明が2つあります（声質の「${L(DB.voiceQualities, sel.quality)}」と「${p.tag}」）。1つにすると、どちらを効かせたいかはっきりします。`, [{ label: `声質の「${L(DB.voiceQualities, sel.quality)}」を外す`, ops: [["set", "quality", null]] }, drop(p)]);
@@ -531,7 +539,7 @@
     const free = f => { s.free = splitPieces(s.free).map(f).filter(Boolean).join(", "); };
     fix.ops.forEach(op => {
       const [name, a, b, c] = op;
-      if (name === "set") { s[a] = b; if (a === "singer" && (b === "inst" || !b)) s.quality = null; }
+      if (name === "set") { s[a] = b; if (a === "singer" && (b === "inst" || !b)) { s.quality = null; s.tones = []; } }
       else if (name === "setBpm") { s.bpm = a; s.tempoWord = null; }
       else if (name === "removeFrom") s[a] = (s[a] || []).filter(x => x !== b);
       else if (name === "addTo") { if (!s[a].includes(b)) s[a].push(b); }
@@ -556,6 +564,6 @@
     return { sel: s, rest };
   }
 
-  const api = { createSelection, buildParts, renderTags, renderSentence, buildExclude, clashesWithStyle, buildSettings, checkConflicts, applyFix, autoBpm, splitPieces, hasPhrase, family, article, shortLabel, allInst };
+  const api = { createSelection, buildParts, renderTags, renderSentence, buildExclude, clashesWithStyle, clash, buildSettings, checkConflicts, applyFix, autoBpm, splitPieces, hasPhrase, family, article, shortLabel, allInst };
   if (node) module.exports = api; else root.KOUBOU_CORE = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -57,6 +57,7 @@
     blues:      { noun: "blues song",                       blend: "blues" },
     country:    { noun: "country song",                     blend: "country" },
     latin:      { noun: "latin pop song",                   blend: "latin pop" },
+    world:      { noun: "world music piece",                blend: "world music" },
     celtic:     { noun: "Celtic folk song",                 blend: "Celtic folk" },
     classical:  { noun: "classical piece",                  blend: "classical music" },
     shoegaze:   { noun: "shoegaze song",                    blend: "shoegaze" },
@@ -79,6 +80,7 @@
     { id: "blues",     label: "ブルース",         tag: "blues",             bpm: [60, 120, 84],   inst: ["clean electric guitar", "hammond organ", "brush kit drums"], prod: "intimate room sound", excl: "EDM, autotune", moods: ["melancholic", "sensual", "nostalgic"] },
     { id: "country",   label: "カントリー",       tag: "country",           bpm: [80, 130, 104],  inst: ["fingerstyle acoustic guitar", "upright bass", "light percussion"], prod: "organic natural recording", excl: "synth, autotune", moods: ["hopeful", "nostalgic", "playful"] },
     { id: "latin",     label: "ラテン",           tag: "latin pop",         bpm: [90, 128, 104],  inst: ["nylon guitar", "brass section", "light percussion"], prod: "tight groovy band sound", excl: "EDM drop, heavy distortion", moods: ["playful", "sensual", "euphoric"] },
+    { id: "world",     label: "民族音楽",         tag: "world music",       bpm: [70, 130, 100],  inst: ["light percussion", "nylon guitar", "soft strings"], prod: "organic natural recording", excl: "EDM, autotune", moods: ["mysterious", "peaceful", "epic"] },
     { id: "celtic",    label: "ケルト",           tag: "Celtic folk",       bpm: [80, 130, 108],  inst: ["fingerstyle acoustic guitar", "soft strings", "light percussion"], prod: "organic natural recording", excl: "synth, autotune", moods: ["mysterious", "peaceful", "epic"] },
     { id: "classical", label: "クラシック",       tag: "classical",         bpm: [56, 130, 80],   inst: ["grand piano", "soft strings"], prod: "intimate room sound", excl: "pop drums, synth, autotune", moods: ["peaceful", "romantic", "epic"] },
     { id: "shoegaze",  label: "シューゲイザー",   tag: "shoegaze",          bpm: [80, 130, 104],  inst: ["distorted guitar riffs", "atmospheric pads", "melodic bass"], prod: "wall of sound", excl: "trap, polished pop", moods: ["dreamy", "nostalgic", "melancholic"] },
@@ -93,15 +95,17 @@
     "管弦・オーケストラ": [{ id: "harp", label: "ハープ", tag: "harp" }, { id: "timpani", label: "ティンパニ", tag: "timpani" }],
     "質感・その他": [{ id: "harmonica", label: "ハーモニカ", tag: "harmonica" }, { id: "accordion", label: "アコーディオン", tag: "accordion" }, { id: "bells", label: "鈴（冬の曲に）", tag: "sleigh bells" }, { id: "rain", label: "雨の音", tag: "rain ambience" }, { id: "wave", label: "波の音", tag: "ocean wave ambience" }]
   };
-  /* 45種を1列に並べると探せないので、近いものどうしでまとめて見せる */
+  /* 46種を1列に並べると探せないので、近いものどうしでまとめて見せる */
   const GENRE_GROUPS = [
     ["ポップ・歌もの", ["jpop", "citypop", "ballad", "anison", "anied", "idol", "vocaloid", "kpop", "pop"]],
     ["ロック・バンド", ["jrock", "rock", "metal", "punk", "shoegaze", "prog"]],
     ["ヒップホップ・R&B", ["lofi", "hiphop", "trap", "rnb", "funk", "gospel"]],
     ["ダンス・電子の音", ["edm", "house", "disco", "techno", "synthwave", "drumnbass", "dubstep", "chiptune"]],
-    ["ジャズ・アコースティック・世界の音楽", ["jazz", "bossa", "blues", "acoustic", "country", "latin", "reggae", "celtic"]],
+    ["ジャズ・アコースティック・世界の音楽", ["jazz", "bossa", "blues", "acoustic", "country", "latin", "reggae", "celtic", "world"]],
     ["映画・和・静かな曲", ["orchestral", "classical", "ambient", "wafu", "enka", "kayoukyoku", "kids", "lullaby"]]
   ];
+  /* 大きなジャンルの中で、速さがはっきり違うもの。「ユーロビート」を EDM の 128 のままにしないため。値は、広く知られている目安 */
+  const OWN_TEMPO = { eurobeat: 155, hardstyle: 150, gabber: 180, hyperpop: 150, "future bass": 150, trance: 138, drill: 142, amapiano: 112, "new jack swing": 108, "boogie-woogie": 160, rockabilly: 170, "melodic hardcore": 190, "death metal": 190 };
   /** data.js の一覧に、上の分を足した写しを返す（元の DB は変えない） */
   const extendDB = DB => Object.assign({}, DB, {
     genres: DB.genres.concat(MORE_GENRES),
@@ -117,6 +121,13 @@
     clear: "clear, expressive", breathy: "breathy, intimate", powerful: "powerful, soaring", sweet: "sweet, cute",
     husky: "raspy, husky", soulful: "soulful, emotional", gentle: "gentle, warm"
   };
+  /* 声の高さと太さ。data.js の声質（ハスキーなど）とは別に選べる。clash は、同時に選べない相手 */
+  const TONES = [
+    { id: "low",   label: "低め", tag: "deep",          clash: "high" },
+    { id: "high",  label: "高め", tag: "high-pitched",  clash: "low" },
+    { id: "thick", label: "太め", tag: "full-bodied",   clash: "thin" },
+    { id: "thin",  label: "細め", tag: "delicate thin", clash: "thick" }
+  ];
   /* 「声の形容」ではなく「歌い方」。前に付けると "rhythmic rap flow female vocals" と英語にならないので、後ろに付ける */
   const QUALITY_AFTER = {
     rap:     { tag: "with rhythmic rap flow",      sentence: "with a rhythmic rap flow" },
@@ -314,7 +325,7 @@
   };
 
   const api = {
-    GENRE, MORE_GENRES, MORE_INST, GENRE_GROUPS, extendDB, SINGER, QUALITY, QUALITY_AFTER, TEMPO, METER, GROOVE, PROD, ERA, DYN, AUTO_JA, AUTO_PROD, CONSULT, FX_SUMMARY,
+    GENRE, MORE_GENRES, MORE_INST, GENRE_GROUPS, OWN_TEMPO, extendDB, SINGER, TONES, QUALITY, QUALITY_AFTER, TEMPO, METER, GROOVE, PROD, ERA, DYN, AUTO_JA, AUTO_PROD, CONSULT, FX_SUMMARY,
     FX_CUE, CUES, CUE_CLASH, WHO, KINDS, LAST_CHORUS_ROW, SUNO_NOTES
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

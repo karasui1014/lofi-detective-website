@@ -68,5 +68,5 @@ test('作り：読み込むファイルは、全部 sw.js の一覧にあり、�
   for (const [, f] of files) assert.ok(sw.includes(`"./${f}"`), f)
   assert.match(html, /style-src 'self';/); assert.doesNotMatch(html, /style=|unsafe-inline/); assert.match(html, /<h1 class="site-title">/); assert.match(html, /※第三者への無断譲渡・公開はNGです/); assert.match(html, /端末内で処理/); assert.match(html, /非公式/)
   // 古い Safari では、正規表現の (?<= ) が1つあるだけで、画面が丸ごと動かなくなる
-  for (const f of ['wish-core.js', 'wish-words.js', 'picks-core.js', 'compare-core.js', 'start.js', 'app.js', 'techniques.js']) assert.doesNotMatch(read(f), /\(\?<[=!]/, f)
+  for (const f of ['wish-core.js', 'wish-words.js', 'wish-sound.js', 'picks-core.js', 'compare-core.js', 'start.js', 'app.js', 'techniques.js']) assert.doesNotMatch(read(f), /\(\?<[=!]/, f)
 })

@@ -62,7 +62,7 @@ function buildChips(containerSel, items, getLabel, getHint, onClick) {
 }
 
 function init() {
-  // ジャンル（45種を1列に並べると探せないので、近いものどうしでまとめる）
+  // ジャンル（46種を1列に並べると探せないので、近いものどうしでまとめる）
   WORDS.GENRE_GROUPS.forEach(([title, ids], n) => {
     const h = document.createElement("p"), row = document.createElement("div");
     h.className = "inst-group-title"; h.textContent = title;
@@ -77,7 +77,10 @@ function init() {
   });
   buildChips("#singer-chips", LIST.singers, s => s.label, null, s => {
     state.singer = state.singer === s.id ? null : s.id;
-    if (state.singer === "inst") state.quality = null;
+    if (state.singer === "inst") { state.quality = null; state.tones = []; }
+  });
+  buildChips("#tone-chips", WORDS.TONES, t => t.label, null, t => {
+    state.tones = state.tones.includes(t.id) ? state.tones.filter(x => x !== t.id) : state.tones.filter(x => x !== t.clash).concat(t.id); // 「高め」と「低め」は、あとから選んだほうだけにする
   });
   buildChips("#quality-chips", LIST.voiceQualities, q => q.label, null, q => {
     state.quality = state.quality === q.id ? null : q.id;
@@ -278,7 +281,7 @@ function answer(key, apply, group) {
   const was = !!(state.answers || {})[key];
   (group || [key]).forEach(k => PICKS.removeAnswer(state, k));
   const res = was ? { missed: [], changed: true, off: true } : PICKS.applyAnswer(state, key, apply, pickName);
-  if (state.singer === "inst") state.quality = null;
+  if (state.singer === "inst") { state.quality = null; state.tones = []; }
   markStale(); render();
   return res;
 }
@@ -667,6 +670,7 @@ function render() {
   $$("#mood-chips .chip").forEach(c => c.classList.toggle("on", state.moods.includes(c.dataset.id)));
   $$("#singer-chips .chip").forEach(c => c.classList.toggle("on", state.singer === c.dataset.id));
   $$("#quality-chips .chip").forEach(c => c.classList.toggle("on", state.quality === c.dataset.id));
+  $$("#tone-chips .chip").forEach(c => c.classList.toggle("on", state.tones.includes(c.dataset.id)));
   $("#quality-row").hidden = !state.singer || state.singer === "inst";
   $$("#tempo-chips .chip").forEach(c => c.classList.toggle("on", state.tempoWord === c.dataset.id));
   $$("#key-chips .chip").forEach(c => c.classList.toggle("on", state.key === c.dataset.id));
@@ -719,6 +723,7 @@ function pickedLabels(from) {
   s.moods.forEach(id => items.push(findMood(id).label));
   const singer = LIST.singers.find(x => x.id === s.singer);
   if (singer) items.push(singer.label);
+  WORDS.TONES.forEach(t => { if (singer && (s.tones || []).includes(t.id)) items.push(`声：${t.label}`); });
   if (s.bpm) items.push(`${s.bpm} BPM`);
   const key = LIST.keys.find(k => k.id === s.key);
   if (key && key.tag) items.push(key.label);

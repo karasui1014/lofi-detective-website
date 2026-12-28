@@ -8,6 +8,7 @@
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
   const CORE = node ? require("./prompt-core.js") : root.KOUBOU_CORE;
+  const W = node ? require("./prompt-words.js") : root.KOUBOU_WORDS;
 
   const HISTORY_MAX = 50, MAX = { genres: 2, moods: 3, inst: 5 };
   const has = (list, id) => list.some(x => x.id === id);
@@ -48,6 +49,8 @@
     out.genres = ids(r.genres, DB.genres, MAX.genres); out.moods = ids(r.moods, DB.moods, MAX.moods); out.inst = ids(r.inst, I, MAX.inst);
     [["singer", DB.singers], ["quality", DB.voiceQualities], ["tempoWord", DB.tempoPresets], ["key", DB.keys], ["meter", DB.meters], ["groove", DB.grooves], ["prod", DB.productions], ["era", DB.eras], ["dyn", DB.dynamicsOpts]].forEach(([k, l]) => { if (has(l, r[k])) out[k] = r[k]; });
     const bpm = Math.round(+r.bpm); if (bpm >= 40 && bpm <= 240) out.bpm = bpm; else out.tempoWord = null;
+    out.tones = strs(r.tones, 4, 10).filter((v, i, l) => { const t = W.TONES.find(x => x.id === v); return t && !l.slice(0, i).includes(t.clash); });
+    if (out.singer === "inst" || !out.singer) out.tones = [];
     if (out.singer === "inst") out.quality = null;
     out.extras = strs(r.extras, 60, 300); out.excludeExtra = strs(r.excludeExtra, 30, 100); out.free = typeof r.free === "string" ? r.free.slice(0, 1000) : "";
     if (typeof r.autoFill === "boolean") out.autoFill = r.autoFill;
@@ -98,6 +101,7 @@
     const o = opt || {}, base = CORE.createSelection(), q = ["r=1"], add = (k, v) => { if (v !== null && v !== undefined && v !== "") q.push(`${k}=${encodeURIComponent(v)}`); };
     add("g", sel.genres.join(".")); add("m", sel.moods.join("."));
     ONE.forEach(([k, f]) => { if (sel[f] !== base[f]) add(k, sel[f]); });
+    add("vt", (sel.tones || []).join("."));
     add("b", sel.bpm); add("t", sel.bpm ? sel.tempoWord : null); add("c", Object.keys(EXTRA).filter(k => sel.extras.includes(EXTRA[k])).join(".")); add("i", sel.inst.join("."));
     add("x", Object.keys(sel.sectionFX).filter(s => sel.sectionFX[s].length).map(s => [s].concat(sel.sectionFX[s]).join(".")).join("_"));
     add("n", (sel.excludeExtra || []).filter(x => (o.excludes || []).includes(x)).join("."));
@@ -117,7 +121,7 @@
     const o = opt || {}, q = {};
     String(hash || "").replace(/^#/, "").slice(0, 2000).split("&").forEach(p => { const at = p.indexOf("="); if (at > 0) { try { q[p.slice(0, at)] = decodeURIComponent(p.slice(at + 1)); } catch (e) { /* 壊れた部分は使わない */ } } });
     if (q.r !== "1") return null;
-    const l = k => (q[k] ? q[k].split(".") : []), raw = { genres: l("g"), moods: l("m"), inst: l("i"), bpm: q.b, tempoWord: q.t, extras: l("c").map(k => EXTRA[k]), autoFill: q.a !== "0", sectionFX: {}, excludeExtra: l("n").filter(x => (o.excludes || []).includes(x)) };
+    const l = k => (q[k] ? q[k].split(".") : []), raw = { genres: l("g"), moods: l("m"), inst: l("i"), tones: l("vt"), bpm: q.b, tempoWord: q.t, extras: l("c").map(k => EXTRA[k]), autoFill: q.a !== "0", sectionFX: {}, excludeExtra: l("n").filter(x => (o.excludes || []).includes(x)) };
     ONE.forEach(([k, f]) => { if (q[k]) raw[f] = q[k]; });
     (q.x ? q.x.split("_") : []).forEach(s => { const [id, ...fx] = s.split("."); if (secs.includes(id)) raw.sectionFX[id] = fx; });
     const sel = cleanSelection(DB, raw, secs), entries = l("w").filter(x => (o.entries || []).includes(x)).slice(0, 30);

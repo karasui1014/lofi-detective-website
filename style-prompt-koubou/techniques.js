@@ -215,7 +215,7 @@ function searchEntries(rawQuery) {
 /** 画面の選択肢（ジャンル・ムード・声・楽器など）からも探す。
     「サックス」は辞典に無いが、楽器の選択肢にはある、というときに案内するため。読み方は「どんな曲にしたい？」と同じ */
 function searchChoices(rawQuery) {
-  const from = { genre: ["genre", "ジャンル", LIST.genres], mood: ["genre", "ムード", LIST.moods], singer: ["vocal", "声", LIST.singers], quality: ["vocal", "声の感じ", LIST.voiceQualities], tempo: ["arr", "速さ", LIST.tempoPresets], inst: ["inst", "楽器", allInstruments], prod: ["arr", "仕上がり", LIST.productions], era: ["arr", "年代感", LIST.eras], dyn: ["arr", "展開", LIST.dynamicsOpts], meter: ["arr", "拍子", LIST.meters], groove: ["arr", "ノリ", LIST.grooves] };
+  const from = { genre: ["genre", "ジャンル", LIST.genres], mood: ["genre", "ムード", LIST.moods], singer: ["vocal", "声", LIST.singers], tone: ["vocal", "声の高さ・太さ", WORDS.TONES], quality: ["vocal", "声の感じ", LIST.voiceQualities], tempo: ["arr", "速さ", LIST.tempoPresets], inst: ["inst", "楽器", allInstruments], prod: ["arr", "仕上がり", LIST.productions], era: ["arr", "年代感", LIST.eras], dyn: ["arr", "展開", LIST.dynamicsOpts], meter: ["arr", "拍子", LIST.meters], groove: ["arr", "ノリ", LIST.grooves] };
   const out = [], add = (k, id) => { const [tab, name, list] = from[k], x = list.find(y => y.id === id); if (x && !out.some(o => o.id === id && o.name === name)) out.push({ tab, name, id, label: `${name}：${x.label}` }); };
   KOUBOU_WISH.readWish(rawQuery).hits.forEach(h => h.eff.forEach(e => {
     if (e.weak) return;

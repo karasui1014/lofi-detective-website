@@ -144,6 +144,7 @@ function stillOn(r) {
   if (r.kind === "genre") return state.genres.includes(r.value);
   if (r.kind === "mood") return state.moods.includes(r.value);
   if (r.kind === "inst") return state.inst.includes(r.value);
+  if (r.kind === "tone") return state.tones.includes(r.value);
   if (r.kind === "tempo") return state.bpm === r.value;
   if (r.kind === "extra") return state.extras.includes(r.value);
   if (r.kind === "free") return CORE.splitPieces(state.free).includes(r.value);
@@ -151,10 +152,10 @@ function stillOn(r) {
 }
 function dropRow(r) {
   const out = k => { state[k] = state[k].filter(x => x !== r.value); };
-  if (r.kind === "genre") out("genres"); else if (r.kind === "mood") out("moods"); else if (r.kind === "inst") out("inst"); else if (r.kind === "extra") out("extras");
+  if (r.kind === "genre") out("genres"); else if (r.kind === "mood") out("moods"); else if (r.kind === "inst") out("inst"); else if (r.kind === "tone") out("tones"); else if (r.kind === "extra") out("extras");
   else if (r.kind === "tempo") { state.bpm = null; state.tempoWord = null; }
   else if (r.kind === "free") { state.free = CORE.splitPieces(state.free).filter(x => x !== r.value).join(", "); view.wishFree = view.wishFree.filter(x => x !== r.value); }
-  else if (r.kind === "singer") { state.singer = null; state.quality = null; }
+  else if (r.kind === "singer") { state.singer = null; state.quality = null; state.tones = []; }
   else state[r.kind] = CORE.createSelection()[r.kind];
   redraw(); // 残っているかは onRender が見て、カードを描き直す
 }
