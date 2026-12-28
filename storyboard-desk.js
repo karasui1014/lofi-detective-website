@@ -93,7 +93,7 @@ function saveNow(fixed) {
   return saving;
 }
 async function store(w, rec, pics) {
-  let lost = 0; let forked = false;
+  let lost = 0; let forked = false; let why = null;
   try {
     // 画像は1枚ずつ。大きすぎて入らない画像があっても、文とカット割りの保存は止めない
     for (const p of pics) {
@@ -107,7 +107,7 @@ async function store(w, rec, pics) {
         // 別のタブが同じ絵コンテを先に保存していたら、上書きせず、別の控えにする
         if ((q.result ? q.result.rev : 0) !== w.rev) { Object.assign(w, newWork()); forked = true; }
         Object.assign(rec, { id: w.id, rev: w.rev + 1, createdAt: w.createdAt, updatedAt: at });
-        set(s.put(rec));
+        try { set(s.put(rec)); } catch (e) { why = e; s.transaction.abort(); }
       };
       return q;
     });
@@ -119,7 +119,7 @@ async function store(w, rec, pics) {
     }
   } catch (e) {
     console.warn('保存できませんでした', e);
-    if (w === work) saveState('この端末に保存できませんでした（' + (/quota/i.test(e && e.name) ? '空き容量が足りません' : 'ブラウザの設定で、保存が止められているようです') + '）。閉じると消えるので、「ファイルに書き出す」で残してください。', true);
+    if (w === work) saveState('この端末に保存できませんでした（' + (/quota/i.test((why || e || {}).name) ? '空き容量が足りません' : 'ブラウザの設定で、保存が止められているようです') + '）。閉じると消えるので、「ファイルに書き出す」で残してください。', true);
   }
 }
 /** 新しい絵コンテを作る前に呼ぶ。手を入れた絵コンテや、別の曲の絵コンテは、控えに残して新しい控えを始める */
@@ -207,7 +207,7 @@ async function openWork(id, quiet) {
   try {
     rec = await inDb('works', 'readonly', (s) => s.get(id));
     if (!rec) { if (!quiet) sdToast('この控えは、もうありません。', true); renderResume(); return false; }
-    for (const p of rec.board ? rec.board.panels : []) if (p.imageId && !images[p.imageId]) { const pic = await inDb('pictures', 'readonly', (s) => s.get(p.imageId)); if (pic && SB_EDIT.okPicture(pic.data)) images[p.imageId] = pic.data; }
+    for (const p of rec.board && Array.isArray(rec.board.panels) ? rec.board.panels : []) if (p.imageId && !images[p.imageId]) { const pic = await inDb('pictures', 'readonly', (s) => s.get(p.imageId)); if (pic && SB_EDIT.okPicture(pic.data)) images[p.imageId] = pic.data; }
   } catch (e) { if (!quiet) sdToast('控えを開けませんでした。ページを読みこみ直して、もう一度試してください。', true); return false; }
   const data = SB_EDIT.unpack(rec);
   if (data.error) { sdToast('控えを開けませんでした。' + data.error, true); return false; }

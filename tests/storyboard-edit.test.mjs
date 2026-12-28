@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
 
 const need = createRequire(import.meta.url)
 const T = need('../storyboard-timing.js')
@@ -200,4 +201,16 @@ test('比率：5つとも、文・下絵の枠・Suno の比率が合う。最�
     assert.match(S.build(b.cuts, { dest: 'suno', ratio }).blocks[0].en, new RegExp('aspect: ' + ({ '2.39:1': '16:9', '4:5': '9:16' }[ratio] || ratio) + '\n'))
   }
   assert.equal(E.design(T.layout({ lyrics: LYRICS, duration: 60, count: 8 }).cuts, {}).cuts[0].ratio, '2.39:1')
+})
+
+test('画面：ボタンが呼ぶ関数と、動きが探す場所が、どれもある', () => {
+  const read = (n) => readFileSync(new URL('../' + n, import.meta.url), 'utf8')
+  const html = read('storyboard.html'); const board = read('storyboard-board.js'); const desk = read('storyboard-desk.js'); const all = html + board + desk
+  const called = [...all.matchAll(/\bon(?:click|change|input)="([A-Za-z_]\w*)\(/g)].map((m) => m[1])
+  assert.ok(called.length > 20)
+  const lost = [...new Set(called)].filter((n) => !new RegExp('function ' + n + '\\s*\\(').test(all))
+  assert.deepEqual(lost, [])
+  // 直す欄の中の部品と、あとから作る知らせは、動きの側で作る
+  const ids = [...new Set([...desk.matchAll(/\$id\('([\w-]+)'\)/g)].map((m) => m[1]))].filter((id) => !new RegExp('id="' + id + '"').test(all))
+  assert.deepEqual(ids, [])
 })
