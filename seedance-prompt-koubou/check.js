@@ -46,8 +46,13 @@ const TextCheck = (function () {
   /* 行の先頭と見なせるもの：箇条書きの記号・番号・「カット1」「Shot 2」など */
   const LEAD = /^[\s>*#\-・●■◆▶\[({【_`|"「]*(?:\d{1,2}[.)]\s*)?(?:第?\s*(?:shot|scene|cut|clip|part|section|segment|カット|シーン|ショット|場面|パート)?\s*\d{0,2}\s*(?:カット|シーン|場面)?)?[\s:.\-\])】([,、*|]*(?:from\s+|during\s+|time\s*:?\s*|時間\s*:?\s*)?$/i;
 
+  /* 数字の範囲ではないが、続きの時間を書いている言葉。「0〜3秒は歩く、次の5秒で走る」 */
+  const NEXT_TIME = /(?:次の|つぎの|残りの?|続く|そのあと|その後|さらに|\bnext|\bremaining|\bthen(?: for)?)\s*\d{1,3}\s*(?:秒|s\b|secs?\b|seconds?\b)/i;
+
+  /* 返す配列の unread＝時刻らしいのに、区切りとして読み取れなかったもの */
   function readTimes(T) {
     const list = [];
+    list.unread = [];
     RANGE.lastIndex = 0;
     let m;
     while ((m = RANGE.exec(T))) {
@@ -64,7 +69,12 @@ const TextCheck = (function () {
       const boxed = /[\[(【]\s*$/.test(pre) && /^\s*[\])】]/.test(post);
       const colon = /^\s*[\])】]?\s*(?:\([^)\n]{0,40}\)\s*)?:/.test(post);
       const fresh = /[。.!！?？;；…]\s*["「]?\s*(?:from\s+|during\s+)?$/i.test(pre);
-      if (!head && !boxed && !colon && !fresh) continue;
+      /* 「0〜3秒は歩く、3〜5秒は走る」のように、1行に続けて書いた2つ目から。
+         前の終わりから続いているか、「、」のあとに「3〜5秒は」とあれば区切りと見る */
+      const before = list[list.length - 1];
+      const chain = !!before && before.lineAt === lineAt && a >= before.b &&
+        (a === before.b || (/[、,]\s*$/.test(pre) && /^\s*(?:の間)?(?:は|に|で|[\])】:、])/.test(post)));
+      if (!head && !boxed && !colon && !fresh && !chain) { list.unread.push({ a, b, at, end }); continue; }
       /* 替えるときのために、数字だけの場所を控える */
       let p1, p2;
       if (clock) {
@@ -75,7 +85,7 @@ const TextCheck = (function () {
         const from = T.indexOf(raw[1], p1[1]);
         p2 = [from, from + raw[1].length];
       }
-      const tail = T.slice(end).match(/^[ \t]*[\])】]?[ \t]*(?:\*\*)?[ \t]*[:|,、]?[ \t]*(?:\*\*)?[ \t]*/)[0].length;
+      const tail = T.slice(end).match(/^[ \t]*[\])】]?[ \t]*(?:\*\*)?[ \t]*(?:(?:の間)?(?:には|では|は)[、,]?|[:|,、]?)[ \t]*(?:\*\*)?[ \t]*/)[0].length;
       list.push({ a, b, p1, p2, clock, at, end, body: end + tail, block: head ? lineAt : at, head: head || (boxed && !pre.trim().replace(/[\[(【]\s*$/, "")), lineAt });
     }
     return list;
@@ -98,6 +108,7 @@ const TextCheck = (function () {
   const TAIL_ALL = new RegExp("(?:\\n|[。.!！;；]\\s*|\\s\\s)\\s*[\\-・*※(]?\\s*(?:全体(?:に|的に|を通して)?[、:]?\\s*)?(?:" + NO_BGM.source + "|" + NO_SUBS.source + ")", "i");
 
   /* 映像と音で、別々に時間割が書いてあることがある。1つの流れに混ぜると、重なりだらけに見える */
+  const OTHER_PART = /^\s*(?:音|効果音|環境音|BGM|曲|せりふ|セリフ|台詞|字幕|カメラ|se\b|sfx\b|audio\b|sounds?\b|music\b|dialogue\b|camera\b)/i;
   function tracksOf(list, T) {
     const tracks = [];
     let cur = null;
@@ -106,7 +117,10 @@ const TextCheck = (function () {
       /* 同じ行の中で、前の区切りの内側に入っている細かい時刻は、区切りに数えない */
       if (prev && x.lineAt === prev.lineAt && x.a >= prev.a && x.b <= prev.b && !(x.a === prev.a && x.b === prev.b)) return;
       const back = prev && (x.a < prev.a || (x.a === 0 && prev.b > 0));
-      const newPart = prev && (/\n\s*\n|\n\s*(?:\[|【|#|\*\*)/.test(T.slice(prev.end, x.block)) || cur.some(y => y.a === x.a && y.b === x.b));
+      const newPart = prev && (/\n\s*\n|\n\s*(?:\[|【|#|\*\*)/.test(T.slice(prev.end, x.block)) ||
+        /* 同じ区切りがもう一度出てきたら、別の時間割のくり返し。
+           ただし、すぐ前とまったく同じ時刻なら書きまちがいなので、同じ流れに入れて点検で知らせる */
+        (cur.some(y => y.a === x.a && y.b === x.b) && (!(x.a === prev.a && x.b === prev.b) || OTHER_PART.test(T.slice(x.body, x.body + 12)))));
       if (!cur || (back && newPart)) { cur = [x]; tracks.push(cur); }
       else cur.push(x);
     });
@@ -334,7 +348,8 @@ const TextCheck = (function () {
     const isEdit = K.kind === "edit", isExtend = K.kind === "extend";
 
     /* ============ 時刻 ============ */
-    let tracks = tracksOf(readTimes(T), T);
+    const times = readTimes(T);
+    let tracks = tracksOf(times, T);
     if (!tracks.length) { const p = readPoints(T); if (p.length) tracks = [p]; }
     tracks.forEach(t => fillBodies(t, text, T));
     /* 主な流れ＝区切りがいちばん多いもの。同じ数なら先に書いてあるもの */
@@ -345,6 +360,12 @@ const TextCheck = (function () {
     const ends = tracks.reduce((all, t) => all.concat(t.map(x => x.b)), []).filter(n => n !== null && isFinite(n));
     const end = !isEdit && ends.length ? r2(Math.max.apply(null, ends)) : null;
     const ranged = !points && !isEdit;
+    /* 続きの時間が書いてあるのに読み取れていないなら、「短すぎる」「足りない」とは言い切れない。
+       直すボタンも出さない（読めなかった時刻と食い違う文にしてしまうので） */
+    const unread = end === null || points ? null : times.unread.filter(x => x.b > end)[0] ||
+      (NEXT_TIME.test(T) ? { at: T.search(NEXT_TIME), end: T.search(NEXT_TIME) + T.match(NEXT_TIME)[0].length } : null);
+    const cannotRead = () => add("T5", "warn", "「" + text.slice(unread.at, unread.end) + "」を、時間割の区切りとして読み取れませんでした。",
+      "カットごとに行を分けて「0〜3秒：」「3〜8秒：」のように書くと、全部の長さを確かめられます。", { at: [unread.at, unread.end] });
 
     if (ranged) tracks.forEach(track => {
       const decimals = track.filter(x => !isInt(x.a) || !isInt(x.b));
@@ -372,7 +393,8 @@ const TextCheck = (function () {
         } else if (next.a < x.b) {
           const later = next.b > x.b;
           const back = next.a < x.a || (next.a === x.a && !later);
-          add("T2", "error", nameOf(x) + " と " + nameOf(next) + " が" + (back ? "、時間の順に並んでいません。" : "重なっています。"),
+          const same = next.a === x.a && next.b === x.b;
+          add("T2", "error", same ? "同じ時刻（" + nameOf(x) + "）が、2回書かれています。" : nameOf(x) + " と " + nameOf(next) + " が" + (back ? "、時間の順に並んでいません。" : "重なっています。"),
             "同じ時間に2つの指示があると、どちらを使うかをAIが勝手に決めます。",
             { at: [x.at, next.end], safe: !back && later, fixes: back ? [] : later ? [{ label: "あとの方を " + r2(x.b) + "秒からにする", edits: [startTo(next, x.b)] }]
               : next.a > x.a ? [{ label: "前のカットを " + r2(next.a) + "秒までにする", edits: [endTo(x, next.a)] }] : [] });
@@ -408,6 +430,8 @@ const TextCheck = (function () {
         add("T5", "error", "時間割が " + end + "秒まであります。1回で作れるのは " + M.maxSec + "秒までです。",
           last && last.b >= M.minSec ? "0〜" + r2(last.b) + "秒を1本目、残りを2本目に分けてください。2本目の時刻は、0秒から書き直します。" : "2本に分けて、それぞれ0秒から書き直してください。",
           { at: main.length ? [main[main.length - 1].at, main[main.length - 1].end] : null });
+      } else if (unread && (end < M.minSec || (sec !== null && sec > end))) {
+        cannotRead();
       } else if (end < M.minSec) {
         add("T5", "error", "時間割が " + end + "秒で終わっています。いちばん短くても " + M.minSec + "秒です。", "最後のカットを伸ばして作り、使うところだけ編集で切るのが確実です。",
           { at: [main[0].at, main[main.length - 1].end], fixes: main.length && isInt(end) ? [{ label: "最後のカットを " + M.minSec + "秒まで伸ばす", edits: [endTo(main[main.length - 1], M.minSec)] }] : [] });
@@ -516,6 +540,14 @@ const TextCheck = (function () {
     Array.from(T.matchAll(/(?:BGM|音楽|background music|music)\s*[:：]\s*(?!なし|無|none|no\b|off|オフ|不要|入れない)[^\n。]{2,}/gi)).forEach(m => music.push({ at: m.index, end: m.index + m[0].length, whole: true }));
     Array.from(T.matchAll(/(?:BGM|音楽|曲)が(?:流れ|鳴り|かか|始ま)|\b(?:background music|bgm|music) (?:plays|continues|swells|starts|builds)\b|\b(?:upbeat|soft|gentle|calm|cinematic|epic|emotional|orchestral) (?:\w+ )?music\b/gi)).forEach(m => {
       if (!music.some(x => m.index >= x.at && m.index < x.end)) music.push({ at: m.index, end: m.index + m[0].length });
+    });
+    /* 「BGMを流す」「add upbeat music」のような頼み方。
+       「曲はあとで入れる」という断り書きと、登場人物が音楽をかける場面は、音楽の指定ではない */
+    Array.from(T.matchAll(/(?:BGM|音楽|曲)(?:を|も)(?:流(?:す|し|れ)|入れ|つけ|付け|足す|足し)(?!ない|なく|ず|ません)|BGM(?:を|も)かけ(?!ない|なく|ず|ません)|\b(?:add|play|use|include)\s+(?!no\b)(?:[\w-]+\s+){0,3}?(?:background music|bgm|music)\b(?!\s+(?:video|box|stand|sheet|room|store|notes?)\b)/gi)).forEach(m => {
+      const r = sentenceRange(T, m.index, m.index + m[0].length), line = T.slice(r[0], r[1]);
+      if (/あとで|後で|あとから|後から|編集で|\blater\b|\bin post\b|\bedit/i.test(line)) return;
+      if (/\b(?:do not|don'?t|never|no|without)\b[^,]*$/i.test(T.slice(r[0], m.index)) || personOf(T.slice(r[0], m.index))) return;
+      if (!music.some(x => m.index < x.end && m.index + m[0].length > x.at)) music.push({ at: m.index, end: m.index + m[0].length });
     });
     if (noBgmAll.length && music.length && !isEdit) {
       const fixes = [{ label: "「BGMなし」のほうを消す", edits: noBgmAll.map(x => sentenceRange(T, x.at, x.end).concat([""])) }];

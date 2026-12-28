@@ -430,7 +430,7 @@ function bindBar() {
 function renderSetup() {
   const o = optionsFor(state);
   const edit = state.ui === "pro" && state.mode === "edit";
-  const strict = state.ui === "pro" && state.frames.mode === "strict" && state.mode !== "edit" && state.mode !== "extend";
+  const strict = state.ui === "pro" && framesMode(state) === "strict";
   const extend = state.ui === "pro" && state.mode === "extend";
 
   putButtons("model-grid", MODELS.map(m =>
@@ -495,13 +495,19 @@ function renderSetup() {
 function renderCosts() {
   const list = estimateCosts(state);
   const sec = list.length ? list[0].sec : 0;
-  $("cost-now").textContent = !list.length ? "未確認" : list.length === 1 ? list[0].text : list[0].placeName + " " + list[0].text + " ほか";
+  const video = usesVideo(state);      /* 動画を渡すと、費用の数え方が変わる */
+  $("cost-now").textContent = !list.length ? "未確認" : (list.length === 1 ? list[0].text : list[0].placeName + " " + list[0].text + " ほか") + (video ? "（動画を渡さないとき）" : "");
+  $("cost-video").hidden = !list.length;
+  $("cost-video").className = "hint" + (video ? " hint--strong" : "");
+  $("cost-video").textContent = video
+    ? "いまの作り方では動画を渡すので、実際の費用は変わります。上は、動画を渡さないで作るときの数字です。"
+    : "動画を渡さないで作るときの数字です。編集・延長・参照の動画では変わります。";
   if (!list.length) {
     $("cost-list").innerHTML = "<li>この版・解像度" + (state.meta.place ? "・場所" : "") + "の費用は、まだ確かめられていません。</li>";
     return;
   }
   $("cost-list").innerHTML = list.map(c =>
-    "<li><strong>" + esc(c.placeName) + "</strong> " + (sec ? esc(c.text) : "1秒あたり約" + Math.round(c.perSec * 1000) / 1000 + esc(c.unit)) +
+    "<li><strong>" + esc(c.placeName) + "</strong> " + esc(c.text) +
     '<span class="cost-basis">' + (sec ? sec + "秒・" : "") + esc(state.meta.resolution) + "。" + esc(c.basis) + (c.note ? "。" + esc(c.note) : "") +
     "（" + esc(dateLabel(c.checkedAt)) + "確認" + (c.source ? '・<a href="' + esc(c.source) + '" target="_blank" rel="noopener noreferrer">出典</a>' : "") + "）</span></li>"
   ).join("");
@@ -710,7 +716,8 @@ function renderRefs() {
     return;
   }
   const base = [{ v: "", l: "（決めない）" }, { v: "全体", l: "全体" }].concat(state.characters.map(c => ({ v: c.label, l: c.label })));
-  const master = state.mode === "edit" || state.mode === "extend" ? Builder.masterOf(state) : null;
+  const sourceMode = state.mode === "edit" || state.mode === "extend";      /* 元の動画の時間で進む作り方 */
+  const master = sourceMode ? Builder.masterOf(state) : null;
 
   box.innerHTML = state.refs.map((r, i) => {
     const label = Builder.refLabel(state.refs, r);
@@ -756,11 +763,11 @@ function renderRefs() {
         '<label>だれ・何の素材か<select data-k="boundTo">' + optionsFrom(choices, r.boundTo) + "</select></label>" +
         '<label>同じ物の名前<input type="text" data-k="groupTag" value="' + esc(r.groupTag) + '" placeholder="青いギター"></label>' +
       "</div>" +
-      '<details class="more more--in"' + (r.specialty || String(r.keyAt) !== "" ? " open" : "") + "><summary>特別な使い方</summary>" +
+      (r.kind !== "image" && sourceMode ? "" : '<details class="more more--in"' + (r.specialty || keyAtOf(state, r) !== "" ? " open" : "") + "><summary>特別な使い方</summary>" +
         (r.kind !== "image" ? "" :
           '<label class="specialty-pick">絵の種類<select data-k="specialty">' + optionsFrom(SPECIALTY_KINDS, r.specialty) + "</select></label>" + extra) +
-        '<label class="keyat">何秒目の画にするか<span class="opt">（決めたいときだけ）</span><input type="number" min="0" max="30" inputmode="numeric" data-k="keyAt" value="' + esc(r.keyAt) + '"></label>' +
-      "</details>") +
+        (sourceMode ? "" : '<label class="keyat">何秒目の画にするか<span class="opt">（決めたいときだけ）</span><input type="number" min="0" max="30" inputmode="numeric" data-k="keyAt" value="' + esc(r.keyAt) + '"></label>') +
+      "</details>")) +
     "</div>";
   }).join("");
 }
@@ -948,7 +955,7 @@ function renderVerify() {
 const ISSUE_PLACE = {
   V1: "step-beats", V2: "step-beats", V10: "step-beats", V31: "step-beats", V19: "step-beats", V9: "step-beats", V27: "step-beats",
   V3: "step-refs", V4: "step-refs", V5: "step-refs", V6: "step-refs", V14: "step-refs", V22: "step-refs", V24: "step-refs", V25: "step-refs", V28: "step-refs",
-  V7: "step-characters", V16: "step-characters", V8: "step-audio", V33: "step-audio", V12: "step-guards", V18: "step-guards", V36: "step-look",
+  V7: "step-characters", V16: "step-characters", V8: "step-audio", V37: "step-audio", V33: "step-audio", V12: "step-guards", V18: "step-guards", V36: "step-look",
   V15: "step-edit", V21: "step-extend", V23: "step-stage2", V20: "step-frames", V34: "step-frames",
   V26: "setup-more", V32: "setup-more", V29: "setup-basic", V30: "setup-basic"
 };
@@ -960,7 +967,7 @@ function placeOfIssue(x) {
   if (x.id === "V9" && state.mode === "edit") id = "step-edit";
   if (/^setup-/.test(id) || state.ui !== "simple" || state.source !== "simple") return id;
   /* かんたんでは、文は台本の欄、絵は参考の欄で直す */
-  return id === "step-refs" ? "simple-images" : id === "step-beats" || id === "step-meta" ? "simple-script" : "";
+  return id === "step-refs" ? "simple-images" : id === "step-beats" || id === "step-meta" || x.id === "V37" ? "simple-script" : "";
 }
 function seeIssue(x) {
   let id = placeOfIssue(x);
@@ -1381,7 +1388,7 @@ function bindSimple() {
   $("btn-rebuild").addEventListener("click", () => {
     remember("「かんたん」で作り直す前");
     state.source = "simple";
-    state.refs = state.refs.filter(r => !r.auto);      /* 編集・延長のために自動で足した動画 */
+    dropAutoRefs(state);      /* 編集・延長のために自動で足した動画 */
     state.edit = blankState().edit;
     applyIfSimple();
     replaceState(state);
@@ -1439,7 +1446,7 @@ function bindPro() {
     const next = b.dataset.mode;
     const wantsMaster = next === "edit" || next === "extend";
     /* 自動で足した元の動画は、編集・延長を離れたら片付ける。手で何か入れていたら残す */
-    state.refs = state.refs.filter(r => !(r.auto && !wantsMaster && !r.fileName));
+    if (!wantsMaster) dropAutoRefs(state, true);
     if (wantsMaster && !state.refs.some(r => r.kind === "video")) {
       const r = newRef("video");
       r.auto = true;
@@ -1731,7 +1738,7 @@ function copyMain(btn) {
 }
 /* コピーした次にすること。長さや画面比は文に入っていないので、選び忘れやすい */
 function nextStep() {
-  const edit = state.mode === "edit", auto = state.mode === "extend" || state.frames.mode === "strict";
+  const edit = state.mode === "edit", auto = state.mode === "extend" || framesMode(state) === "strict";
   return "作る画面では、" + [modelOf(state).l.replace("Seedance ", ""), edit ? "長さと画面比は自動" : state.meta.duration + "秒", edit ? "" : auto ? "画面比は自動" : aspectName(state.meta.aspect), state.meta.resolution].filter(Boolean).join("・") + " を選んでください";
 }
 

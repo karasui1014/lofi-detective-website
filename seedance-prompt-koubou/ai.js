@@ -480,6 +480,7 @@ function importAiReply(s, text) {
   const blank = blankState();
   s.frames = blank.frames;
   s.edit = blank.edit;
+  dropAutoRefs(s);
   s.extend = blank.extend;
   s.stage2 = blank.stage2;
   s.mode = usedImgs.length || s.refs.some(r => !r.unused) ? (opening || closing) && dur >= 20 ? "lv2" : "lv1" : "lv0";

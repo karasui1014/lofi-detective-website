@@ -30,6 +30,7 @@ const Validator = (function () {
 
     const isEdit = s.mode === "edit";
     const isExtend = s.mode === "extend";
+    const frames = framesMode(s);
     const o = optionsFor(s);
     const M = o.model;
     const master = (isEdit || isExtend) ? Builder.masterOf(s) : null;
@@ -50,7 +51,7 @@ const Validator = (function () {
       add("V26", "error", (o.place && o.placeOk ? o.place.l + " の " : "") + M.l + " では、解像度 " + s.meta.resolution + " を選べません。",
         "選べるのは " + o.res.join("・") + " です。", { label: near + " にする", act: "setRes", arg: near });
     }
-    if (!isEdit && !isExtend && s.frames.mode !== "strict" && o.aspects.indexOf(s.meta.aspect) === -1) {
+    if (!isEdit && !isExtend && frames !== "strict" && o.aspects.indexOf(s.meta.aspect) === -1) {
       const near = nearestAspect(s.meta.aspect, o.aspects);
       add("V29", "error", "画面比 " + s.meta.aspect + " は、" + (o.place ? o.place.l : "Seedance") + " では選べません。",
         "いちばん近いのは " + aspectName(near) + " です。", { label: aspectName(near) + " にする", act: "setAspect", arg: near });
@@ -113,7 +114,7 @@ const Validator = (function () {
     /* ============ 参照の素材 ============ */
     const key = Builder.keyframeRange(s);
     const isFrame = r => (key && key.list.indexOf(r) !== -1) ||
-      (s.frames.mode && s.frames.mode !== "keyframes" && (r.id === s.frames.first || r.id === s.frames.last));
+      (frames && frames !== "keyframes" && (r.id === s.frames.first || r.id === s.frames.last));
     used.forEach(r => {
       if (master && r.id === master.id) return;      /* 編集・延長の元になる動画には要らない */
       const uses = (r.uses || "").trim();
@@ -235,8 +236,8 @@ const Validator = (function () {
     }
 
     /* ============ 最初・最後・途中の絵 ============ */
-    if (s.frames.mode && !isEdit && !isExtend) {
-      if (s.frames.mode === "keyframes") {
+    if (frames) {
+      if (frames === "keyframes") {
         if (!key || key.list.length < 2) add("V34", "error", "順番どおりのコマには、画像が2枚以上要ります。");
         else {
           if (key.list.some(r => r.unused)) add("V34", "error", "コマの範囲に「使わない」画像が入っています。", "範囲を直すか、「使わない」を外してください。");
@@ -252,7 +253,7 @@ const Validator = (function () {
         });
         if (!s.frames.first && !s.frames.last) add("V20", "error", "最初の絵も最後の絵も選ばれていません。", "どちらかを選ぶか、「使わない」に戻してください。");
       }
-      if (s.frames.mode === "strict") {
+      if (frames === "strict") {
         const p = o.place;
         if (p && (!p.strict || p.strict.indexOf(M.v) === -1)) {
           add("V34", "error", p.l + " の " + M.l + " には、最初と最後の絵をそのまま使う機能がありません（または未確認です）。",
@@ -279,8 +280,14 @@ const Validator = (function () {
         add("V22", "error", "せりふ「" + d.text.trim().slice(0, 20) + "」の時刻（" + at + "秒）が、長さ " + dur + "秒の外です。", dur + "秒より前にしてください。");
       }
     });
-    if (!isEdit) used.forEach(r => {
-      const at = String(r.keyAt === undefined || r.keyAt === null ? "" : r.keyAt).trim();
+    /* 同じ秒に2つ以上、または全部を読むと動画より長い。どちらも、このまま作ると声が重なるか途中で切れる */
+    const times = dialogues.map(d => String(d.at === undefined || d.at === null ? "" : d.at).trim()).filter(Boolean).map(Number);
+    if (dialogues.length && (times.some((t, i) => times.indexOf(t) !== i) || dialogues.reduce((a, d) => a + speechSeconds(d), 0) > dur)) {
+      add("V37", "warn", "この長さ（" + dur + "秒）に、せりふが入りきらないかもしれません。",
+        "声が重なったり、途中で切れたりしやすくなります。長さを延ばすか、せりふを減らしてください。" + (s.ui === "simple" ? "" : "同じ秒に2つ入っているときは、時刻をずらしてください。"));
+    }
+    used.forEach(r => {
+      const at = keyAtOf(s, r);
       if (at !== "" && Number(at) > dur) add("V22", "error", label(r) + " の時刻（" + at + "秒）が、長さ " + dur + "秒の外です。");
     });
 

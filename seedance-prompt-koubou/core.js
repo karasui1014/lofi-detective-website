@@ -304,9 +304,39 @@ function shownAspect(s) {
   return s.ui === "simple" && s.source === "simple" ? s.simple.aspect : s.ui === "ai" ? s.ai.aspect : s.meta.aspect;
 }
 
+/* いま効いている「最初・最後・途中の絵」の決め方。
+   選べるのは「素材あり」「両方」のときだけなので、ほかの作り方では使わない。
+   選んだ内容は消さない（作り方を戻したときに、また使えるように）。
+   組み立て・点検・説明・画面は、s.frames.mode を直接見ずに必ずここを通す。
+   直接見ていたころは、「延長」に替えても前の絵の指示が残り、画面に直す場所も無かった */
+function framesMode(s) {
+  return s.mode === "lv1" || s.mode === "lv2" ? s.frames.mode : "";
+}
+/* 「何秒目の画にするか」。編集・延長は元の動画の時間で進むので使わない */
+function keyAtOf(s, r) {
+  if (s.mode === "edit" || s.mode === "extend") return "";
+  return String(r.keyAt === undefined || r.keyAt === null ? "" : r.keyAt).trim();
+}
+/* 編集・延長のために自動で足した動画を外す。使うところを書いてあるものは残す。
+   残すと、頼んでいない「@Video 1 を参考にする」が次の作品に混ざる。
+   keepNamed＝ファイルを選んであるものも残す（作り方を行き来しているだけのとき） */
+function dropAutoRefs(s, keepNamed) {
+  s.refs = s.refs.filter(r => !(r.auto && !(r.uses || "").trim() && !(keepNamed && r.fileName)));
+}
+
 /* ============================================================
    費用の目安
    ============================================================ */
+/* 費用は「動画を渡さないとき」の数字。動画を渡す作り方かどうか */
+function usesVideo(s) {
+  return s.ui === "pro" && (s.mode === "edit" || s.mode === "extend") || s.refs.some(r => r.kind === "video" && !r.unused);
+}
+/* 1秒に話せる文字数の目安。日本語はふつう6〜8字ほど。
+   早口でも入らないときだけ知らせたいので、少し多めの9字で数える */
+function speechSeconds(d) {
+  const t = String(d.text || "").replace(/[\s、。，．,.!?！？…・「」]/g, "");
+  return /[ぁ-んァ-ヶ一-龠]/.test(t) ? t.length / 9 : t.length / 18;
+}
 function estimateCosts(s) {
   const m = modelOf(s);
   const sec = s.mode === "edit" && s.ui === "pro" ? Number(s.edit.srcSec) || 0 : shownDuration(s);
@@ -317,7 +347,9 @@ function estimateCosts(s) {
       const p = PLACES.find(x => x.v === c.place);
       return {
         place: c.place, placeName: p.l, sec: sec, perSec: per, total: total, unit: c.unit,
-        text: "約" + (c.unit === "ドル" ? (Math.round(total * 100) / 100).toFixed(2) : Math.round(total)) + c.unit,
+        /* 長さがまだ分からないとき（編集で、元の動画の長さが空）は「約0」ではなく1秒あたりで出す */
+        text: sec > 0 ? "約" + (c.unit === "ドル" ? (Math.round(total * 100) / 100).toFixed(2) : Math.round(total)) + c.unit
+          : "1秒あたり約" + Math.round(per * 1000) / 1000 + c.unit,
         basis: c.from ? c.from[0] + "秒で" + c.from[1] + "からの計算" : "1秒" + c.perSec,
         note: c.note || "", checkedAt: c.checkedAt, source: c.source
       };
@@ -476,13 +508,21 @@ function parseScript(text) {
   const times = lines.map(l => l.match(TIME_MARK));
   const timed = lines.length > 0 && times.every(m => m && Number(m[2]) > Number(m[1]));
   if (timed) lines = lines.map((l, i) => l.slice(times[i][0].length).trim());
+  let who = "";      /* 直前までに出てきた人。「風が吹く」の行をはさんでも覚えておく */
   lines.forEach((line, i) => {
     const r = takeTalk(line) || takeSaid(line);
+    /* 「女の子が坂を下りる」の次の行が「「行こう」と言う」なら、言うのは女の子。
+       だれの口か書かないと、画面にいるほかの人が話すことがある */
+    if (r.said.length && who && /^口を開いて/.test(r.text)) {
+      r.text = who + "が" + r.text;
+      r.said.forEach(d => { if (!d.speaker) d.speaker = who; });
+    }
+    who = personOf(r.text) || who;
     if (timed && r.text) r.sec = Number(times[i][2]) - Number(times[i][1]);
     if (r.text) out.push(r);
     else if (r.said.length && out.length) {
       const prev = out[out.length - 1];
-      r.said.forEach(d => { if (!d.speaker) d.speaker = personOf(prev.text); });
+      r.said.forEach(d => { if (!d.speaker) d.speaker = personOf(prev.text) || who; });
       prev.said.push(...r.said);
     }
     else if (r.said.length) out.push({ text: "口を開いて話しはじめる", said: r.said });
@@ -503,6 +543,9 @@ function maxBeatsFor(dur) {
   return Math.max(1, Math.min(MAX_BEATS, Math.floor(dur / 3) || 1));
 }
 
+/* せりふを抜いたあと、「口を開いて言う」だけが残ったカット */
+const TALK_ONLY = /^(?:[^、。]{1,20}(?:が|は))?口を開いて(?:話しはじめる|話す|[言話叫つ呟さ囁答告][^。、]{0,5})$/;
+
 /* 全体の説明：公式の「主役＋場所＋出来事」の順に、人が読んで分かる文にする */
 function simpleSummary(sp, parsed) {
   if (!parsed.length) return "";
@@ -513,9 +556,12 @@ function simpleSummary(sp, parsed) {
   if (name && place) parts.push("主役は" + name + "、場所は" + place);
   else if (name) parts.push("主役は" + name);
   else if (place) parts.push("場所は" + place);
-  const first = parsed[0].text, last = parsed[parsed.length - 1].text;
-  parts.push(first);
-  if (parsed.length > 1) parts.push("最後は、" + last);
+  /* 全体の説明に「最後は、口を開いて言う」と書いても、どんな動画か伝わらない。
+     見て分かる出来事の行だけで書く（全部がせりふの行なら、そのまま使う） */
+  const seen = parsed.filter(x => !TALK_ONLY.test(x.text));
+  const use = seen.length ? seen : parsed;
+  parts.push(use[0].text);
+  if (use.length > 1) parts.push("最後は、" + use[use.length - 1].text);
   return parts.map(p => p.replace(/[。.]+$/, "")).join("。") + "。";
 }
 
@@ -551,7 +597,7 @@ function sceneLight(text) {
 /* かんたんモードの入力を、こだわりモードと同じ内部データへ書き出す。
    source が simple のときだけ呼ぶこと（AI・手作業の内容を上書きしないため）。
    戻り値：{ lines, beats } */
-const HAS_PERSON = /人|子(?!猫|犬|鹿|馬)|女|男|少年|彼|僕|私|俺|さん|くん|ちゃん|君|先生|生徒|友だち|友達|父|母|兄|弟|姉|妹|キャラ|主役|口を|顔|目を|笑|歩|座|見つめ|手を|猫|犬|\b(?:he|she|girl|boy|man|woman|they)\b/i;
+const HAS_PERSON = /人|子(?!猫|犬|鹿|馬)|女|男|少年|彼|僕|私|俺|さん|くん|ちゃん|君|先生|生徒|友だち|友達|父|母|兄|弟|姉|妹|キャラ|主役|ロボット|妖精|エルフ|魔女|幽霊|おばけ|口を|顔|目を|笑|歩|座|見つめ|手を|猫|犬|\b(?:he|she|girl|boy|man|woman|they)\b/i;
 function applySimple(s) {
   const sp = s.simple;
   const p = SIMPLE_PURPOSES.find(x => x.id === sp.purpose) || SIMPLE_PURPOSES[0];
@@ -616,17 +662,22 @@ function applySimple(s) {
   /* せりふ */
   const dialogues = [];
   /* 人が1人も出てこない台本の「言葉」は、画面の外の声（商品紹介のひとことなど）として扱う */
-  const nobody = sp.subjectKind !== "person" && sp.subjectKind !== "character" && !HAS_PERSON.test(parsed.map(x => x.text).join(" "));
+  const nobody = sp.subjectKind !== "person" && sp.subjectKind !== "chara" && !HAS_PERSON.test(parsed.map(x => x.text).join(" "));
   let cursor = 0;
   groups.forEach((g, i) => {
-    let at = cursor + (secs[i] > 2 ? 1 : 0);
     const end = cursor + secs[i];
+    /* ふつうは1秒おいてから2秒おき。入りきらなければ詰める。
+       それでも同じ秒に重なるときは、点検（V37）で知らせる */
+    const n = g.reduce((a, x) => a + x.said.length, 0);
+    const lead = secs[i] > 2 && n < secs[i] ? 1 : 0;
+    const step = lead + 2 * (n - 1) <= secs[i] - 1 ? 2 : 1;
+    let at = cursor + lead;
     g.forEach(x => x.said.forEach(d => {
       dialogues.push({
         id: nid(), speaker: d.speaker || sp.subjectName.trim() || (nobody ? "ナレーション" : ""), lang: "Japanese", manner: "",
         at: Math.min(end - 1, at), text: d.text
       });
-      at += 2;
+      at += step;
     }));
     cursor = end;
   });

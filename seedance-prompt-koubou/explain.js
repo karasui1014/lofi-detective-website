@@ -33,9 +33,9 @@ const Explain = (function () {
       if (r.unused) return name + "今回は使わない";
       if (master && r.id === master.id) return name + (s.mode === "edit" ? "直す" : "伸ばす") + "元の動画";
       const uses = (r.uses || "").trim(), not = (r.notUses || "").trim(), who = (r.boundTo || "").trim();
-      const ends = s.frames.mode === "semantic" || s.frames.mode === "strict";
+      const mode = framesMode(s), ends = mode === "semantic" || mode === "strict";
       const frame = ends && r.id === s.frames.first ? "最初の絵" : ends && r.id === s.frames.last ? "最後の絵" : "";
-      if (!frame && !uses) return name + (s.frames.mode === "keyframes" && r.kind === "image" ? "順番に通るコマ" : "使いみちが、まだ決まっていません");
+      if (!frame && !uses) return name + (mode === "keyframes" && r.kind === "image" ? "順番に通るコマ" : "使いみちが、まだ決まっていません");
       return name + [frame, uses ? (who && who !== "全体" ? who + "の" : "") + uses + "の見本" : "", not ? not + "はまねしない" : ""].filter(Boolean).join("。");
     });
   }
@@ -57,7 +57,7 @@ const Explain = (function () {
     const put = (head, rows) => { const r = rows.filter(Boolean); if (r.length) out.push({ head, rows: r }); };
     const edit = s.mode === "edit", extend = s.mode === "extend";
     const o = optionsFor(s), st = Builder.styleOf(s);
-    const size = edit || extend ? "元の動画と同じ画面比" : s.frames.mode === "strict" ? "最初の絵と同じ画面比" : s.meta.aspect === "auto" ? "画面比はおまかせ" : s.meta.aspect;
+    const size = edit || extend ? "元の動画と同じ画面比" : framesMode(s) === "strict" ? "最初の絵と同じ画面比" : s.meta.aspect === "auto" ? "画面比はおまかせ" : s.meta.aspect;
 
     put(edit ? "どう直すか" : extend ? "どう伸ばすか" : "どんな動画か", [
       [o.model.l, edit ? "元の動画と同じ長さ" : s.meta.duration + "秒", size, s.meta.resolution, !edit && s.meta.style ? st.l : ""].filter(Boolean).join("・"),

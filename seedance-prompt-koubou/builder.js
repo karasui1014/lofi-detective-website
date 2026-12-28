@@ -72,7 +72,7 @@ const Builder = (function () {
 
   /* 順番どおりのコマとして使う画像の範囲。from / to は @Image の番号 */
   function keyframeRange(s) {
-    if (s.frames.mode !== "keyframes") return null;
+    if (framesMode(s) !== "keyframes") return null;
     const imgs = s.refs.filter(r => r.kind === "image");
     if (!imgs.length) return { list: [], from: 0, to: 0 };
     const at = (id, dflt) => { const i = imgs.findIndex(r => r.id === id); return i === -1 ? dflt : i; };
@@ -96,7 +96,8 @@ const Builder = (function () {
     const map = labelsOf(s.refs);
     const key = keyframeRange(s);
     const isKey = r => !!key && key.list.indexOf(r) !== -1;
-    const isFrame = r => s.frames.mode !== "" && s.frames.mode !== "keyframes" && (r.id === s.frames.first || r.id === s.frames.last);
+    const mode = framesMode(s);
+    const isFrame = r => mode !== "" && mode !== "keyframes" && (r.id === s.frames.first || r.id === s.frames.last);
     const used = s.refs.filter(r => r.id !== skipId && !r.unused);
     const unused = s.refs.filter(r => r.id !== skipId && r.unused);
     const rows = [];
@@ -125,7 +126,7 @@ const Builder = (function () {
     });
 
     /* 似せる方式の最初・最後のコマ */
-    if (s.frames.mode === "semantic") {
+    if (mode === "semantic") {
       const f = labelById(s, s.frames.first);
       const l = labelById(s, s.frames.last);
       if (f && l) rows.push(f + " is the first frame, and " + l + " is the last frame. 最初と最後の構図をこの絵に合わせる。");
@@ -133,7 +134,7 @@ const Builder = (function () {
       else if (l) rows.push(l + " is the last frame. 最後の構図をこの絵に合わせる。");
     }
     used.forEach(r => {
-      const at = bare(r.keyAt);
+      const at = bare(keyAtOf(s, r));
       if (at !== "") rows.push(map.get(r.id) + " を " + at + "秒の時点の画として参照する。");
     });
 
@@ -411,7 +412,7 @@ const Builder = (function () {
     const closing = extend ? "" : (s.closing || "").trim();
 
     return [
-      extend ? "" : secKeyframes(s),
+      secKeyframes(s),
       extend ? extendHead(s, src ? refLabel(s.refs, src) : "@Video 1", s.meta.duration) : "",
       secRefs(s, src ? src.id : null, H),
       secSummary(s, lang, H),
@@ -432,7 +433,7 @@ const Builder = (function () {
     const o = optionsFor(s);
     const p = o.place;
     const edit = s.mode === "edit", extend = s.mode === "extend";
-    const strict = s.frames.mode === "strict" && !edit && !extend;
+    const strict = framesMode(s) === "strict";
     const rows = ["版: " + o.model.l];
     if (p) rows.push("場所: " + p.l);
 
