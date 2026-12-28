@@ -64,6 +64,12 @@ let st = null;            /* 保存（store.js） */
 let redoState = null;     /* 「戻す」の直前の内容 */
 let issues = [];
 let simpleInfo = null;
+let view = "text";        /* できたプロンプトの見せ方："text"（貼る文）| "ja"（日本語の説明） */
+let checkResult = null;   /* 貼って点検の結果 */
+
+/* 画面の右に結果が並ぶ広さか。狭いときは、下の帯と、畳んだ段を使う */
+const WIDE = window.matchMedia("(min-width: 1181px)");
+const PHONE = window.matchMedia("(max-width: 680px)");
 
 /* ---------- 小道具 ---------- */
 const $ = id => document.getElementById(id);
@@ -152,7 +158,7 @@ function saveNow() {
 }
 /* まるごと入れ替わる操作・消す操作の前に呼ぶ */
 function remember(label) {
-  if (isUntouched(state) && !state.simple.script.trim() && !state.ai.idea.trim()) return;
+  if (isUntouched(state) && !state.simple.script.trim() && !state.ai.idea.trim() && !state.check.text.trim()) return;
   st.remember(state, label);
   redoState = null;
   renderUndo();
@@ -188,6 +194,7 @@ function markPro() {
    描画：構造（追加・削除・切り替えで呼ぶ）
    ============================================================ */
 function visiblePanels() {
+  if (state.ui === "check") return ["step-check"];
   if (state.ui === "ai") return ["step-setup", "step-ai"];
   if (state.ui === "simple") return ["step-setup", "step-simple"];
   const show = ["step-setup"].concat(VISIBLE[state.mode] || VISIBLE.lv1);
@@ -216,6 +223,15 @@ function renderStructure() {
     if (p.hidden || !p.hasAttribute("data-pro")) return;
     p.querySelector(".step-num").textContent = ++n;
   });
+  const checking = state.ui === "check";
+  $("made").hidden = checking;
+  $("checked").hidden = !checking;
+  if (checking) {
+    renderCheck();
+    renderBar();
+    saveSoon();
+    return;
+  }
 
   renderSetup();
   if (state.ui === "simple") {
@@ -233,8 +249,155 @@ function renderStructure() {
     renderBeats("main");
     renderBeats("stage2");
     renderDialogues();
+    renderFolds();
   }
   renderOutput();
+  renderBar();
+}
+
+/* ============================================================
+   こだわりの段を畳む
+   段が多いので、使っていないものは見出しと中身のひとことだけにできる。
+   スマホでは、はじめから値の入っている段（光・音・崩れ防止・最初と最後の絵）を畳んでおく
+   ============================================================ */
+const folded = {};
+function initFolds() {
+  if (PHONE.matches) ["step-frames", "step-look", "step-audio", "step-guards"].forEach(id => { folded[id] = true; });
+  document.querySelectorAll(".panel[data-pro]").forEach(p => {
+    const now = document.createElement("p");
+    now.className = "fold-now";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "fold-btn";
+    b.dataset.fold = p.id;
+    p.querySelector(".panel-title").appendChild(b);
+    p.querySelector(".panel-title").after(now);
+  });
+  document.querySelector(".editor").addEventListener("click", e => {
+    const b = e.target.closest("[data-fold]");
+    if (!b) return;
+    folded[b.dataset.fold] = !folded[b.dataset.fold];
+    renderFolds();
+  });
+}
+function foldNow(id) {
+  const names = (list, dict) => list.map(v => Builder.term(v, dict, "ja"));
+  if (id === "step-look") return names(state.look.lighting, LIGHTING).concat(names(state.look.textures, TEXTURES), names(state.look.colors, COLORS)).join("・") || "まだ決めていません";
+  if (id === "step-audio") {
+    const A = state.audio, d = A.dialogues.filter(x => (x.text || "").trim()).length;
+    return [A.noBgm ? "BGMなし" : "", (A.ambience || "").trim() ? "環境音あり" : "", (A.music || "").trim() ? "音楽あり" : "", d ? "せりふ " + d + "つ" : "せりふなし", (A.captions || "").trim() ? "字幕あり" : ""].filter(Boolean).join("・");
+  }
+  if (id === "step-guards") return "崩れ防止 " + state.guards.avoid.length + "個・変えないもの " + state.guards.locks.length + "個";
+  if (id === "step-frames") return (FRAME_MODES.find(m => m.v === state.frames.mode) || FRAME_MODES[0]).l;
+  if (id === "step-mode") return (MODES.find(m => m.id === state.mode) || MODES[0]).name;
+  if (id === "step-characters") return state.characters.length ? state.characters.map(c => c.label).join("・") : "なし";
+  if (id === "step-refs") return state.refs.length ? state.refs.length + "点" : "なし";
+  if (id === "step-meta") return (state.meta.summary || "").trim() || "まだ書いていません";
+  if (id === "step-beats") return state.beats.length + "カット・合計 " + Math.round(totalSec(state.beats) * 100) / 100 + "秒";
+  if (id === "step-opening") return (state.opening || "").trim() || "まだ書いていません";
+  if (id === "step-closing") return (state.closing || "").trim() || "まだ書いていません";
+  if (id === "step-edit") return state.edit.changes.length + "か所";
+  return "";
+}
+function renderFolds() {
+  document.querySelectorAll(".panel[data-pro]").forEach(p => {
+    const on = !!folded[p.id];
+    const b = p.querySelector(".fold-btn"), now = p.querySelector(".fold-now");
+    p.classList.toggle("folded", on);
+    b.textContent = on ? "開く" : "畳む";
+    b.setAttribute("aria-expanded", String(!on));
+    const bad = on && !p.hidden && issues.some(x => x.level === "error" && placeOfIssue(x) === p.id);
+    now.hidden = !on;
+    now.textContent = (bad ? "直す所があります　" : "") + foldNow(p.id);
+    now.classList.toggle("bad", bad);
+  });
+}
+
+/* ============================================================
+   下の帯（スマホ・タブレット）：いま何番目か・次へ・コピー
+   ============================================================ */
+let steps = [];
+let stepAt = 0;
+function titleOf(h) {
+  const c = h.cloneNode(true);
+  c.querySelectorAll(".step-num, .fold-btn, .opt-h, .core-badge").forEach(x => x.remove());
+  return c.textContent.trim();
+}
+function renderBar() {
+  steps = Array.from(document.querySelectorAll(".editor .panel:not([hidden]) .panel-title")).map(h => {
+    const n = h.querySelector(".step-num");
+    return { el: h, no: n ? n.textContent : "", name: titleOf(h) };
+  });
+  const checking = state.ui === "check";
+  steps.push({ el: $(checking ? "checked-title" : "made-title"), no: "", name: checking ? "点検の結果" : "できたプロンプト", last: true });
+  $("step-list").innerHTML = steps.map((x, i) => '<button type="button" data-step="' + i + '"><span class="step-num">' + (x.last ? "✓" : esc(x.no) || "・") + "</span>" + esc(x.name) + "</button>").join("");
+  markStep();
+}
+function markStep() {
+  if (WIDE.matches || !steps.length) return;
+  let at = 0;
+  /* 見出しが、画面の上のほうまで来たら「いまここ」 */
+  const line = PHONE.matches ? 110 : 160;
+  steps.forEach((x, i) => { if (x.el.getBoundingClientRect().top <= line) at = i; });
+  /* ページのいちばん下では、最後の段にいることにする（短い画面だと見出しが上まで来ない） */
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) at = steps.length - 1;
+  stepAt = at;
+  const x = steps[at], count = steps.filter(y => y.no).length;
+  $("bar-step").textContent = (x.last ? "" : x.no ? x.no + " / " + count + "　" : "準備　") + x.name;
+  $("bar-next").textContent = x.last ? "上へ" : at === steps.length - 2 ? "結果へ" : "次へ";
+  document.querySelectorAll("#step-list button").forEach((b, i) => {
+    b.classList.toggle("on", i === at);
+    if (i === at) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+  });
+  renderBarSub();
+}
+function renderBarSub() {
+  let list = state.ui === "check" ? (checkResult ? checkResult.issues : []) : issues;
+  if (state.ui === "ai" && state.source !== "ai") list = null;
+  const empty = !list || (state.ui === "check" ? !state.check.text.trim() : isUntouched(state));
+  const e = empty ? 0 : list.filter(x => x.level === "error").length, w = empty ? 0 : list.filter(x => x.level === "warn").length;
+  $("bar-sub").textContent = empty ? "押すと一覧が開きます" : e ? "直す " + e + "・注意 " + w : w ? "注意 " + w : "気になる所なし";
+  $("bar-sub").className = "bar-sub" + (e ? " err" : "");
+}
+function calm() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"; }
+function goTo(el) {
+  const p = el.closest(".panel[data-pro]");
+  if (p && folded[p.id]) { folded[p.id] = false; renderFolds(); }
+  el.scrollIntoView({ behavior: calm(), block: "start" });
+}
+function sheet(open) {
+  $("step-sheet").hidden = !open;
+  $("bar-now").setAttribute("aria-expanded", String(open));
+}
+function bindBar() {
+  let waiting = false;
+  window.addEventListener("scroll", () => {
+    if (waiting) return;
+    waiting = true;
+    requestAnimationFrame(() => { waiting = false; markStep(); });
+  }, { passive: true });
+  WIDE.addEventListener("change", () => { sheet(false); markStep(); });
+  $("bar-now").addEventListener("click", () => sheet($("step-sheet").hidden));
+  on("step-list", "click", "[data-step]", b => { sheet(false); goTo(steps[Number(b.dataset.step)].el); });
+  $("bar-next").addEventListener("click", () => {
+    sheet(false);
+    if (steps[stepAt].last) window.scrollTo({ top: 0, behavior: calm() });
+    else goTo(steps[stepAt + 1].el);
+  });
+  $("bar-copy").addEventListener("click", e => { sheet(false); copyMain(e.currentTarget); });
+  document.addEventListener("click", e => { if (!e.target.closest("#step-sheet, #bar-now")) sheet(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") sheet(false); });
+  /* 文字を打つ間は、キーボードの上に帯が乗って入力欄が狭くなるので、しまっておく */
+  if (window.visualViewport) {
+    let tall = window.visualViewport.height;
+    window.visualViewport.addEventListener("resize", () => {
+      const h = window.visualViewport.height;
+      if (h > tall) tall = h;
+      const typing = /^(?:TEXTAREA|INPUT)$/.test((document.activeElement || {}).tagName || "");
+      $("bar").classList.toggle("away", typing && h < tall - 150);
+    });
+    window.addEventListener("orientationchange", () => { tall = 0; });
+  }
 }
 
 /* ============================================================
@@ -252,7 +415,9 @@ function renderSetup() {
     '<span class="model-tag">' + esc(m.tag) + "</span></button>"
   ).join(""));
   $("model-note").textContent = o.model.l + "：" + o.model.desc + "。" + o.min + "〜" + o.max + "秒・" + o.model.res.join("／") +
-    "・参照の素材は合計" + o.lim.total + "まで。" + (o.model.draft ? "" : "");
+    "・参照の素材は合計" + o.lim.total + "まで。";
+  $("setup-basic-now").textContent = [(STYLES.find(x => x.v === state.meta.style) || {}).l === "指定しない" ? "画風は指定なし" : STYLES.find(x => x.v === state.meta.style).l,
+    edit ? "長さと画面比は元の動画と同じ" : shownDuration(state) + "秒・" + (extend || strict ? "画面比は自動" : aspectName(shownAspect(state)))].join("・");
 
   putButtons("style-picks", STYLES.map(x =>
     '<button type="button" class="pick' + (state.meta.style === x.v ? " on" : "") + '" data-style="' + esc(x.v) + '" title="' + esc(x.hint) +
@@ -699,10 +864,13 @@ function renderOutput() {
   const waiting = state.ui === "ai" && state.source !== "ai";
   document.querySelector(".preview").classList.toggle("is-waiting", waiting);
   const text = Builder.build(state, lang);
+  const empty = isUntouched(state);
   $("output").textContent = waiting
     ? "AIの返事を読み込むと、できたプロンプトがここに出ます。\n\n1. やりたいことを書く\n2. 頼む文をコピーして、ChatGPT か Claude に送る\n3. 返ってきた答えを、全部貼り付けて読み込む"
-    : isUntouched(state) ? "書いた内容が、ここにプロンプトになって出ます。" : text;
-  $("charcount").textContent = text.length + "字";
+    : empty ? "書いた内容が、ここにプロンプトになって出ます。" : text;
+  $("charcount").textContent = empty ? "" : text.length + "字";
+  renderExplain(waiting || empty);
+  $("form-now").textContent = [lang === "ja" ? "全部日本語" : "日英ミックス", state.output.symbols ? "" : "音の記号なし", state.output.timestamps ? "" : "時刻なし"].filter(Boolean).join("・");
   $("settings-output").textContent = Builder.settings(state);
 
   const two = !waiting && Builder.twoStage(state);
@@ -711,7 +879,26 @@ function renderOutput() {
   if (two) $("output2").textContent = Builder.buildStage2(state, lang);
 
   renderVerify();
+  if (state.ui === "pro") renderFolds();
+  renderBarSub();
   saveSoon();
+}
+
+/* 同じ中身を、日本語で確かめる */
+function renderExplain(none) {
+  document.querySelectorAll("#view-toggle button").forEach(b => {
+    b.classList.toggle("on", b.dataset.view === view);
+    b.setAttribute("aria-pressed", String(b.dataset.view === view));
+  });
+  const ja = view === "ja" && !none;
+  $("output").hidden = ja;
+  $("explain").hidden = !ja;
+  if (!ja) return;
+  $("explain").innerHTML = '<p class="explain-note">入っている内容を、日本語で確かめるための説明です。コピーのボタンでは「貼る文」がコピーされます。</p>' +
+    Explain.sections(state).map(x => "<section><h3>" + esc(x.head) + "</h3>" + (x.cuts
+      ? '<ol class="explain-cuts">' + x.cuts.map(c => '<li><span class="cut-time">' + esc(c.time) + '</span><div><p>' + esc(c.text) + "</p>" +
+        c.notes.map(n => '<span class="cut-note">' + esc(n) + "</span>").join("") + "</div></li>").join("") + "</ol>"
+      : "<ul>" + x.rows.map(r => "<li>" + esc(r) + "</li>").join("") + "</ul>") + "</section>").join("");
 }
 
 function renderVerify() {
@@ -728,8 +915,208 @@ function renderVerify() {
       '<li class="lv-' + x.level + '"><span class="vid">' + NAMES[x.level] + "</span>" +
       '<span class="vmsg">' + esc(x.msg) + (x.hint ? '<span class="vhint">' + esc(x.hint) + "</span>" : "") +
       (x.fix ? '<button type="button" class="fix-btn" data-fix-no="' + i + '">' + esc(x.fix.label) + "</button>" : "") +
+      (x.level !== "info" && placeOfIssue(x) ? '<button type="button" class="see-btn" data-see-no="' + i + '">直す所へ</button>' : "") +
       "</span></li>").join("") + "</ul>"));
   $("btn-copy").className = nErr ? "primary has-error" : "primary";
+}
+
+/* 点検の番号 → 直す欄。スマホでは点検がいちばん下にあるので、押すだけで戻れるようにする */
+const ISSUE_PLACE = {
+  V1: "step-beats", V2: "step-beats", V10: "step-beats", V31: "step-beats", V19: "step-beats", V9: "step-beats", V27: "step-beats",
+  V3: "step-refs", V4: "step-refs", V5: "step-refs", V6: "step-refs", V14: "step-refs", V22: "step-refs", V24: "step-refs", V25: "step-refs", V28: "step-refs",
+  V7: "step-characters", V16: "step-characters", V8: "step-audio", V33: "step-audio", V12: "step-guards", V18: "step-guards", V36: "step-look",
+  V15: "step-edit", V21: "step-extend", V23: "step-stage2", V20: "step-frames", V34: "step-frames",
+  V26: "setup-more", V32: "setup-more", V29: "setup-basic", V30: "setup-basic"
+};
+function placeOfIssue(x) {
+  let id = ISSUE_PLACE[x.id] || "";
+  if (x.id === "V17") id = /^カット/.test(x.msg) ? "step-beats" : "step-meta";
+  if (x.id === "V22" && /せりふ/.test(x.msg)) id = "step-audio";
+  if ((x.id === "V15" || x.id === "V21") && /登録されていません/.test(x.msg)) id = "step-refs";
+  if (x.id === "V9" && state.mode === "edit") id = "step-edit";
+  if (/^setup-/.test(id) || state.ui !== "simple" || state.source !== "simple") return id;
+  /* かんたんでは、文は台本の欄、絵は参考の欄で直す */
+  return id === "step-refs" ? "simple-images" : id === "step-beats" || id === "step-meta" ? "simple-script" : "";
+}
+function seeIssue(x) {
+  let id = placeOfIssue(x);
+  /* 「かんたん」を開いていても、中身がAIの案なら、直せるのは「こだわり」 */
+  if (state.ui !== "pro" && /^step-/.test(id)) { state.ui = "pro"; replaceState(state); }
+  const el = $(id);
+  if (!el) return;
+  if (el.tagName === "DETAILS") el.open = true;
+  goTo(el);
+}
+
+/* ============================================================
+   貼って点検
+   ============================================================ */
+const checkNow = () => ({ text: state.check.text, sec: state.check.sec, model: state.check.model || state.meta.model });
+function pushCheck() {
+  const now = checkNow(), h = state.check.history;
+  const last = h[h.length - 1];
+  if (last && last.text === now.text && last.sec === now.sec && last.model === now.model) return;
+  h.push(now);
+  if (h.length > 10) h.shift();
+}
+function setCheck(next) {
+  state.check.text = next.text;
+  state.check.sec = next.sec;
+  state.check.model = next.model;
+  $("check-text").value = next.text;
+  $("check-sec").value = next.sec;
+}
+const LEVEL_NAMES = { error: "直す", warn: "注意", info: "参考" };
+function renderCheck() {
+  const now = checkNow();
+  const r = checkResult = TextCheck.run(now.text, now);
+  const nOf = l => r.issues.filter(x => x.level === l).length;
+  const empty = !!r.empty;
+
+  putButtons("check-models", TextCheck.byModel(now).map(m => {
+    const on = m.v === now.model;
+    const tag = empty ? MODELS.find(x => x.v === m.v).tag : m.error ? "直す " + m.error : m.warn ? "注意 " + m.warn : "気になる所なし";
+    return '<button type="button" class="model-card' + (on ? " on" : "") + '" data-check-model="' + esc(m.v) + '" aria-pressed="' + on + '"><span class="model-name">' + esc(m.l.replace("Seedance ", "")) +
+      '</span><span class="model-tag' + (!empty && m.error ? " bad" : "") + '">' + tag + "</span></button>";
+  }).join(""));
+  const M = r.model;
+  $("check-model-note").textContent = M.l + " に入れられるのは、画像" + M.lim.images + "・動画" + M.lim.videos + "・音声" + M.lim.audios + "まで。長さは" + M.minSec + "〜" + M.maxSec + "秒です（" + dateLabel(FACTS_CHECKED) + "確認）。" +
+    (isOld(FACTS_CHECKED) ? "確かめてから90日以上たっています。公式の案内も見てください。" : "");
+  $("check-count").textContent = empty ? "" : now.text.length + "字。書き直すと、すぐに点検し直します。";
+  $("btn-check-clear").hidden = !now.text;
+  $("btn-check-sample").hidden = !!now.text.trim();
+
+  $("check-actions").hidden = empty && !state.check.history.length;
+  $("btn-check-copy").hidden = empty;
+  const safe = r.issues.filter(x => x.safe && x.fixes[0] && x.fixes[0].edits).length;
+  $("btn-check-all").hidden = !safe;
+  $("btn-check-all").textContent = "まとめて直す（" + safe + "）";
+  $("btn-check-back").hidden = !state.check.history.length;
+  $("check-now").hidden = empty;
+  $("check-now-text").textContent = now.text;
+  $("check-pills").innerHTML = empty ? "" : '<span class="pill err' + (nOf("error") ? "" : " off") + '">直す ' + nOf("error") + '</span><span class="pill warn' + (nOf("warn") ? "" : " off") + '">注意 ' + nOf("warn") + "</span>";
+
+  const row = (x, i) => '<li class="lv-' + x.level + '"><span class="vid">' + LEVEL_NAMES[x.level] + '</span><span class="vmsg">' + esc(x.msg) +
+    (x.hint ? '<span class="vhint">' + esc(x.hint) + "</span>" : "") + x.fixes.map((f, k) => '<button type="button" class="fix-btn" data-check-fix="' + i + ":" + k + '">' + esc(f.label) + "</button>").join("") +
+    (x.at ? '<button type="button" class="see-btn" data-check-see="' + i + '">その場所を見る</button>' : "") + "</span></li>";
+  const all = r.issues.map((x, i) => ({ x, i }));
+  const main = all.filter(a => a.x.level !== "info"), more = all.filter(a => a.x.level === "info");
+  const wasOpen = !!document.querySelector("#check-verify details[open]");
+  putButtons("check-verify", empty ? '<p class="empty">左の欄に文を貼ると、ここに結果が出ます。</p>'
+    : (main.length ? '<ul class="verify-list">' + main.map(a => row(a.x, a.i)).join("") + "</ul>" : '<p class="verify-clean">直したほうがよい所は見つかりませんでした。</p>') +
+      (more.length ? '<details class="more"' + (wasOpen || !main.length ? " open" : "") + "><summary>参考（" + more.length + '）</summary><ul class="verify-list">' + more.map(a => row(a.x, a.i)).join("") + "</ul></details>" : ""));
+
+  $("check-read").hidden = empty;
+  if (!empty) {
+    const cuts = r.segs.length ? r.segs : r.shots;
+    const nums = Object.keys(r.refs).map(k => ({ image: "画像", video: "動画", audio: "音声" }[k] + (r.refs[k].length ? " " + r.refs[k].length : ""))).filter(t => / /.test(t)).join("・");
+    const len = r.kind === "edit" ? "自動" : now.sec.trim() ? now.sec + "秒" : r.end !== null && !r.points ? r.end + "秒" : "まだ決まっていません";
+    $("check-read").innerHTML = "<h3>読み取った内容</h3>" +
+      '<dl class="read-list"><dt>種類</dt><dd>' + esc(r.kindName) + "</dd><dt>素材</dt><dd>" + (nums || "なし") + "</dd><dt>音と字幕</dt><dd>" + esc(r.sound.join("・") || "書かれていません") +
+      "</dd><dt>作る画面で選ぶ設定</dt><dd>" + esc(M.l.replace("Seedance ", "版 ") + "・長さ " + len + (r.kind === "edit" || r.kind === "extend" ? "・画面比 自動" : "")) + "</dd></dl>" +
+      (cuts.length ? '<ol class="explain-cuts">' + cuts.map(c => '<li><span class="cut-time">' + esc(c.name) + "</span><div><p>" + (esc(c.text) || "（中身なし）") + "</p>" +
+        (c.camera.length ? '<span class="cut-note">カメラ：' + esc(c.camera.join(" と ")) + "</span>" : "") + "</div></li>").join("") + "</ol>" : "") +
+      '<p class="settings-note">決まりとの照らし合わせだけをしています。できあがる動画の良し悪しは分かりません。読み違いがあれば、そのままで大丈夫です。</p>';
+  }
+  renderBarSub();
+}
+let checkTimer = null;
+function checkSoon() {
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(() => { if (state.ui === "check") renderCheck(); }, 200);
+  saveSoon();
+}
+function bindCheck() {
+  $("check-text").addEventListener("input", e => { state.check.text = e.target.value; checkSoon(); });
+  $("check-sec").addEventListener("input", e => { state.check.sec = e.target.value; checkSoon(); });
+  on("check-models", "click", "[data-check-model]", b => { state.check.model = b.dataset.checkModel; renderCheck(); saveSoon(); });
+  $("btn-check-sample").addEventListener("click", () => {
+    if (state.check.text.trim()) return;
+    setCheck({ text: CHECK_SAMPLE, sec: "12", model: checkNow().model });
+    renderCheck();
+    saveSoon();
+    toast("よくある間違いを入れた見本です。「まとめて直す」を試してください");
+    if (!WIDE.matches) goTo($("checked-title"));
+  });
+  $("btn-check-clear").addEventListener("click", () => {
+    pushCheck();
+    setCheck({ text: "", sec: "", model: checkNow().model });
+    renderCheck();
+    saveSoon();
+    toast("文を消しました。「ひとつ前に戻す」で戻せます");
+  });
+  $("btn-check-paste").addEventListener("click", () => {
+    const sorry = () => { toast("ここからは読み取れませんでした。上の欄を長押しして、貼り付けてください"); $("check-text").focus(); };
+    if (!navigator.clipboard || !navigator.clipboard.readText) { sorry(); return; }
+    navigator.clipboard.readText().then(t => {
+      if (!t.trim()) { toast("コピーした文が見つかりませんでした"); return; }
+      if (state.check.text.trim() && state.check.text !== t) pushCheck();
+      setCheck({ text: t, sec: state.check.sec, model: checkNow().model });
+      renderCheck();
+      saveSoon();
+      toast("貼り付けて、点検しました");
+      if (!WIDE.matches) goTo($("checked-title"));
+    }, sorry);
+  });
+  on("check-verify", "click", "[data-check-fix]", b => {
+    const at = b.dataset.checkFix.split(":").map(Number);
+    const x = checkResult && checkResult.issues[at[0]], f = x && x.fixes[at[1]];
+    if (!f) return;
+    if (f.go === "ai") {
+      if (state.ai.reply.trim() && state.ai.reply !== state.check.text) remember("AIの返事を貼り替える前");
+      state.ai.reply = state.check.text;
+      state.ui = "ai";
+      replaceState(state);
+      goTo($("ai-reply").previousElementSibling);
+      toast("AIにおまかせの欄に入れました。「読み込んでプロンプトを作る」を押してください");
+      return;
+    }
+    pushCheck();
+    setCheck(TextCheck.apply(checkNow(), f));
+    renderCheck();
+    saveSoon();
+    toast("直しました：" + f.label);
+  });
+  on("check-verify", "click", "[data-check-see]", b => {
+    const x = checkResult && checkResult.issues[Number(b.dataset.checkSee)];
+    if (x && x.at) showInText(x.at);
+  });
+  $("btn-check-all").addEventListener("click", () => {
+    const r = TextCheck.applyAll(checkNow());
+    if (!r.done.length) return;
+    pushCheck();
+    setCheck({ text: r.text, sec: state.check.sec, model: checkNow().model });
+    renderCheck();
+    saveSoon();
+    const left = checkResult.issues.filter(x => x.level === "error").length;
+    toast(r.done.length + "か所を直しました。" + (left ? "残りの「直す」" + left + "つは、どうしたいかを選んでください" : "元の文には「ひとつ前に戻す」で戻せます"));
+    if (!WIDE.matches) goTo($("checked-title"));
+  });
+  $("btn-check-back").addEventListener("click", () => {
+    const h = state.check.history.pop();
+    if (!h) return;
+    setCheck({ text: h.text, sec: h.sec, model: h.model });
+    renderCheck();
+    saveSoon();
+    toast("ひとつ前の文に戻しました");
+  });
+  $("btn-check-copy").addEventListener("click", e => copyMain(e.currentTarget));
+}
+/* 貼った欄の、その場所を選んだ状態にして見せる */
+function showInText(at) {
+  const box = $("check-text");
+  box.scrollIntoView({ behavior: "auto", block: "center" });
+  box.focus({ preventScroll: true });
+  box.setSelectionRange(at[0], at[1]);
+  /* 欄の中を、その行が見える所まで動かす。折り返しの数は幅で変わるので、同じ見た目の箱で高さを測る */
+  const m = document.createElement("div"), cs = getComputedStyle(box);
+  m.className = "measure";
+  ["fontFamily", "fontSize", "lineHeight", "letterSpacing", "paddingLeft", "paddingRight"].forEach(k => { m.style[k] = cs[k]; });
+  m.style.width = box.clientWidth + "px";
+  m.textContent = box.value.slice(0, at[0]) + "|";
+  document.body.appendChild(m);
+  box.scrollTop = Math.max(0, m.offsetHeight - box.clientHeight / 2);
+  m.remove();
 }
 
 /* ============================================================
@@ -748,7 +1135,7 @@ function initStaticControls() {
   fillDatalist("dl-role-audio", REF_ROLE_PRESETS.audio);
   fillDatalist("dl-notuse", REF_NOTUSE_PRESETS);
   buildTags("tags-lighting", LIGHTING, "lighting");
-  buildTags("tags-textures", TEXTURES, "textures");
+  buildTextures();
   buildTags("tags-colors", COLORS, "colors");
   buildTags("tags-avoid", AVOID_TAGS, "avoid");
   buildTags("tags-locks", LOCKS, "locks");
@@ -764,6 +1151,11 @@ function buildTags(boxId, dict, key) {
     return '<button type="button" class="tag" data-tagkey="' + key + '" data-tag="' + esc(v) + '">' + esc(typeof d === "string" ? d : d.ja) + "</button>";
   }).join("");
 }
+/* 質感は、選んだ画風に合うものだけを出す（合わない言葉を足すと、途中で画風が混ざるため）。
+   もう選んであるものは、外せるように残す */
+function buildTextures() {
+  buildTags("tags-textures", TEXTURES.filter(t => !state.meta.style || !t.for || t.for.indexOf(state.meta.style) !== -1 || state.look.textures.indexOf(t.en) !== -1), "textures");
+}
 function currentTagList(key) {
   return key === "avoid" || key === "locks" ? state.guards[key] : state.look[key];
 }
@@ -776,7 +1168,7 @@ function syncTags() {
 }
 /* 入力欄の id → 中身のどこか。読み書きを同じ表でまとめて、書き戻し忘れを防ぐ */
 const FIELDS = [
-  ["ai-idea", ["ai", "idea"]], ["ai-reply", ["ai", "reply"]],
+  ["ai-idea", ["ai", "idea"]], ["ai-reply", ["ai", "reply"]], ["check-text", ["check", "text"]], ["check-sec", ["check", "sec"]],
   ["simple-script", ["simple", "script"]], ["simple-subject-name", ["simple", "subjectName"]], ["simple-place", ["simple", "place"]],
   ["meta-name", ["meta", "name"]], ["meta-purpose", ["meta", "purpose"]], ["meta-summary", ["meta", "summary"]],
   ["opening", ["opening"]], ["closing", ["closing"]],
@@ -832,6 +1224,7 @@ function bindEvents() {
      先に印を付けてから、それぞれの処理をする（capture） */
   const touched = e => {
     if (e.target.id === "meta-name" || !e.target.closest("[data-pro]")) return;
+    if (e.target.closest(".fold-btn")) return;
     if (e.type === "click" && !e.target.closest("button")) return;
     markPro();
   };
@@ -839,7 +1232,9 @@ function bindEvents() {
 
   /* --- 作り方の切り替え --- */
   on("uimode", "click", "[data-ui]", b => {
+    if (state.ui === b.dataset.ui) return;
     state.ui = b.dataset.ui;
+    $("toast").hidden = true;
     applyIfSimple();
     replaceState(state);
   });
@@ -849,7 +1244,9 @@ function bindEvents() {
   bindSimple();
   bindPro();
   bindOutput();
+  bindCheck();
   bindProjects();
+  bindBar();
 }
 
 function bindSetup() {
@@ -868,6 +1265,7 @@ function bindSetup() {
   on("style-picks", "click", "[data-style]", b => {
     state.meta.style = b.dataset.style;
     applyIfSimple();
+    buildTextures();
     syncTags();
     renderSetup();
     renderOutput();
@@ -1047,7 +1445,7 @@ function bindPro() {
 
   /* --- ふつうの入力欄（上・AI・かんたんの欄は別の処理があるので除く） --- */
   FIELDS.forEach(f => {
-    if (/^(ai|simple)-/.test(f[0])) return;
+    if (/^(ai|simple|check)-/.test(f[0])) return;
     const el = $(f[0]);
     const h = () => { setAt(f[1], el.value); renderOutput(); };
     el.addEventListener("input", h);
@@ -1263,21 +1661,51 @@ function bindOutput() {
     replaceState(state);
     toast("直しました：" + x.fix.label);
   });
-  const nErr = () => issues.filter(i => i.level === "error").length;
-  $("btn-copy").addEventListener("click", () => {
-    if (isUntouched(state)) { toast("まだ何も書かれていません"); return; }
-    copyText(Builder.build(state, lang)).then(ok => toast(!ok ? "コピーできませんでした。プロンプトを長押しして、選んでコピーしてください"
-      : nErr() ? "コピーしました。ただ、「直す」が " + nErr() + "つ残っています" : "コピーしました"));
-  });
-  const copied = ok => toast(ok ? "コピーしました" : "コピーできませんでした。長押しして、選んでコピーしてください");
-  $("btn-copy-settings").addEventListener("click", () => copyText(Builder.settings(state)).then(copied));
-  $("btn-copy2").addEventListener("click", () => copyText(Builder.buildStage2(state, lang)).then(copied));
+  on("verify", "click", "[data-see-no]", b => { const x = issues[Number(b.dataset.seeNo)]; if (x) seeIssue(x); });
+  on("view-toggle", "click", "[data-view]", b => { view = b.dataset.view; renderOutput(); });
+  $("btn-copy").addEventListener("click", e => copyMain(e.currentTarget));
+  const copied = btn => ok => {
+    toast(ok ? "コピーしました" : "コピーできませんでした。長押しして、選んでコピーしてください");
+    if (ok) flash(btn);
+  };
+  $("btn-copy-settings").addEventListener("click", e => copyText(Builder.settings(state)).then(copied(e.currentTarget)));
+  $("btn-copy2").addEventListener("click", e => copyText(Builder.buildStage2(state, lang)).then(copied(e.currentTarget)));
   $("btn-txt").addEventListener("click", () => {
     if (isUntouched(state)) { toast("まだ何も書かれていません"); return; }
     let body = Builder.build(state, lang);
     if (Builder.twoStage(state)) body = "【プロンプト1（編集）】\n" + body + "\n\n----------------\n【プロンプト2（延長）】\n" + Builder.buildStage2(state, lang);
     download((state.meta.name || "seedance-prompt") + ".txt", body + "\n\n----------------\n" + Builder.settings(state), "text/plain");
   });
+}
+
+/* 押したボタン自身でも返事をする（知らせは画面の下に出るので、見落とすことがある） */
+function flash(btn) {
+  if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+  btn.textContent = "コピーしました";
+  btn.classList.add("done");
+  clearTimeout(btn.flashTimer);
+  btn.flashTimer = setTimeout(() => {
+    btn.textContent = btn.dataset.label;
+    btn.classList.remove("done");
+  }, 1800);
+}
+/* いま見ている画面の「本命の文」をコピーする。下の帯と、結果の横のボタンの両方から呼ぶ */
+function copyMain(btn) {
+  const checking = state.ui === "check";
+  if (checking ? !state.check.text.trim() : isUntouched(state)) { toast(checking ? "まだ文が貼られていません" : "まだ何も書かれていません"); return; }
+  if (state.ui === "ai" && state.source !== "ai") { toast("まだAIの返事を読み込んでいません。先に、頼む文をコピーしてAIに送ってください"); return; }
+  const list = checking ? TextCheck.run(state.check.text, checkNow()).issues : issues;
+  const left = list.filter(i => i.level === "error").length;
+  copyText(checking ? state.check.text : Builder.build(state, lang)).then(ok => {
+    if (!ok) { toast("コピーできませんでした。文を長押しして、選んでコピーしてください"); return; }
+    flash(btn);
+    toast(left ? "コピーしました。ただ、「直す」が " + left + "つ残っています" : "コピーしました。" + (checking ? "" : nextStep()));
+  });
+}
+/* コピーした次にすること。長さや画面比は文に入っていないので、選び忘れやすい */
+function nextStep() {
+  const edit = state.mode === "edit", auto = state.mode === "extend" || state.frames.mode === "strict";
+  return "作る画面では、" + [modelOf(state).l.replace("Seedance ", ""), edit ? "長さと画面比は自動" : state.meta.duration + "秒", edit ? "" : auto ? "画面比は自動" : aspectName(state.meta.aspect), state.meta.resolution].filter(Boolean).join("・") + " を選んでください";
 }
 
 /* ============================================================
@@ -1288,6 +1716,12 @@ function bindProjects() {
   $("btn-load").addEventListener("click", loadProject);
   $("btn-delete").addEventListener("click", deleteProject);
   $("btn-notice-close").addEventListener("click", () => notice(""));
+  $("toast").addEventListener("click", () => { $("toast").hidden = true; });
+  $("btn-pm").addEventListener("click", e => {
+    const open = $("projectbar").classList.toggle("open");
+    e.currentTarget.setAttribute("aria-expanded", String(open));
+    e.currentTarget.textContent = open ? "閉じる" : "作品を開く・控え";
+  });
   $("btn-undo").addEventListener("click", () => {
     const now = clone(state);
     const e = st.takeBack();
@@ -1482,6 +1916,9 @@ function boot() {
   /* リセットページ自体が古いキャッシュから出てこないよう、毎回別URLとして開く */
   $("reset-link").href = "リセット.html?t=" + Date.now();
   initStaticControls();
+  initFolds();
+  /* スマホでは、版だけを見せて、ほかの設定は「いまの値」の1行にする */
+  if (PHONE.matches) $("setup-basic").open = false;
   bindEvents();
   syncControls();
   refreshProjectList(state.savedName);

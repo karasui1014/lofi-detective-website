@@ -2,10 +2,10 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Seedance（シーダンス）2.6・2.6 Flash・2.5・2.5 Flash に対応したプロンプト作成ツール。版ごとに選べる長さ・解像度・画面比だけを出し、アニメMV向けの指示を時間割で組み立てます。崩れやすい所は生成の前に点検。すべて端末の中で処理されます。">
+<meta name="description" content="Seedance（シーダンス）2.6・2.6 Flash・2.5・2.5 Flash に対応したプロンプト作成ツール。版ごとに選べる長さ・解像度・画面比だけを出し、アニメMV向けの指示を時間割で組み立てます。よそで作ったプロンプトも、貼るだけで点検できます。すべて端末の中で処理されます。">
 <meta name="theme-color" content="#14161c">
 <meta property="og:title" content="シーダンス2.5 プロンプト工房">
 <meta property="og:description" content="Seedance 2.6・2.6 Flash・2.5・2.5 Flash に対応。アニメMVのカットを、版に合った設定と時間割で組み立てるプロンプト作成ツール。">
@@ -13,7 +13,7 @@
 <title>シーダンス2.5 プロンプト工房 | Seedance 2.6・2.5 のプロンプト作成ツール</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -23,7 +23,7 @@
     <h1 class="site-title">シーダンス2.5 プロンプト工房</h1>
     <p class="site-lead">
       <strong>Seedance 2.6・2.6 Flash・2.5・2.5 Flash に対応。</strong><br>
-      使う版を選ぶと、その版で選べる設定だけが出ます。1行書くところから始められます。
+      1行書けば、版に合ったプロンプトになります。手持ちの文は、貼るだけで点検できます。
     </p>
     <div class="uimode" id="uimode">
       <button type="button" data-ui="ai">
@@ -38,23 +38,28 @@
         <span class="uimode-name">こだわり</span>
         <span class="uimode-desc">1カットずつ作り込む</span>
       </button>
+      <button type="button" data-ui="check">
+        <span class="uimode-name">貼って点検</span>
+        <span class="uimode-desc">手持ちの文を調べる</span>
+      </button>
     </div>
   </div>
 </header>
 
-<div class="projectbar">
+<div class="projectbar" id="projectbar">
   <div class="projectbar-inner">
-    <label for="project-select">保存した作品</label>
-    <select id="project-select"><option value="">（未保存）</option></select>
-    <button type="button" id="btn-load" class="mini">読込</button>
+    <label for="project-select" class="pm">保存した作品</label>
+    <select id="project-select" class="pm"></select>
+    <button type="button" id="btn-load" class="mini pm">読込</button>
     <button type="button" id="btn-save" class="mini primary">保存</button>
-    <button type="button" id="btn-delete" class="mini danger">削除</button>
+    <button type="button" id="btn-delete" class="mini danger pm">削除</button>
     <span class="spacer"></span>
     <button type="button" id="btn-undo" class="mini undo-btn" hidden></button>
     <button type="button" id="btn-redo" class="mini" hidden>やり直す</button>
     <button type="button" id="btn-new" class="mini">新規</button>
-    <button type="button" id="btn-export" class="mini">JSON書出</button>
-    <button type="button" id="btn-import" class="mini">JSON読込</button>
+    <button type="button" id="btn-export" class="mini pm">JSON書出</button>
+    <button type="button" id="btn-import" class="mini pm">JSON読込</button>
+    <button type="button" id="btn-pm" class="mini pm-toggle" aria-expanded="false" aria-controls="projectbar">作品を開く・控え</button>
     <input type="file" id="file-import" accept="application/json,.json" hidden>
   </div>
 </div>
@@ -78,7 +83,9 @@
       <h2 class="panel-title">版と基本の設定</h2>
       <div class="model-grid" id="model-grid" role="group" aria-label="Seedance の版"></div>
       <p class="hint" id="model-note"></p>
-      <div class="field mt-s">
+      <details class="more mt-s" id="setup-basic" open>
+      <summary>画風・長さ・画面比<span class="more-now" id="setup-basic-now"></span></summary>
+      <div class="field">
         <span class="label-like">画風</span>
         <div class="pick-row" id="style-picks" role="group" aria-label="画風"></div>
       </div>
@@ -94,6 +101,7 @@
         </div>
       </div>
       <p class="hint" id="setup-auto" hidden></p>
+      </details>
       <details class="more" id="setup-more">
         <summary>作る場所・解像度・音<span class="more-now" id="setup-more-now"></span></summary>
         <div class="form-row">
@@ -239,6 +247,36 @@
       <div class="simple-foot">
         もっと細かく決めたくなったら、上の<strong>「こだわり」</strong>に切り替えてください。
         ここで書いた内容はそのまま引き継がれ、1カットずつ直せます。
+      </div>
+    </section>
+
+    <!-- ══════ 貼って点検 ══════ -->
+    <section class="panel simple-panel" id="step-check" hidden>
+      <h2 class="panel-title"><span class="step-num">1</span>プロンプトを貼る</h2>
+      <p class="panel-note">
+        ChatGPT などで作った文や、前に使った文を貼ってください。<strong>秒数・時刻のすき間・素材の数・音と字幕・カメラの重なり</strong>を、版の決まりと照らします。<br>
+        読むのはこの端末の中だけで、どこにも送りません。
+      </p>
+      <textarea id="check-text" rows="11" placeholder="例:
+0-4s: 女の子が坂道をゆっくり下りてくる。
+4-9s: 防波堤に腰かけて、海を見つめる。カメラがゆっくり寄る。"></textarea>
+      <div class="ai-actions">
+        <button type="button" id="btn-check-paste" class="add-btn">コピーした文を貼る</button>
+        <button type="button" id="btn-check-sample" class="add-btn">見本で試す</button>
+        <button type="button" id="btn-check-clear" class="add-btn" hidden>文を消す</button>
+      </div>
+      <p class="hint" id="check-count"></p>
+
+      <h2 class="panel-title mt"><span class="step-num">2</span>どの版で作りますか？</h2>
+      <div class="model-grid" id="check-models" role="group" aria-label="点検する版"></div>
+      <p class="hint" id="check-model-note"></p>
+
+      <h2 class="panel-title mt"><span class="step-num">3</span>作る長さ<span class="opt-h">（決まっていれば）</span></h2>
+      <div class="sec-row"><input type="number" id="check-sec" inputmode="numeric" step="1" placeholder="例:15" aria-label="作る長さ（秒）"><span>秒</span></div>
+      <p class="hint">作る画面で選ぶ秒数です。入れると、文の中の時間割と合っているかも調べます。</p>
+
+      <div class="simple-foot">
+        最初から作るときは、上の<strong>「かんたん」</strong>が近道です。ここに貼った文は、作りかけの作品とは別に残ります。
       </div>
     </section>
 
@@ -511,21 +549,18 @@
   </div>
 
   <!-- ══════════════ 右：プレビュー ══════════════ -->
-  <aside class="preview">
-    <div class="preview-inner">
+  <aside class="preview" id="preview">
+    <div class="preview-inner" id="made">
       <div class="preview-head">
-        <h2>できたプロンプト</h2>
-        <div class="lang-toggle" id="lang-toggle">
-          <button type="button" data-lang="mix" class="on">日英ミックス<span>推奨</span></button>
-          <button type="button" data-lang="ja">全部日本語</button>
+        <h2 id="made-title">できたプロンプト</h2>
+        <div class="view-toggle" id="view-toggle" role="group" aria-label="見せ方">
+          <button type="button" data-view="text" class="on" aria-pressed="true">貼る文</button>
+          <button type="button" data-view="ja" aria-pressed="false">日本語の説明</button>
         </div>
-      </div>
-      <div class="output-opts">
-        <label><input type="checkbox" id="opt-symbols"> 音の記号（<code>( ) &lt; &gt; { } 【 】</code>）を使う</label>
-        <label><input type="checkbox" id="opt-timestamps"> 時刻指定（<code>0-5s:</code>）を入れる</label>
       </div>
       <p class="stage-label" id="stage1-label" hidden>プロンプト1 ／ 編集<span>先にこちらを使う</span></p>
       <pre id="output" class="output"></pre>
+      <div id="explain" class="explain" hidden></div>
       <div class="preview-actions">
         <button type="button" id="btn-copy" class="primary">プロンプトをコピー</button>
         <button type="button" id="btn-txt">.txt で保存</button>
@@ -539,6 +574,7 @@
         <pre id="output2" class="settings-output"></pre>
         <p class="settings-note">1本目でできた動画を書き出して、それを元の動画として入れてから、2本目を使ってください。</p>
       </div>
+      <div class="verify" id="verify"></div>
       <div class="settings-block" id="settings-block">
         <div class="settings-head">
           <h3>作る画面で選ぶ設定<span class="settings-tag">プロンプトには入れない</span></h3>
@@ -547,7 +583,35 @@
         <pre id="settings-output" class="settings-output"></pre>
         <p class="settings-note">長さ・画面比・解像度は、文章に書くより、作る画面の設定欄で選ぶほうが確実です。</p>
       </div>
-      <div class="verify" id="verify"></div>
+      <details class="more output-form" id="output-form">
+        <summary>貼る文の書き方を変える<span class="more-now" id="form-now"></span></summary>
+        <div class="lang-toggle" id="lang-toggle" role="group" aria-label="ことば">
+          <button type="button" data-lang="mix" class="on">日英ミックス<span>推奨</span></button>
+          <button type="button" data-lang="ja">全部日本語</button>
+        </div>
+        <div class="output-opts">
+          <label><input type="checkbox" id="opt-symbols"> 音の記号（<code>( ) &lt; &gt; { } 【 】</code>）を使う</label>
+          <label><input type="checkbox" id="opt-timestamps"> 時刻（<code>0-5s:</code>）を入れる</label>
+        </div>
+      </details>
+    </div>
+
+    <div class="preview-inner" id="checked" hidden>
+      <div class="preview-head">
+        <h2 id="checked-title">点検の結果</h2>
+        <span class="pills" id="check-pills"></span>
+      </div>
+      <div class="preview-actions" id="check-actions">
+        <button type="button" id="btn-check-all" class="primary" hidden></button>
+        <button type="button" id="btn-check-copy">いまの文をコピー</button>
+        <button type="button" id="btn-check-back" hidden>ひとつ前に戻す</button>
+      </div>
+      <div class="verify" id="check-verify"></div>
+      <div class="settings-block" id="check-read"></div>
+      <details class="more output-form" id="check-now">
+        <summary>いまの文を見る</summary>
+        <pre id="check-now-text" class="settings-output"></pre>
+      </details>
     </div>
   </aside>
 
@@ -562,6 +626,20 @@
   </p>
 </footer>
 
+<!-- スマホで、いつでも手が届く所に置く帯。いま何番目か・次へ・コピー -->
+<div class="step-sheet" id="step-sheet" hidden>
+  <p class="step-sheet-head">行きたい所を押してください</p>
+  <div id="step-list"></div>
+</div>
+<nav class="bar" id="bar" aria-label="手順とコピー">
+  <button type="button" class="bar-now" id="bar-now" aria-expanded="false" aria-controls="step-sheet">
+    <span class="bar-step" id="bar-step"></span>
+    <span class="bar-sub" id="bar-sub"></span>
+  </button>
+  <button type="button" class="bar-next" id="bar-next">次へ</button>
+  <button type="button" class="bar-copy" id="bar-copy">コピー</button>
+</nav>
+
 <div class="toast" id="toast" role="status" hidden></div>
 
 <datalist id="dl-role-image"></datalist>
@@ -571,14 +649,16 @@
 
 <!-- 版・上限・確認日の「全ツール共通の事実」。日付の書き方と、古くなったかどうかの判定に使う -->
 <script src="../shared/ai-facts.js"></script>
-<script src="data.js?v=9"></script>
-<script src="words.js?v=9"></script>
-<script src="core.js?v=9"></script>
-<script src="store.js?v=9"></script>
-<script src="builder.js?v=9"></script>
-<script src="validator.js?v=9"></script>
-<script src="ai.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="data.js?v=10"></script>
+<script src="words.js?v=10"></script>
+<script src="core.js?v=10"></script>
+<script src="store.js?v=10"></script>
+<script src="builder.js?v=10"></script>
+<script src="validator.js?v=10"></script>
+<script src="check.js?v=10"></script>
+<script src="explain.js?v=10"></script>
+<script src="ai.js?v=10"></script>
+<script src="app.js?v=10"></script>
 <!-- 制作者証明(タイトルを5回連続クリックで表示。無断転用時の対抗用) -->
 <script src="provenance.js"></script>
 </body>

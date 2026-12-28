@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const read = (f) => readFileSync(join(ROOT, f), 'utf8')
 
-const FILES = ['data.js', 'words.js', 'core.js', 'store.js', 'builder.js', 'validator.js', 'ai.js']
+const FILES = ['data.js', 'words.js', 'core.js', 'store.js', 'builder.js', 'validator.js', 'check.js', 'explain.js', 'ai.js']
 const src = FILES.map(read).join('\n;\n')
 const names = [...src.matchAll(/^(?:const|let|function)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1])
 const ctx = vm.createContext({ console })

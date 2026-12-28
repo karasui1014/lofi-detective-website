@@ -42,6 +42,9 @@ function blankState() {
       subjectKind: "", subjectName: "", place: "", flow: "", fixes: ["face", "tone"]
     },
     ai: { idea: "", duration: 15, aspect: "16:9", reply: "" },
+    /* 貼って点検。作品とは別の文。版と長さも別に持つ（点検のために版を替えても、作りかけの作品は変えない）。
+       history は、直す前の文（新しい順ではなく、古い順に10個まで） */
+    check: { text: "", sec: "", model: "", history: [] },
     mode: "lv0",
     meta: {
       name: "", purpose: "", summary: "", duration: 15, aspect: "16:9", resolution: "720p",
@@ -91,7 +94,7 @@ function migrate(obj) {
   const base = blankState();
   const s = Object.assign({}, base, src);
 
-  ["simple", "ai", "meta", "look", "audio", "guards", "edit", "stage2", "extend", "frames", "output"].forEach(k => {
+  ["simple", "ai", "check", "meta", "look", "audio", "guards", "edit", "stage2", "extend", "frames", "output"].forEach(k => {
     s[k] = Object.assign({}, base[k], isObj(src[k]) ? src[k] : {});
   });
 
@@ -112,7 +115,7 @@ function migrate(obj) {
   if (!Array.isArray(s.simple.fixes)) s.simple.fixes = [];
   if (!isObj(src.simple)) s.simple.fixes = [];
   if (!isObj(src.simple) || src.simple.purpose === undefined) s.simple.purpose = "cm";   /* 当時の初期値 */
-  if (["simple", "pro", "ai"].indexOf(s.ui) === -1) s.ui = "simple";
+  if (["simple", "pro", "ai", "check"].indexOf(s.ui) === -1) s.ui = "simple";
   if (["lv0", "lv1", "lv2", "edit", "extend"].indexOf(s.mode) === -1) s.mode = "lv1";
 
   s.meta.duration = Number(s.meta.duration) || 15;
@@ -122,6 +125,10 @@ function migrate(obj) {
   ["name", "purpose", "summary", "aspect", "resolution"].forEach(k => { s.meta[k] = str(s.meta[k]); });
   ["ambience", "music", "captions"].forEach(k => { s.audio[k] = str(s.audio[k]); });
   ["script", "subjectName", "place", "aspect"].forEach(k => { s.simple[k] = str(s.simple[k]); });
+  ["text", "sec", "model"].forEach(k => { s.check[k] = str(s.check[k]); });
+  if (!MODELS.some(m => m.v === s.check.model)) s.check.model = "";
+  s.check.history = (Array.isArray(s.check.history) ? s.check.history : []).filter(h => isObj(h) && typeof h.text === "string")
+    .map(h => ({ text: h.text, sec: str(h.sec), model: str(h.model) })).slice(-10);
   s.opening = str(s.opening);
   s.closing = str(s.closing);
 
