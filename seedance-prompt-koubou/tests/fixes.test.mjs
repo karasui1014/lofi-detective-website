@@ -92,6 +92,11 @@ test('せりふだけの行でも、だれが話すかを書く（R14）', () =>
   assert.equal(simple('少女が窓辺に座る\n「行こう」と言う', { duration: 4 }).beats[0].event, '少女が窓辺に座る、口を開いて言う')   // 1カットにまとまるときは、くり返さない
   // 人でない行をはさんでも、前の人を覚えている
   assert.equal(K.parseScript('少年が立つ\n風が吹く\n「さむい」とつぶやく')[2].text, '少年が口を開いてつぶやく')
+  // 「小さく言う」「笑う」のように、話し方が付いていても同じ
+  assert.equal(K.parseScript('女の子が坂を下りる\n「ただいま」と小さく言う')[1].text, '女の子が小さく言う')
+  assert.equal(K.parseScript('女の子が坂を下りる\n「またね」と手を振る')[1].text, '女の子が手を振る')
+  assert.equal(K.parseScript('女の子が坂を下りる\n少年が「またね」と笑う')[1].text, '少年が笑う')
+  assert.equal(K.parseScript('女の子が立つ\n「おーい」と遠くから声が聞こえる')[1].text, '遠くから声が聞こえる')
   // だれも出てきていなければ、作り話で人を足さない
   assert.equal(K.parseScript('風が吹く\n「さむい」と言う')[1].text, '口を開いて言う')
 })
@@ -99,6 +104,7 @@ test('せりふだけの行でも、だれが話すかを書く（R14）', () =>
 test('全体の説明を「最後は、口を開いて言う」で終わらせない（R14）', () => {
   assert.equal(simple('女の子が坂を下りる\n海が見える\n「行こう」と言う').meta.summary, '女の子が坂を下りる。最後は、海が見える。')
   assert.equal(simple('女の子が坂を下りる\n「行こう」と言う').meta.summary, '女の子が坂を下りる。')
+  assert.equal(simple('女の子が坂を下りる\n「ただいま」と小さく言う').meta.summary, '女の子が坂を下りる。')
   assert.ok(simple('「行こう」と言う').meta.summary.length > 3)
 })
 

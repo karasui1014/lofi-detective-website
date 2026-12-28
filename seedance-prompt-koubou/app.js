@@ -17,7 +17,7 @@ const MODES = [
     id: "lv1", name: "キャラや物を固定する", tag: "絵を参照", recommend: true,
     sub: "用意するもの：参考の絵 数枚",
     desc: "同じ人物・同じ物を、いくつものカットに出したいとき。MVはたいていこれです。",
-    prepare: ["顔がはっきり写った絵（1〜2枚）", "衣装や持ち物の色と形がわかる絵", "場所の絵", "たくさん入れるほど混ざりやすくなります。まずは4〜7枚までで試してください"]
+    prepare: ["顔がはっきり写った絵（1〜2枚）", "衣装や持ち物の色と形がわかる絵", "場所の絵", "たくさん入れるほど混ざりやすくなります。まずは4〜7枚までで試してください。"]
   },
   {
     id: "lv2", name: "長い1本を作り込む", tag: "絵＋始まりと終わり",
@@ -29,7 +29,7 @@ const MODES = [
     id: "edit", name: "できた動画の一部を直す", tag: "編集",
     sub: "用意するもの：直したい動画1本",
     desc: "作り直さずに、一部だけ入れ替える・足す・消す。",
-    prepare: ["直したい動画（4〜30秒。20秒までが安定します）", "入れ替えに使う絵（必要なら）"]
+    prepare: ["直したい動画（4〜30秒。20秒までが安定しやすいです）", "入れ替えに使う絵（必要なら）"]
   },
   {
     id: "extend", name: "動画の前や後ろを伸ばす", tag: "延長",
@@ -756,7 +756,7 @@ function renderRefs() {
           (r.thumb || r.fileName ? '<button type="button" class="del" data-clear-thumb="' + esc(r.id) + '">外す</button>' : "") +
         "</div>" +
       "</div>" +
-      (isMaster ? '<p class="hint mb">' + (state.mode === "edit" ? "直す" : "伸ばす") + "元の動画です。</p>" :
+      (isMaster ? '<p class="hint mb">' + (state.mode === "edit" ? "直す" : "伸ばす") + "元の動画です。作る画面でも、この動画を入れてください。</p>" :
       '<div class="grid-4">' +
         '<label>使うところ<span class="req">必須</span><input type="text" data-k="uses" list="dl-role-' + r.kind + '" value="' + esc(r.uses) + '" placeholder="顔立ちと髪型"></label>' +
         '<label>使わないところ<input type="text" data-k="notUses" list="dl-notuse" value="' + esc(r.notUses) + '" placeholder="背景・構図・衣装"></label>' +
@@ -1758,7 +1758,7 @@ function bindProjects() {
   });
   $("btn-undo").addEventListener("click", () => {
     const e = st.undo(state, isBlankWork());
-    if (e && e.project !== undefined) { projectBack(e); return; }
+    if (e && e.project !== undefined) { projectBack(e, true); return; }
     if (!e) { renderUndo(); return; }
     replaceState(migrate(e.state));
     saveNow();
@@ -1814,7 +1814,7 @@ function bindProjects() {
   });
 }
 /* 保存した作品の控えを戻した（または、やり直した）あと。いま画面で作っている内容は変えない */
-function projectBack(e) {
+function projectBack(e, isUndo) {
   if (e.failed) {
     notice("「" + e.project + "」を保存の一覧に戻せませんでした。端末の空き容量が足りないようです。使わない作品や参考の絵を消してから、もう一度押してください。");
     return;
@@ -1826,6 +1826,7 @@ function projectBack(e) {
   saveNow();
   notice("");
   toast(e.removed ? "「" + e.project + "」をもう一度消しました"
+    : e.swapped ? "保存した「" + e.project + "」を、上書き" + (isUndo ? "する前" : "したあと") + "の中身に戻しました。いまの画面は変わりません"
     : "「" + e.project + "」を保存の一覧に戻しました" + (e.light ? "（絵のプレビューは、容量の都合で外れています）" : "") + "。開くときは、一覧で選んで「読込」を押してください");
 }
 function saveProject() {

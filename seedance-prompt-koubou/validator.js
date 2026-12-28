@@ -1,5 +1,5 @@
 /* ============================================================
-   破綻チェッカー V1〜V36
+   作品の点検 V0〜V37
    level: "error" このままでは生成が通らない・ほぼ確実に崩れる
           "warn"  崩れやすい、または設定が合っていない
           "info"  知っておくとよいこと
@@ -212,7 +212,7 @@ const Validator = (function () {
       if (src && (src < REF_RULES.editMin || src > REF_RULES.editMax)) {
         add("V15", "error", "元の動画は " + REF_RULES.editMin + "〜" + REF_RULES.editMax + "秒のものだけ編集できます（いま " + src + "秒）。", "必要な部分だけを切り出してから使ってください。");
       } else if (src > REF_RULES.editStable) {
-        add("V15", "warn", "元の動画が " + src + "秒あります。編集は " + REF_RULES.editStable + "秒までが安定します（公式の案内）。");
+        add("V15", "warn", "元の動画が " + src + "秒あります。編集は " + REF_RULES.editStable + "秒までが安定しやすいです（公式の案内）。");
       }
       if (rows.length > 3) add("V15", "info", "一度に変えるところが " + rows.length + "つあります。うまくいかないときは、分けて試してください。");
     }

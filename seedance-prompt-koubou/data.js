@@ -167,8 +167,8 @@ const COSTS = [
   { place: "domoai", model: "2.6",       res: "720p",  unit: "クレジット", from: [5, 175],   checkedAt: "2026-12-28", source: FACT_SOURCES.domoai },
   { place: "domoai", model: "2.6-flash", res: "720p",  unit: "クレジット", from: [5, 75],    checkedAt: "2026-12-28", source: FACT_SOURCES.domoai },
   { place: "domoai", model: "2.5-flash", res: "720p",  unit: "クレジット", from: [5, 105],   checkedAt: "2026-12-28", source: FACT_SOURCES.domoai },
-  { place: "domoai", model: "2.5",       res: "720p",  unit: "クレジット", from: [15, 470],  checkedAt: "2026-12-18", source: "", note: "手元で使ったときの数字" },
-  { place: "domoai", model: "2.5",       res: "1080p", unit: "クレジット", from: [15, 1155], checkedAt: "2026-12-18", source: "", note: "手元で使ったときの数字" },
+  { place: "domoai", model: "2.5",       res: "720p",  unit: "クレジット", from: [15, 470],  checkedAt: "2026-12-18", source: "", note: "制作者が使ったときの数字" },
+  { place: "domoai", model: "2.5",       res: "1080p", unit: "クレジット", from: [15, 1155], checkedAt: "2026-12-18", source: "", note: "制作者が使ったときの数字" },
   { place: "dreamina", model: "2.6",       res: "720p", unit: "クレジット", perSec: 37, checkedAt: "2026-12-28", source: FACT_SOURCES.dreamina, note: "公開記念の値引き中は1秒29" },
   { place: "dreamina", model: "2.6-flash", res: "720p", unit: "クレジット", perSec: 14, checkedAt: "2026-12-28", source: FACT_SOURCES.dreamina, note: "公開記念の値引き中は1秒10" },
   { place: "suno", model: "2.6", res: "720p",  unit: "Visual credits", perSec: 115, checkedAt: "2026-12-28", source: FACT_SOURCES.suno },
@@ -230,7 +230,7 @@ const CAMERA_MOVES = [
   { en: "tracking",    ja: "追従（トラッキング）" },
   { en: "handheld",    ja: "手持ち" },
   { en: "aerial",      ja: "空撮" },
-  { en: "rack focus",  ja: "ラックフォーカス" }
+  { en: "rack focus",  ja: "ピントを移す（ラックフォーカス）" }
 ];
 
 const SHOT_SIZES = [
@@ -314,7 +314,7 @@ const COLORS = [
    en は保存データの値なので変えない。 */
 const AVOID_TAGS = [
   { en: "jitter",              ja: "細かい揺れ・ブレ",       pos: { en: "smooth, steady footage", ja: "なめらかで安定した映像" } },
-  { en: "bent limbs",          ja: "手足の曲がり・破綻",     pos: { en: "natural arms and legs", ja: "手足は自然な形" } },
+  { en: "bent limbs",          ja: "手足の曲がり・崩れ",     pos: { en: "natural arms and legs", ja: "手足は自然な形" } },
   { en: "extra fingers",       ja: "指の増殖",               pos: { en: "five fingers on each hand", ja: "指は片手に5本" } },
   { en: "temporal flicker",    ja: "フレーム間のちらつき",   pos: { en: "stable brightness and color from frame to frame", ja: "明るさと色はコマごとに安定" } },
   { en: "identity drift",      ja: "顔が途中で変わる",       pos: { en: "the same face from start to end", ja: "最初から最後まで同じ顔" } },
@@ -502,7 +502,7 @@ const PLACE_CHIPS = [
    空の cameras は「用途におまかせ」= 用途プリセットの流れを使う。 */
 const FLOW_PATTERNS = [
   { v: "",        l: "用途におまかせ",   desc: "選んだ用途に合う流れを自動で当てます", cameras: [] },
-  { v: "quiet",   l: "静か→動く→静か",  desc: "いちばん破綻しにくい基本形",
+  { v: "quiet",   l: "静か→動く→静か",  desc: "迷ったときの、基本の形",
     cameras: ["locked-off", "dolly in", "locked-off"] },
   { v: "closein", l: "だんだん寄る",     desc: "主役に注目を集めたいとき",
     cameras: ["dolly in"] },
@@ -532,10 +532,10 @@ const SPECIALTY_KINDS = [
   { v: "",              l: "（通常の素材）" },
   { v: "storyboard",    l: "ストーリーボード",
     uses: "コマ割りと読み順", notUses: "背景の質感・色（構図の参考のみ）" },
-  { v: "blockout-rough", l: "3Dブロックアウト・粗",
+  { v: "blockout-rough", l: "3Dの下書き・粗い（ブロックアウト）",
     uses: "人物と物の配置・動線", notUses: "白模型の質感・色",
     carryHint: "人物配置・動線", discardDefault: "白模型の質感・色・素材" },
-  { v: "blockout-fine",  l: "3Dブロックアウト・精",
+  { v: "blockout-fine",  l: "3Dの下書き・細かい（ブロックアウト）",
     uses: "構図とカメラ位置", notUses: "白模型の質感・色",
     carryHint: "カメラ位置・画角・構図", discardDefault: "白模型の質感・色・素材" }
 ];

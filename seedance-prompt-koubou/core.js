@@ -348,9 +348,9 @@ function estimateCosts(s) {
       return {
         place: c.place, placeName: p.l, sec: sec, perSec: per, total: total, unit: c.unit,
         /* 長さがまだ分からないとき（編集で、元の動画の長さが空）は「約0」ではなく1秒あたりで出す */
-        text: sec > 0 ? "約" + (c.unit === "ドル" ? (Math.round(total * 100) / 100).toFixed(2) : Math.round(total)) + c.unit
-          : "1秒あたり約" + Math.round(per * 1000) / 1000 + c.unit,
-        basis: c.from ? c.from[0] + "秒で" + c.from[1] + "からの計算" : "1秒" + c.perSec,
+        text: (sec > 0 ? "約" + (c.unit === "ドル" ? (Math.round(total * 100) / 100).toFixed(2) : Math.round(total)) + c.unit
+          : "1秒あたり約" + Math.round(per * 1000) / 1000 + c.unit).replace(/(\d)([A-Za-z])/, "$1 $2"),
+        basis: c.from ? c.from[0] + "秒で" + c.from[1] + c.unit + "からの計算" : ("1秒" + c.perSec + c.unit).replace(/(\d)([A-Za-z])/, "$1 $2"),
         note: c.note || "", checkedAt: c.checkedAt, source: c.source
       };
     });
@@ -513,7 +513,7 @@ function parseScript(text) {
     const r = takeTalk(line) || takeSaid(line);
     /* 「女の子が坂を下りる」の次の行が「「行こう」と言う」なら、言うのは女の子。
        だれの口か書かないと、画面にいるほかの人が話すことがある */
-    if (r.said.length && who && /^口を開いて/.test(r.text)) {
+    if (r.said.length && who && r.text && !/[^、。](?:が|は)/.test(r.text)) {
       r.text = who + "が" + r.text;
       r.said.forEach(d => { if (!d.speaker) d.speaker = who; });
     }
@@ -543,8 +543,10 @@ function maxBeatsFor(dur) {
   return Math.max(1, Math.min(MAX_BEATS, Math.floor(dur / 3) || 1));
 }
 
-/* せりふを抜いたあと、「口を開いて言う」だけが残ったカット */
-const TALK_ONLY = /^(?:[^、。]{1,20}(?:が|は))?口を開いて(?:話しはじめる|話す|[言話叫つ呟さ囁答告][^。、]{0,5})$/;
+/* せりふを抜いたあと、「口を開いて言う」「小さく言う」だけが残ったカットかどうか */
+function talkOnly(x) {
+  return x.said.length > 0 && /^(?:[^、。]{1,20}(?:が|は))?(?:口を開いて)?[^、。]{0,6}(?:言|話|叫|つぶや|呟|ささや|囁|答え|告げ)[^、。]{0,6}$/.test(x.text);
+}
 
 /* 全体の説明：公式の「主役＋場所＋出来事」の順に、人が読んで分かる文にする */
 function simpleSummary(sp, parsed) {
@@ -558,7 +560,7 @@ function simpleSummary(sp, parsed) {
   else if (place) parts.push("場所は" + place);
   /* 全体の説明に「最後は、口を開いて言う」と書いても、どんな動画か伝わらない。
      見て分かる出来事の行だけで書く（全部がせりふの行なら、そのまま使う） */
-  const seen = parsed.filter(x => !TALK_ONLY.test(x.text));
+  const seen = parsed.filter(x => !talkOnly(x));
   const use = seen.length ? seen : parsed;
   parts.push(use[0].text);
   if (use.length > 1) parts.push("最後は、" + use[use.length - 1].text);
@@ -648,8 +650,8 @@ function applySimple(s) {
     const b = newBeat(secs[i]);
     /* 同じ人が続けて話すときは「少女が座る、少女が口を開いて言う」とくり返さない */
     b.event = g.map((x, j) => {
-      const who = j && TALK_ONLY.test(x.text) ? personOf(x.text) : "";
-      return who && who === personOf(g[j - 1].text) ? x.text.slice(who.length + 1) : x.text;
+      const who = j && x.said.length ? personOf(x.text) : "";
+      return who && x.text.indexOf(who + "が") === 0 && who === personOf(g[j - 1].text) ? x.text.slice(who.length + 1) : x.text;
     }).filter(Boolean).join("、");
     /* 台本に「カメラが寄る」のように書いてあれば、そちらを使う（動きが2つにならないように） */
     b.move = cameraMoves(b.event, "").moves.length ? "" : cams[i % cams.length] || "";

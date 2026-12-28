@@ -187,7 +187,7 @@ function createStore(storage, tabId) {
     const other = entryOf((gone ? "消した「" : "上書きした「") + name + "」", was, { project: name, gone: gone, redo: isUndo });
     const before = memory;
     if (!change(d, [e.id], [other])) { memory = before; delete used[e.id]; return { failed: true, project: name }; }
-    return { label: e.label, light: !!e.light, project: name, removed: !e.state };
+    return { label: e.label, light: !!e.light, project: name, removed: !e.state, swapped: !!was };
   }
 
   function names() { return Object.keys(read().projects).sort(); }
