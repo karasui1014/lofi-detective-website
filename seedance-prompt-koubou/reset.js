@@ -18,7 +18,9 @@
 
     try {
       if ("serviceWorker" in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
+        /* 同じサイトにほかのツールもあるので、この工房の分だけを外す */
+        const here = new URL("./", location.href).href;
+        const regs = (await navigator.serviceWorker.getRegistrations()).filter(r => r.scope === here);
         say("見つかった Service Worker: " + regs.length + "件");
         for (const r of regs) {
           await r.unregister();
@@ -33,7 +35,7 @@
 
     try {
       if (window.caches) {
-        const keys = await caches.keys();
+        const keys = (await caches.keys()).filter(k => k.indexOf("seedance-koubou-") === 0);
         say("見つかったキャッシュ: " + (keys.length ? keys.join(", ") : "なし"));
         for (const k of keys) {
           await caches.delete(k);
@@ -96,9 +98,14 @@
   });
 
   document.getElementById("btn-wipe").addEventListener("click", () => {
-    if (!confirm("保存した作品をすべて消します。元に戻せません。よろしいですか？")) return;
-    localStorage.removeItem("seedance_koubou_v1");
-    say("保存した作品をすべて消しました。");
+    if (!confirm("保存した作品・作りかけの内容・控えを、すべて消します。元に戻せません。よろしいですか？")) return;
+    /* 作品のほかに、作りかけの内容・控え・壊れて開けなかったときに取っておいた元のデータ（_broken）がある。
+       「全部消す」と言って押してもらうので、残さず消す。消えたかどうかは、見て確かめてから言う */
+    const keys = ["seedance_koubou_v1", "seedance_koubou_v1_broken"];
+    try { keys.forEach(k => localStorage.removeItem(k)); } catch (e) { /* 下で確かめる */ }
+    let left = true;
+    try { left = keys.some(k => localStorage.getItem(k) !== null); } catch (e) { /* 読めないときは、消えたと言わない */ }
+    say(left ? "消せませんでした。ブラウザの設定で、保存が止められているようです。" : "この端末に保存していたものを、すべて消しました。");
   });
 
   run();

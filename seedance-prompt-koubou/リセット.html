@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>キャッシュをリセット | シーダンス2.5 プロンプト工房</title>
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -13,7 +14,7 @@
     <p class="header-badge">RESET</p>
     <h1 class="site-title">キャッシュをリセット</h1>
     <p class="site-lead">
-      画面が古いままのときは、このページを開くだけで直ります。<br>
+      画面が古いままのときは、このページを開くと、ためてあったファイルを新しくします。<br>
       保存した作品は消えません。
     </p>
   </div>
@@ -26,7 +27,7 @@
       <pre id="log" class="output"></pre>
       <div class="btn-row">
         <button type="button" id="btn-go" class="add-btn">工房を開き直す</button>
-        <button type="button" id="btn-wipe" class="add-btn">保存した作品も全部消す（要注意）</button>
+        <button type="button" id="btn-wipe" class="add-btn">保存した作品も、控えも、全部消す（元に戻せません）</button>
       </div>
       <p class="hint">
         「工房を開き直す」を押すと、いちばん新しい画面が読み込まれます。<br>
@@ -36,6 +37,6 @@
   </div>
 </main>
 
-<script src="reset.js"></script>
+<script src="reset.js?v=11"></script>
 </body>
 </html>

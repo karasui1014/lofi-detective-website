@@ -2,28 +2,28 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Seedance 2.5（シーダンス2.5）専用のプロンプト作成ツール。素材ゼロのおまかせ1カットから、参照素材でキャラを固定した連作、30秒フル演出まで。ビート表で時間割を組み、破綻チェッカーが事故を事前に止めます。すべて端末内で処理されます。">
+<meta name="description" content="Seedance（シーダンス）2.6・2.6 Flash・2.5・2.5 Flash に対応したプロンプト作成ツール。版ごとに選べる長さ・解像度・画面比だけを出し、アニメMV向けの指示を時間割で組み立てます。よそで作ったプロンプトも、貼るだけで点検できます。すべて端末の中で処理されます。">
 <meta name="theme-color" content="#14161c">
 <meta property="og:title" content="シーダンス2.5 プロンプト工房">
-<meta property="og:description" content="30秒ワンパス時代のSeedance 2.5を、香盤表として設計する。素材ゼロから始められるプロンプト作成ツール。">
+<meta property="og:description" content="Seedance 2.6・2.6 Flash・2.5・2.5 Flash に対応。アニメMVのカットを、版に合った設定と時間割で組み立てるプロンプト作成ツール。">
 <meta property="og:type" content="website">
-<title>シーダンス2.5 プロンプト工房 | Seedance 2.5 プロンプト作成ツール</title>
+<title>シーダンス2.5 プロンプト工房 | Seedance 2.6・2.5 のプロンプト作成ツール</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
 <header class="site-header">
   <div class="header-inner">
-    <p class="header-badge">SEEDANCE 2.5 PROMPT WORKSHOP</p>
+    <p class="header-badge">SEEDANCE PROMPT WORKSHOP</p>
     <h1 class="site-title">シーダンス2.5 プロンプト工房</h1>
     <p class="site-lead">
-      30秒ワンパス時代のプロンプトは、絵の説明ではなく<strong>香盤表</strong>です。<br>
-      素材ゼロでも始められて、慣れたらフル演出まで同じ画面で作れます。
+      <strong>Seedance 2.6・2.6 Flash・2.5・2.5 Flash に対応。</strong><br>
+      1行書けば、版に合ったプロンプトになります。手持ちの文は、貼るだけで点検できます。
     </p>
     <div class="uimode" id="uimode">
       <button type="button" data-ui="ai">
@@ -32,29 +32,46 @@
       </button>
       <button type="button" data-ui="simple" class="on">
         <span class="uimode-name">かんたん</span>
-        <span class="uimode-desc">3つ埋めるだけ</span>
+        <span class="uimode-desc">1行ずつ書くだけ</span>
       </button>
       <button type="button" data-ui="pro">
         <span class="uimode-name">こだわり</span>
         <span class="uimode-desc">1カットずつ作り込む</span>
       </button>
+      <button type="button" data-ui="check">
+        <span class="uimode-name">貼って点検</span>
+        <span class="uimode-desc">手持ちの文を調べる</span>
+      </button>
     </div>
   </div>
 </header>
 
-<div class="projectbar">
+<div class="projectbar" id="projectbar">
   <div class="projectbar-inner">
-    <label for="project-select">保存した作品</label>
-    <select id="project-select"><option value="">（未保存）</option></select>
-    <button type="button" id="btn-load" class="mini">読込</button>
+    <label for="project-select" class="pm">保存した作品</label>
+    <select id="project-select" class="pm"></select>
+    <button type="button" id="btn-load" class="mini pm">読込</button>
     <button type="button" id="btn-save" class="mini primary">保存</button>
-    <button type="button" id="btn-delete" class="mini danger">削除</button>
+    <button type="button" id="btn-delete" class="mini danger pm">削除</button>
     <span class="spacer"></span>
+    <button type="button" id="btn-undo" class="mini undo-btn" hidden></button>
+    <button type="button" id="btn-redo" class="mini" hidden>やり直す</button>
+    <span id="undo-note" class="undo-note" hidden>戻せるのは、この画面を閉じるまでです</span>
     <button type="button" id="btn-new" class="mini">新規</button>
-    <button type="button" id="btn-export" class="mini">JSON書出</button>
-    <button type="button" id="btn-import" class="mini">JSON読込</button>
+    <button type="button" id="btn-export" class="mini pm" title="いまの作品を、JSONファイルに書き出します">ファイルに控える</button>
+    <button type="button" id="btn-import" class="mini pm" title="書き出したJSONファイルを読み込みます">ファイルから戻す</button>
+    <button type="button" id="btn-pm" class="mini pm-toggle" aria-expanded="false" aria-controls="projectbar">作品を開く・控え</button>
     <input type="file" id="file-import" accept="application/json,.json" hidden>
   </div>
+</div>
+
+<div class="notice notice--alert" id="save-alert" role="alert" hidden>
+  <p id="save-alert-text"></p>
+  <button type="button" class="mini" id="btn-alert-export">ファイルに控える</button>
+</div>
+<div class="notice" id="notice" role="status" hidden>
+  <p id="notice-text"></p>
+  <button type="button" class="mini" id="btn-notice-close">閉じる</button>
 </div>
 
 <main class="layout">
@@ -62,30 +79,88 @@
   <!-- ══════════════ 左：エディタ ══════════════ -->
   <div class="editor">
 
+    <!-- ══════ 版と基本の設定（どのモードでも最初に出る） ══════ -->
+    <section class="panel setup-panel" id="step-setup">
+      <h2 class="panel-title">版と基本の設定</h2>
+      <div class="model-grid" id="model-grid" role="group" aria-label="Seedance の版"></div>
+      <p class="hint" id="model-note"></p>
+      <details class="more mt-s" id="setup-basic" open>
+      <summary>画風・長さ・画面比<span class="more-now" id="setup-basic-now"></span></summary>
+      <div class="field">
+        <span class="label-like">画風</span>
+        <div class="pick-row" id="style-picks" role="group" aria-label="画風"></div>
+      </div>
+      <div class="form-row" id="setup-length">
+        <div class="field">
+          <label for="set-duration">長さ<span class="opt" id="duration-range"></span></label>
+          <div class="sec-row"><input type="number" id="set-duration" inputmode="numeric" step="1"><span>秒</span></div>
+          <div class="pick-row small mt-xs" id="quick-seconds"></div>
+        </div>
+        <div class="field">
+          <label for="set-aspect">画面比</label>
+          <select id="set-aspect"></select>
+        </div>
+      </div>
+      <p class="hint" id="setup-auto" hidden></p>
+      </details>
+      <details class="more" id="setup-more">
+        <summary>作る場所・解像度・音<span class="more-now" id="setup-more-now"></span></summary>
+        <div class="form-row">
+          <div class="field">
+            <label for="set-place">どこで作りますか？</label>
+            <select id="set-place"></select>
+          </div>
+          <div class="field">
+            <label for="set-resolution">解像度</label>
+            <select id="set-resolution"></select>
+          </div>
+        </div>
+        <p class="hint mb" id="place-note"></p>
+        <div class="field checkline">
+          <label><input type="checkbox" id="set-nobgm"> BGMなし（曲はあとで載せる）</label>
+          <label><input type="checkbox" id="set-nosubs"> 字幕なし</label>
+          <p class="hint">書いても、まれに曲や文字が入ることがあります（公式の案内）。そのときは作り直すか、編集で消してください。</p>
+        </div>
+      </details>
+      <details class="more" id="setup-bpm">
+        <summary>曲のテンポから長さを決める</summary>
+        <div class="form-row">
+          <div class="field">
+            <label for="bpm">テンポ<span class="opt">（BPM）</span></label>
+            <input type="number" id="bpm" inputmode="numeric" min="30" max="300" placeholder="例:110">
+          </div>
+          <div class="field">
+            <label for="bars">小節の数<span class="opt">（4拍子）</span></label>
+            <input type="number" id="bars" inputmode="numeric" min="1" max="64" placeholder="例:4">
+          </div>
+        </div>
+        <p class="hint" id="bars-result">2つ入れると、その小節がちょうど入る長さを計算します。</p>
+        <button type="button" class="add-btn" id="btn-bars" hidden></button>
+      </details>
+      <details class="more" id="setup-cost">
+        <summary>費用の目安<span class="more-now" id="cost-now"></span></summary>
+        <ul class="cost-list" id="cost-list"></ul>
+        <p class="hint" id="cost-video"></p>
+        <p class="hint">場所・プラン・時期で変わります。作る前に、その画面に出る数字を確かめてください。</p>
+      </details>
+      <p class="hint" id="facts-line"></p>
+      <p class="simple-readout" id="setup-notice" role="status" hidden></p>
+    </section>
+
     <!-- ══════ AIにおまかせ（ChatGPT・Claude連携） ══════ -->
     <section class="panel simple-panel ai-panel" id="step-ai" hidden>
       <h2 class="panel-title"><span class="step-num">1</span>やりたいことを書く</h2>
       <p class="panel-note">
         箇条書きでも、ふつうの文章でも大丈夫です。<strong>誰が・どこで・何が起きるか</strong>と、
-        どんな気分の映像にしたいかを書くと、AIがカット割り・カメラ・光・台詞まで組み立てます。
+        どんな気分の映像にしたいかを書くと、AIがカット割り・カメラ・光・せりふまで組み立てます。
       </p>
-      <textarea id="ai-idea" rows="6" placeholder="夕方の商店街。配達員の女性が自転車を押して歩いてくる。
-小さな花屋の前で足を止めて、店主のおばあさんに包みを渡す。
-おばあさんが「いつもありがとうね」と笑う。
-最後は夕日の中を自転車で帰っていく。あたたかくて少し切ない雰囲気で。"></textarea>
-      <div class="form-row">
-        <div class="field">
-          <label for="ai-duration">長さ</label>
-          <select id="ai-duration"></select>
-        </div>
-        <div class="field">
-          <label for="ai-aspect">画面比</label>
-          <select id="ai-aspect"></select>
-        </div>
-      </div>
+      <textarea id="ai-idea" rows="6" placeholder="夏の終わりの海辺の町。ギターを背負った女の子が坂道を下りてくる。
+防波堤に腰かけて、海を見ながら小さく息をつく。
+風で髪が揺れて、ふっと笑う。
+最後は夕焼けの海を引きで。さみしいけど、少し前を向ける感じで。"></textarea>
       <p class="hint">
-        同じ人物や商品を出したいときは、先に「かんたん」か「こだわり」で参考画像を入れておくと、
-        AIへの頼む文に画像の役割も入ります。
+        版・画風・長さ・画面比は、上の「版と基本の設定」で決めたものが頼む文に入ります。<br>
+        同じ人物を出したいときは、先に「かんたん」か「こだわり」で参考の絵を入れておくと、絵の役割も入ります。
       </p>
 
       <h2 class="panel-title mt"><span class="step-num">2</span>AIに頼む文をコピーして、AIに貼る</h2>
@@ -101,22 +176,26 @@
       <div class="ai-actions">
         <button type="button" id="btn-ai-import" class="primary big">読み込んでプロンプトを作る</button>
       </div>
-      <p class="simple-readout" id="ai-readout"></p>
+      <p class="simple-readout" id="ai-readout" role="status" hidden></p>
       <div class="simple-foot">
         読み込むと<strong>「こだわり」</strong>に切り替わり、全部埋まった状態から1カットずつ直せます。
-        右側に完成したプロンプトと、崩れやすい所のチェック結果が出ます。
+        読み込む前の内容には、上の「戻す」で戻せます。
       </div>
     </section>
 
     <!-- ══════ かんたんモード ══════ -->
     <section class="panel simple-panel" id="step-simple">
+      <div class="source-note" id="source-note" role="status" hidden>
+        <p id="source-note-text"></p>
+        <button type="button" class="mini" id="btn-rebuild">この画面の内容で作り直す</button>
+      </div>
       <h2 class="panel-title"><span class="step-num">1</span>何を作りますか？</h2>
       <div class="purpose-grid" id="purpose-grid"></div>
 
       <h2 class="panel-title mt"><span class="step-num">2</span>参考<span class="opt-h">（画像がなくてもOK）</span></h2>
       <p class="panel-note">
-        画像を置いて、それが<strong>何を決める素材なのか</strong>だけ選んでください。<br>
-        同じ人物や同じ商品を出したいときに要ります。<strong>4〜7枚が最適</strong>で、多いほど崩れます。
+        同じ人物や同じ物を出したいときに使います。絵を置いて、<strong>何の見本なのか</strong>だけ選んでください。<br>
+        <strong>実在の人の顔写真は使えません</strong>（公式の決まり）。アニメのキャラクターの絵なら使えます。
       </p>
       <div class="simple-img-grid" id="simple-images"></div>
       <label class="file-pick big">＋ 画像を追加（まとめて選べます）
@@ -131,11 +210,11 @@
       <div class="form-row">
         <div class="field">
           <label for="simple-subject-name">主役の呼び名<span class="opt">（任意）</span></label>
-          <input type="text" id="simple-subject-name" maxlength="30" placeholder="例:配達員の女性" autocomplete="off">
+          <input type="text" id="simple-subject-name" maxlength="30" placeholder="例:ギターを背負った女の子" autocomplete="off">
         </div>
         <div class="field">
           <label for="simple-place">場所<span class="opt">（自由に書けます）</span></label>
-          <input type="text" id="simple-place" maxlength="40" placeholder="例:夕方の商店街" autocomplete="off">
+          <input type="text" id="simple-place" maxlength="40" placeholder="例:夕方の海辺の町" autocomplete="off">
         </div>
       </div>
       <div class="field">
@@ -151,32 +230,21 @@
         <label for="simple-script">何が起きますか？<span class="req">必須</span></label>
         <p class="hint mb">
           ざっくりで大丈夫です。<strong>1行ずつ、起きることを順番に</strong>書いてください。
-          書いた行がそのまま時間割になります。<strong>「かぎかっこ」で書いた部分は台詞</strong>として扱います。
+          書いた行がそのまま時間割になります。<strong>「かぎかっこ」で書いた言葉は、せりふ</strong>として扱います。
         </p>
-        <textarea id="simple-script" rows="6" placeholder="配達員の女性が自転車を押して歩いてくる
-店先で足を止めて、店主に小さな包みを手渡す
-「ありがとうございました」
-自転車にまたがって、来た道を戻っていく"></textarea>
+        <textarea id="simple-script" rows="6" placeholder="女の子が坂道をゆっくり下りてくる
+防波堤に腰かけて、海を見つめる
+風で髪が揺れて、口元が少しゆるむ
+夕焼けの海が画面いっぱいに広がる"></textarea>
       </div>
-      <div class="form-row">
-        <div class="field">
-          <label for="simple-duration">長さ</label>
-          <select id="simple-duration"></select>
-        </div>
-        <div class="field">
-          <label for="simple-aspect">画面比</label>
-          <select id="simple-aspect"></select>
-        </div>
-      </div>
-
       <h2 class="panel-title mt"><span class="step-num">5</span>固定</h2>
       <p class="panel-note">
         <strong>途中で変わってほしくないもの</strong>を選んでください。
-        AI動画がいちばん崩れるのは「顔が別人になる」「商品の形が変わる」です。ここで止められます。
+        選んだものは「変えない」という指示になります。必ず守られるわけではありませんが、崩れを減らす助けになります。
       </p>
       <div class="pick-row" id="fix-picks"></div>
 
-      <p class="simple-readout" id="simple-readout"></p>
+      <p class="simple-readout" id="simple-readout" role="status"></p>
 
       <div class="simple-foot">
         もっと細かく決めたくなったら、上の<strong>「こだわり」</strong>に切り替えてください。
@@ -184,8 +252,38 @@
       </div>
     </section>
 
+    <!-- ══════ 貼って点検 ══════ -->
+    <section class="panel simple-panel" id="step-check" hidden>
+      <h2 class="panel-title"><span class="step-num">1</span>プロンプトを貼る</h2>
+      <p class="panel-note">
+        ChatGPT などで作った文や、前に使った文を貼ってください。<strong>秒数・時刻のすき間・素材の数・音と字幕・カメラの重なり</strong>を、版の決まりと照らします。<br>
+        読むのはこの端末の中だけで、どこにも送りません。
+      </p>
+      <textarea id="check-text" rows="11" placeholder="例:
+0-4s: 女の子が坂道をゆっくり下りてくる。
+4-9s: 防波堤に腰かけて、海を見つめる。カメラがゆっくり寄る。"></textarea>
+      <div class="ai-actions">
+        <button type="button" id="btn-check-paste" class="add-btn">コピーした文を貼る</button>
+        <button type="button" id="btn-check-sample" class="add-btn">見本で試す</button>
+        <button type="button" id="btn-check-clear" class="add-btn" hidden>文を消す</button>
+      </div>
+      <p class="hint" id="check-count"></p>
+
+      <h2 class="panel-title mt"><span class="step-num">2</span>どの版で作りますか？</h2>
+      <div class="model-grid" id="check-models" role="group" aria-label="点検する版"></div>
+      <p class="hint" id="check-model-note"></p>
+
+      <h2 class="panel-title mt"><span class="step-num">3</span>作る長さ<span class="opt-h">（決まっていれば）</span></h2>
+      <div class="sec-row"><input type="number" id="check-sec" inputmode="numeric" step="1" placeholder="例:15" aria-label="作る長さ（秒）"><span>秒</span></div>
+      <p class="hint">作る画面で選ぶ秒数です。入れると、文の中の時間割と合っているかも調べます。</p>
+
+      <div class="simple-foot">
+        最初から作るときは、上の<strong>「かんたん」</strong>が近道です。ここに貼った文は、作りかけの作品とは別に残ります。
+      </div>
+    </section>
+
     <!-- ① モード -->
-    <section class="panel" id="step-mode">
+    <section class="panel" id="step-mode" data-pro>
       <h2 class="panel-title"><span class="step-num">1</span>モードを選ぶ</h2>
       <p class="panel-note">用意できる素材でモードが決まります。何も無くても大丈夫です。</p>
       <div class="mode-grid" id="mode-grid"></div>
@@ -193,8 +291,8 @@
     </section>
 
     <!-- ② 目的・尺 -->
-    <section class="panel" id="step-meta">
-      <h2 class="panel-title"><span class="step-num">2</span>目的・尺・画面比</h2>
+    <section class="panel" id="step-meta" data-pro>
+      <h2 class="panel-title"><span class="step-num">2</span>内容と作品名</h2>
       <div class="form-row">
         <div class="field">
           <label for="preset-select">用途プリセット</label>
@@ -202,50 +300,37 @@
         </div>
         <div class="field">
           <label for="meta-name">作品名<span class="opt">（保存用）</span></label>
-          <input type="text" id="meta-name" maxlength="60" placeholder="例:雨上がりの市場" autocomplete="off">
-        </div>
-      </div>
-      <div class="form-row three-col">
-        <div class="field">
-          <label for="meta-duration">総尺</label>
-          <select id="meta-duration"></select>
-        </div>
-        <div class="field">
-          <label for="meta-aspect">画面比</label>
-          <select id="meta-aspect"></select>
-        </div>
-        <div class="field">
-          <label for="meta-resolution">解像度</label>
-          <select id="meta-resolution"></select>
+          <input type="text" id="meta-name" maxlength="60" placeholder="例:夏の終わりのサビ" autocomplete="off">
         </div>
       </div>
       <div class="field">
         <label for="meta-purpose">用途<span class="opt">（任意）</span></label>
-        <input type="text" id="meta-purpose" maxlength="40" placeholder="例:商品広告 / SNSショート" autocomplete="off">
+        <input type="text" id="meta-purpose" maxlength="40" placeholder="例:MV / ショート動画" autocomplete="off">
       </div>
       <div class="field">
-        <label for="meta-summary">この30秒でやりたいこと<span class="req">必須</span></label>
-        <textarea id="meta-summary" rows="2" placeholder="例:雨上がりの市場で、配達員が真鍮の筒を手渡すまで"></textarea>
+        <label for="meta-summary">この動画でやりたいこと<span class="req">必須</span></label>
+        <textarea id="meta-summary" rows="2" placeholder="例:ギターを背負った女の子が、夕方の海辺の町で立ち止まり、少し前を向くまで"></textarea>
       </div>
     </section>
 
     <!-- ③ 登場人物 -->
-    <section class="panel" id="step-characters">
-      <h2 class="panel-title"><span class="step-num">3</span>登場人物（キャラクター定義）</h2>
+    <section class="panel" id="step-characters" data-pro>
+      <h2 class="panel-title"><span class="step-num">3</span>登場人物</h2>
       <p class="panel-note">
-        視覚アンカーは<strong>3〜5個</strong>が最適。多すぎても少なすぎても顔が崩れます。<br>
-        ここで作った文は毎回一字一句同じものを使うので、連作で同じ人物が保てます。
+        見た目の特徴を<strong>3〜5個</strong>書くと、同じ人物に見えやすくなります。<br>
+        別のカットを作るときも、ここの文をそのまま使い回してください。
       </p>
       <div id="character-list"></div>
       <button type="button" id="btn-add-character" class="add-btn">＋ 人物を追加</button>
     </section>
 
     <!-- ④ 参照マニフェスト -->
-    <section class="panel" id="step-refs">
-      <h2 class="panel-title"><span class="step-num">4</span>参照マニフェスト</h2>
+    <section class="panel" id="step-refs" data-pro>
+      <h2 class="panel-title"><span class="step-num">4</span>参照する素材</h2>
       <p class="panel-note">
-        ここに置く画像は<strong>あなたが見分けるための確認用サムネイル</strong>です。生成には使われません（AIには送信されません）。<br>
-        出来上がったプロンプトの @Image 1 の順番どおりに、<strong>生成サイト側で改めて素材をアップ</strong>してください。
+        ここに置く絵は<strong>あなたが見分けるための控え</strong>です。この工房からは、どこにも送りません。<br>
+        できたプロンプトの @Image 1 などの番号どおりに、<strong>作る画面のほうにも素材を入れて</strong>ください。<br>
+        実在の人の顔が写った写真や動画は、参照に使えません（公式の決まり）。
       </p>
       <p class="ref-count" id="ref-count"></p>
       <div id="ref-list"></div>
@@ -257,125 +342,141 @@
     </section>
 
     <!-- ⑤ 編集モード専用 -->
-    <section class="panel" id="step-edit">
-      <h2 class="panel-title"><span class="step-num">5</span>編集の前提</h2>
-      <div class="field">
-        <label for="edit-keep">そのまま維持するもの<span class="req">必須</span></label>
-        <input type="text" id="edit-keep" placeholder="例:人物・カメラワーク・照明" autocomplete="off">
-        <p class="hint">ここを書かないと全体が作り直されます。編集は20秒以下がいちばん安定します。</p>
+    <section class="panel" id="step-edit" data-pro>
+      <h2 class="panel-title"><span class="step-num">5</span>変えるところ</h2>
+      <p class="panel-note">
+        <strong>何を、何に変えるか</strong>を1つずつ書きます。書いていない部分は、元の動画のまま残すように頼みます。
+      </p>
+      <div class="pick-row small" id="edit-quick"></div>
+      <div id="change-list" class="mt-s"></div>
+      <button type="button" id="btn-add-change" class="add-btn">＋ 変えるところを追加</button>
+      <div class="form-row mt-s">
+        <div class="field">
+          <label for="edit-src">元の動画の長さ<span class="opt">（秒・任意）</span></label>
+          <input type="number" id="edit-src" inputmode="decimal" min="0" placeholder="例:15">
+          <p class="hint">編集できるのは4〜30秒の動画です。20秒までが安定しやすいです。</p>
+        </div>
+        <div class="field">
+          <label for="edit-keep">とくに変えてほしくないもの<span class="opt">（任意）</span></label>
+          <input type="text" id="edit-keep" placeholder="例:人物の顔・カメラの動き" autocomplete="off">
+        </div>
       </div>
       <div class="field checkline">
         <label><input type="checkbox" id="edit-then-extend"> このあと延長もする（2段階）</label>
         <p class="hint">
-          編集と延長は別のタスクなので、1本のプロンプトには混ぜられません。
-          チェックすると<strong>実行順に2本</strong>出します。
-          先に編集して、<strong>できた動画を元動画として延長</strong>する順序です。
+          編集と延長は、1本のプロンプトに混ぜられません。
+          チェックすると<strong>順番に2本</strong>出します。先に編集して、<strong>できた動画を元にして延長</strong>します。
         </p>
       </div>
     </section>
 
 
     <!-- 延長モード専用 -->
-    <section class="panel" id="step-extend">
-      <h2 class="panel-title"><span class="step-num">5</span>延長の前提</h2>
+    <section class="panel" id="step-extend" data-pro>
+      <h2 class="panel-title"><span class="step-num">5</span>どこを伸ばすか</h2>
       <div class="field">
         <label for="extend-dir">どちらへ伸ばすか</label>
         <select id="extend-dir"></select>
       </div>
       <div class="field">
         <label for="extend-boundary">つなぎ目の状態<span class="req">必須</span></label>
-        <textarea id="extend-boundary" rows="2" placeholder="例:配達員はカウンター前に立ち、筒を置き終えた直後。カメラはミディアムクローズで静止している。"></textarea>
-        <p class="hint">元動画の端で人物と物がどうなっているかを書きます。ここが曖昧だと continuity が切れます。</p>
+        <textarea id="extend-boundary" rows="2" placeholder="例:女の子は防波堤に座り、海の方を向いている。カメラは胸から上で止まっている。"></textarea>
+        <p class="hint">つなぎ目で、人物と物がどこにあるかを書きます。</p>
       </div>
     </section>
 
     <!-- 境界フレーム／キーフレーム -->
-    <section class="panel" id="step-frames">
-      <h2 class="panel-title"><span class="step-num">5</span>最初・最後のフレーム</h2>
-      <p class="panel-note">
-        <strong>2つの方式は別物です。</strong>「厳密指定」はAPIに境界フレームとして渡す方法で、
-        <strong>比率が最初の画像にロックされます</strong>（設定は本文と分けて出します）。
-        「意味的参照」は本文でお願いするだけなので、完全一致はしません。
-      </p>
-      <div class="form-row three-col">
+    <section class="panel" id="step-frames" data-pro>
+      <h2 class="panel-title"><span class="step-num">5</span>最初・最後・途中の絵</h2>
+      <div class="field">
+        <label for="frame-mode">決め方</label>
+        <select id="frame-mode"></select>
+      </div>
+      <p class="hint mb" id="frame-hint"></p>
+      <div class="form-row" id="frame-ends">
         <div class="field">
-          <label for="frame-mode">方式</label>
-          <select id="frame-mode"></select>
-        </div>
-        <div class="field">
-          <label for="frame-first">最初のフレーム</label>
+          <label for="frame-first">最初の絵</label>
           <select id="frame-first"></select>
         </div>
         <div class="field">
-          <label for="frame-last">最後のフレーム</label>
+          <label for="frame-last">最後の絵</label>
           <select id="frame-last"></select>
         </div>
       </div>
-      <p class="hint">中間のキーフレームは、参照マニフェストの各素材にある「キーフレーム秒」に数字を入れてください。ここで指定した素材の「使う属性」には、フレームの<strong>中身</strong>（例:人物が扉の前に立っている構図）を書きます。「最初のフレーム」とは書かないでください（二重指定になります）。</p>
-    </section>
-
-    <!-- ⑥ 初期状態 -->
-    <section class="panel" id="step-opening">
-      <h2 class="panel-title"><span class="step-num">6</span>初期状態（0秒の画）</h2>
-      <div class="field">
-        <textarea id="opening" rows="3" placeholder="例:配達員はフレーム左外。市場の露店は開いており、路面は濡れて反射している。カメラは地上1.6m、被写体の6m前方。"></textarea>
-        <p class="hint">人物・小道具・カメラが「開始時どこにあるか」を書きます。</p>
+      <div class="form-row" id="frame-keys">
+        <div class="field">
+          <label for="frame-keyfrom">この絵から</label>
+          <select id="frame-keyfrom"></select>
+        </div>
+        <div class="field">
+          <label for="frame-keyto">この絵まで</label>
+          <select id="frame-keyto"></select>
+        </div>
       </div>
     </section>
 
-    <!-- ⑦ ビート表 -->
-    <section class="panel highlight" id="step-beats">
-      <h2 class="panel-title"><span class="step-num">7</span><span id="beats-title">ビート表（時間割）</span><span class="core-badge">心臓部</span></h2>
+    <!-- ⑥ 初期状態 -->
+    <section class="panel" id="step-opening" data-pro>
+      <h2 class="panel-title"><span class="step-num">6</span>最初の状態（0秒の画）</h2>
+      <div class="field">
+        <textarea id="opening" rows="3" placeholder="例:坂道の上に女の子が立っている。左手でギターケースの肩ひもを持ち、海の方を見ている。"></textarea>
+        <p class="hint">人物・持ち物が、始まりの時点でどこにあるかを書きます。</p>
+      </div>
+    </section>
+
+    <!-- ⑦ カット表 -->
+    <section class="panel highlight" id="step-beats" data-pro>
+      <h2 class="panel-title"><span class="step-num">7</span><span id="beats-title">カット表（時間割）</span><span class="core-badge">いちばん大事</span></h2>
       <p class="panel-note">
-        30秒を分割して、各区間で<strong>何が起きるか</strong>を書きます。<br>
-        コツは<strong>静 → 動 → 静</strong>。1ビート＝連続した1つの主要動作、カメラの動きも1つだけ。
+        動画を区切って、それぞれで<strong>何が起きるか</strong>を書きます。<br>
+        コツは<strong>静 → 動 → 静</strong>。1つのカットに、主な動きは1つ。カメラの動きも1つだけ。
       </p>
       <div class="beat-bar" id="beat-bar"></div>
       <p class="beat-total" id="beat-total"></p>
       <div id="beat-list"></div>
       <div class="btn-row">
-        <button type="button" id="btn-add-beat" class="add-btn">＋ ビートを追加</button>
-        <button type="button" id="btn-even-beat" class="add-btn">均等割り</button>
+        <button type="button" id="btn-add-beat" class="add-btn">＋ カットを追加</button>
+        <button type="button" id="btn-even-beat" class="add-btn">秒数を均等にする</button>
         <button type="button" id="btn-tmpl-beat" class="add-btn">静→動→静で入れ直す</button>
       </div>
     </section>
 
-    <!-- 2段階：延長部分のビート表（1本目のビート表の後ろに置く） -->
-    <section class="panel" id="step-stage2">
-      <h2 class="panel-title"><span class="step-num">8</span>2本目：延長部分のビート表</h2>
+    <!-- 2段階：延長部分のカット表（1本目のカット表の後ろに置く） -->
+    <section class="panel" id="step-stage2" data-pro>
+      <h2 class="panel-title"><span class="step-num">8</span>2本目：延長部分のカット表</h2>
       <p class="panel-note">1本目（編集）で作った動画を元にして、その続きを作ります。</p>
       <div class="field">
         <label for="stage2-duration">延長する長さ</label>
-        <select id="stage2-duration"></select>
+        <div class="sec-row"><input type="number" id="stage2-duration" inputmode="numeric" min="4" max="30" step="1"><span>秒</span></div>
       </div>
       <div class="beat-bar" id="stage2-bar"></div>
       <p class="beat-total" id="stage2-total"></p>
       <div id="stage2-list"></div>
       <div class="btn-row">
-        <button type="button" id="btn-add-stage2" class="add-btn">＋ ビートを追加</button>
-        <button type="button" id="btn-even-stage2" class="add-btn">均等割り</button>
+        <button type="button" id="btn-add-stage2" class="add-btn">＋ カットを追加</button>
+        <button type="button" id="btn-even-stage2" class="add-btn">秒数を均等にする</button>
       </div>
     </section>
 
     <!-- ⑧ 終了状態 -->
-    <section class="panel" id="step-closing">
-      <h2 class="panel-title"><span class="step-num">8</span>終了状態（最後の画）</h2>
+    <section class="panel" id="step-closing" data-pro>
+      <h2 class="panel-title"><span class="step-num">8</span>最後の状態（終わりの画）</h2>
       <div class="field">
-        <textarea id="closing" rows="3" placeholder="例:筒はカウンター中央に静止。配達員は正面やや右を向き、肩の力が抜けている。"></textarea>
+        <textarea id="closing" rows="3" placeholder="例:女の子は画面の右下に小さく座り、夕焼けの海が画面の大半を占めている。"></textarea>
         <p class="hint">「見て分かる状態」で書きます。感情ではなく体の位置と向きで。</p>
       </div>
     </section>
 
     <!-- ⑨ 映像 -->
-    <section class="panel" id="step-look">
-      <h2 class="panel-title"><span class="step-num">9</span>映像（ショット・光・質感）</h2>
+    <section class="panel" id="step-look" data-pro>
+      <h2 class="panel-title"><span class="step-num">9</span>画角・光・質感</h2>
       <div class="form-row four-col">
         <div class="field">
-          <label for="look-start">開始ショット</label>
+          <label for="look-start">始まりの画角</label>
           <select id="look-start"></select>
         </div>
         <div class="field">
-          <label for="look-end">終了ショット</label>
+          <label for="look-end">終わりの画角</label>
           <select id="look-end"></select>
         </div>
         <div class="field">
@@ -388,11 +489,11 @@
         </div>
       </div>
       <div class="field">
-        <span class="label-like">光（いちばん効きます）</span>
+        <span class="label-like">光</span>
         <div class="tag-group" id="tags-lighting"></div>
       </div>
       <div class="field">
-        <span class="label-like">質感・スタイル</span>
+        <span class="label-like">質感</span>
         <div class="tag-group" id="tags-textures"></div>
       </div>
       <div class="field">
@@ -402,25 +503,26 @@
     </section>
 
     <!-- ⑩ 音声 -->
-    <section class="panel" id="step-audio">
+    <section class="panel" id="step-audio" data-pro>
       <h2 class="panel-title"><span class="step-num">10</span>音声</h2>
       <p class="panel-note">記号（ <code>( )</code> <code>&lt; &gt;</code> <code>{ }</code> <code>【 】</code> ）は自動で付きます。中身だけ書いてください。</p>
       <div class="field">
         <label for="audio-ambience">環境音<span class="opt">（読点か改行で区切り）</span></label>
-        <input type="text" id="audio-ambience" placeholder="例:ガラス屋根に当たる小雨、遠くの路面電車、濡れた路面の足音" autocomplete="off">
+        <input type="text" id="audio-ambience" placeholder="例:寄せては返す波、遠くのカモメ、風の音" autocomplete="off">
       </div>
       <div class="field">
         <label for="audio-music">音楽</label>
         <input type="text" id="audio-music" placeholder="例:静かなピアノ、控えめなストリングス" autocomplete="off">
       </div>
       <div class="field checkline">
-        <label><input type="checkbox" id="audio-silence"> 音楽・ナレーション・勝手な字幕を出さない</label>
+        <label><input type="checkbox" id="audio-nonarr"> ナレーションなし</label>
+        <p class="hint">「BGMなし」「字幕なし」は、上の「版と基本の設定」にあります。</p>
       </div>
       <div class="field">
-        <span class="label-like">セリフ</span>
+        <span class="label-like">せりふ</span>
         <div id="dialogue-list"></div>
-        <button type="button" id="btn-add-dialogue" class="add-btn">＋ セリフを追加</button>
-        <p class="hint">1本の中では言語を1つに揃えるのが安全です。短く、話者と秒数を指定してください。</p>
+        <button type="button" id="btn-add-dialogue" class="add-btn">＋ せりふを追加</button>
+        <p class="hint">1本の中では言語を1つに揃えるのが安全です。短く、だれが何秒目に話すかを決めてください。</p>
       </div>
       <div class="field">
         <label for="audio-captions">画面に出す字幕<span class="opt">（1行1つ・任意）</span></label>
@@ -429,42 +531,38 @@
     </section>
 
     <!-- ⑪ 禁止・一貫性 -->
-    <section class="panel" id="step-guards">
-      <h2 class="panel-title"><span class="step-num">11</span>禁止事項・一貫性ロック</h2>
+    <section class="panel" id="step-guards" data-pro>
+      <h2 class="panel-title"><span class="step-num">11</span>崩れを防ぐ・変えない</h2>
       <div class="field">
-        <span class="label-like">avoid（出したくないもの）</span>
+        <span class="label-like">防ぎたい崩れ<span class="opt">（3〜5個。プロンプトには「こうあってほしい姿」で入ります）</span></span>
         <div class="tag-group" id="tags-avoid"></div>
       </div>
       <div class="field">
-        <span class="label-like">一貫性ロック</span>
+        <span class="label-like">変えないもの</span>
         <div class="tag-group vertical" id="tags-locks"></div>
       </div>
     </section>
 
     <p class="disclaimer">
-      ※ このツールは動画を生成しません。プロンプトを組み立てるだけです。生成は Dreamina / CapCut などで行ってください。<br>
-      ※ 入力内容はお使いの端末内（localStorage）にのみ保存され、外部に送信されることはありません。<br>
-      ※ 参照素材の上限（画像30・動画10・音声10）はプラットフォームにより異なります。<code>data.js</code> の <code>LIMITS</code> で変更できます。
+      ※ このツールは動画を作りません。プロンプトを組み立てるだけです。動画は Dreamina・DomoAI・Suno・CapCut などで作ってください。<br>
+      ※ 入力した内容と画像は、お使いの端末の中にだけ保存されます。外部に送られることはありません。
     </p>
 
   </div>
 
   <!-- ══════════════ 右：プレビュー ══════════════ -->
-  <aside class="preview">
-    <div class="preview-inner">
+  <aside class="preview" id="preview">
+    <div class="preview-inner" id="made">
       <div class="preview-head">
-        <h2>生成プロンプト</h2>
-        <div class="lang-toggle" id="lang-toggle">
-          <button type="button" data-lang="mix" class="on">日英ミックス<span>推奨</span></button>
-          <button type="button" data-lang="ja">全部日本語</button>
+        <h2 id="made-title">できたプロンプト</h2>
+        <div class="view-toggle" id="view-toggle" role="group" aria-label="見せ方">
+          <button type="button" data-view="text" class="on" aria-pressed="true">貼る文</button>
+          <button type="button" data-view="ja" aria-pressed="false">日本語の説明</button>
         </div>
       </div>
-      <div class="output-opts">
-        <label><input type="checkbox" id="opt-symbols"> 記号記法（<code>( ) &lt; &gt; { } 【 】</code>）を使う</label>
-        <label><input type="checkbox" id="opt-timestamps"> 時刻指定（<code>0-5s:</code>）を入れる</label>
-      </div>
-      <p class="stage-label" id="stage1-label" hidden>プロンプト1 ／ 編集<span>先にこちらを実行</span></p>
+      <p class="stage-label" id="stage1-label" hidden>プロンプト1 ／ 編集<span>先にこちらを使う</span></p>
       <pre id="output" class="output"></pre>
+      <div id="explain" class="explain" hidden></div>
       <div class="preview-actions">
         <button type="button" id="btn-copy" class="primary">プロンプトをコピー</button>
         <button type="button" id="btn-txt">.txt で保存</button>
@@ -472,46 +570,98 @@
       </div>
       <div class="stage2-block" id="output2-block" hidden>
         <div class="settings-head">
-          <h3>プロンプト2 ／ 延長<span class="settings-tag stage2-tag">1本目のあとに実行</span></h3>
+          <h3>プロンプト2 ／ 延長<span class="settings-tag stage2-tag">1本目のあとに使う</span></h3>
           <button type="button" id="btn-copy2" class="mini">2本目をコピー</button>
         </div>
         <pre id="output2" class="settings-output"></pre>
-        <p class="settings-note">1本目で生成した動画をダウンロードして、それを元動画としてアップロードしてから2本目を実行してください。</p>
+        <p class="settings-note">1本目でできた動画を書き出して、それを元の動画として入れてから、2本目を使ってください。</p>
       </div>
-      <div class="settings-block">
+      <div class="verify" id="verify"></div>
+      <div class="settings-block" id="settings-block">
         <div class="settings-head">
-          <h3>推奨設定<span class="settings-tag">本文には混ぜない</span></h3>
+          <h3>作る画面で選ぶ設定<span class="settings-tag">プロンプトには入れない</span></h3>
           <button type="button" id="btn-copy-settings" class="mini">設定をコピー</button>
         </div>
         <pre id="settings-output" class="settings-output"></pre>
-        <p class="settings-note">長さ・比率・解像度などの設定値をプロンプト本文に書くと、創作の指示と混ざって精度が落ちます。ここは生成サイト側の設定欄で指定してください。</p>
+        <p class="settings-note">長さ・画面比・解像度は、文章に書くより、作る画面の設定欄で選ぶほうが確実です。</p>
       </div>
-      <div class="verify" id="verify"></div>
+      <details class="more output-form" id="output-form">
+        <summary>貼る文の書き方を変える<span class="more-now" id="form-now"></span></summary>
+        <div class="lang-toggle" id="lang-toggle" role="group" aria-label="ことば">
+          <button type="button" data-lang="mix" class="on">日英ミックス<span>推奨</span></button>
+          <button type="button" data-lang="ja">全部日本語</button>
+        </div>
+        <div class="output-opts">
+          <label><input type="checkbox" id="opt-symbols"> 音の記号（<code>( ) &lt; &gt; { } 【 】</code>）を使う</label>
+          <label><input type="checkbox" id="opt-timestamps"> 時刻（<code>0-5s:</code>）を入れる</label>
+        </div>
+      </details>
+    </div>
+
+    <div class="preview-inner" id="checked" hidden>
+      <div class="preview-head">
+        <h2 id="checked-title">点検の結果</h2>
+        <span class="pills" id="check-pills"></span>
+      </div>
+      <div class="preview-actions" id="check-actions">
+        <button type="button" id="btn-check-all" class="primary" hidden></button>
+        <button type="button" id="btn-check-copy">いまの文をコピー</button>
+        <button type="button" id="btn-check-back" hidden>ひとつ前に戻す</button>
+      </div>
+      <div class="verify" id="check-verify"></div>
+      <div class="settings-block" id="check-read"></div>
+      <details class="more output-form" id="check-now">
+        <summary>いまの文を見る</summary>
+        <pre id="check-now-text" class="settings-output"></pre>
+      </details>
     </div>
   </aside>
 
 </main>
 
 <footer class="site-footer">
-  <p>シーダンス2.5 プロンプト工房 — 端末内で完結する静的ツール</p>
+  <p>シーダンス2.5 プロンプト工房 — 入力した内容は端末の中だけに保存されます</p>
+  <p>※第三者への無断譲渡・公開はNGです</p>
   <p class="build-stamp">
     <span id="app-version"></span> ／
     画面が古いときは <a href="リセット.html" id="reset-link">キャッシュをリセット</a>
   </p>
 </footer>
 
-<div class="toast" id="toast" hidden></div>
+<!-- スマホで、いつでも手が届く所に置く帯。いま何番目か・次へ・コピー -->
+<div class="step-sheet" id="step-sheet" hidden>
+  <p class="step-sheet-head">行きたい所を押してください</p>
+  <div id="step-list"></div>
+  <button type="button" class="mini" id="btn-fold-all" hidden></button>
+</div>
+<nav class="bar" id="bar" aria-label="手順とコピー">
+  <button type="button" class="bar-now" id="bar-now" aria-expanded="false" aria-controls="step-sheet">
+    <span class="bar-step" id="bar-step"></span>
+    <span class="bar-sub" id="bar-sub"></span>
+  </button>
+  <button type="button" class="bar-next" id="bar-next">次へ</button>
+  <button type="button" class="bar-copy" id="bar-copy">コピー</button>
+</nav>
+
+<div class="toast" id="toast" role="status" hidden></div>
 
 <datalist id="dl-role-image"></datalist>
 <datalist id="dl-role-video"></datalist>
 <datalist id="dl-role-audio"></datalist>
 <datalist id="dl-notuse"></datalist>
 
-<script src="data.js"></script>
-<script src="builder.js"></script>
-<script src="validator.js"></script>
-<script src="ai.js"></script>
-<script src="app.js"></script>
+<!-- 版・上限・確認日の「全ツール共通の事実」。日付の書き方と、古くなったかどうかの判定に使う -->
+<script src="../shared/ai-facts.js"></script>
+<script src="data.js?v=11"></script>
+<script src="words.js?v=11"></script>
+<script src="core.js?v=11"></script>
+<script src="store.js?v=11"></script>
+<script src="builder.js?v=11"></script>
+<script src="validator.js?v=11"></script>
+<script src="check.js?v=11"></script>
+<script src="explain.js?v=11"></script>
+<script src="ai.js?v=11"></script>
+<script src="app.js?v=11"></script>
 <!-- 制作者証明(タイトルを5回連続クリックで表示。無断転用時の対抗用) -->
 <script src="provenance.js"></script>
 </body>

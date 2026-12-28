@@ -1,48 +1,46 @@
 /* ============================================================
    プロンプト組み立て
-   state → Seedance 2.5 形式のプロンプト文字列
+   state → Seedance（2.6・2.6 Flash・2.5・2.5 Flash）向けのプロンプト文字列
 
-   節の順番は「素材参照 → 一文要約 → ショット/時系列 → 一貫性」。
-   素材の役割を最初に固定してから中身を書くほうが混線しにくい。
+   節の順番は公式ガイドの「素材の役割 → 全体を一文で → 時刻ごとの中身 → 補足」。
+   4つの版で書き方は同じ。版で変わるのは設定と上限だけなので、それは settings() と点検に任せる。
 
-   長さ・比率・解像度・APIの境界フレーム指定などの「設定値」は
+   長さ・比率・解像度・最初/最後のコマの渡し方などの「設定値」は
    本文に混ぜず、settings() で別に返す。
    ============================================================ */
 "use strict";
 
 const Builder = (function () {
 
+  /* 節の見出し。かんたんモードは普段の言葉にする（中身は同じ） */
+  const HEADS = {
+    pro:    { refs: "素材参照", unused: "未使用素材", summary: "一文要約", chars: "登場人物", events: "ショット／時系列", look: "映像", audio: "音声", guards: "一貫性" },
+    simple: { refs: "参考", unused: "使わない素材", summary: "内容", chars: "登場人物", events: "展開", look: "映像", audio: "音", guards: "固定" }
+  };
+
   /* 語彙タグ（en値で保持）を表示用に変換 */
   function term(enValue, dict, lang) {
     const hit = dict.find(d => d.en === enValue);
     if (!hit) return enValue;
-    if (lang === "mix") return hit.en;
-    return hit.ja;
+    return lang === "ja" ? hit.ja : hit.en;
   }
-
   function terms(list, dict, lang) {
     return (list || []).map(v => term(v, dict, lang)).join("、");
   }
 
   /* 参照素材のラベル（@Image 1 など）を種別ごとに採番 */
   function refLabel(refs, ref) {
-    const same = refs.filter(r => r.kind === ref.kind);
-    const idx = same.indexOf(ref) + 1;
+    const idx = refs.filter(r => r.kind === ref.kind).indexOf(ref) + 1;
     const head = ref.kind === "image" ? "Image" : ref.kind === "video" ? "Video" : "Audio";
     return "@" + head + " " + idx;
   }
-
   function labelsOf(refs) {
     const map = new Map();
     refs.forEach(r => map.set(r.id, refLabel(refs, r)));
     return map;
   }
-
-  function refById(s, id) {
-    return s.refs.find(r => r.id === id) || null;
-  }
   function labelById(s, id) {
-    const r = refById(s, id);
+    const r = s.refs.find(x => x.id === id);
     return r ? refLabel(s.refs, r) : "";
   }
 
@@ -51,55 +49,67 @@ const Builder = (function () {
     let cur = 0;
     return beats.map(b => {
       const start = cur;
-      const sec = Number(b.sec) || 0;
-      cur += sec;
+      cur = Math.round((cur + (Number(b.sec) || 0)) * 100) / 100;
       return { beat: b, start: start, end: cur };
     });
-  }
-
-  /* 古い形式のプロジェクトを読んでも落ちないように、足りない箱を埋める。
-     通常は app.js の migrate() が先に埋めるが、ここが落ちると画面全体が消えるため二重に守る。 */
-  function normalize(s) {
-    s.meta = s.meta || {};
-    s.look = s.look || {};
-    s.audio = s.audio || {};
-    s.guards = s.guards || {};
-    s.edit = s.edit || {};
-    s.extend = s.extend || { direction: "backward", boundary: "" };
-    s.frames = s.frames || { mode: "", first: "", last: "" };
-    s.output = s.output || { symbols: true, timestamps: true };
-    s.stage2 = s.stage2 || { duration: 10, beats: [] };
-    ["characters", "refs", "beats"].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
-    if (!Array.isArray(s.stage2.beats)) s.stage2.beats = [];
-    ["lighting", "textures", "colors"].forEach(k => { if (!Array.isArray(s.look[k])) s.look[k] = []; });
-    ["avoid", "locks"].forEach(k => { if (!Array.isArray(s.guards[k])) s.guards[k] = []; });
-    if (!Array.isArray(s.audio.dialogues)) s.audio.dialogues = [];
-    return s;
   }
 
   function sentence(v) {
     const t = (v || "").trim();
     if (!t) return "";
-    return /[。.！!？?]$/.test(t) ? t : t + "。";
+    return /[。.！!？?」』]$/.test(t) ? t : t + "。";
+  }
+  const bare = v => String(v === undefined || v === null ? "" : v).trim().replace(/[。.]+$/, "");
+
+  function styleOf(s) {
+    return STYLES.find(x => x.v === s.meta.style) || STYLES[STYLES.length - 1];
   }
 
-  /* ---------- 素材参照 ---------- */
-  /* skipId: 編集元・延長元など、別セクションで宣言済みの素材を除く。
-     ラベルの採番は常に全素材から計算する（除外で番号がずれないように）。 */
-  function secRefs(s, skipId) {
+  /* 編集・延長の元になる動画。「使わない」にしたものは選ばない */
+  function masterOf(s) {
+    return s.refs.find(r => r.kind === "video" && !r.unused) || s.refs.find(r => r.kind === "video") || null;
+  }
+
+  /* 順番どおりのコマとして使う画像の範囲。from / to は @Image の番号 */
+  function keyframeRange(s) {
+    if (framesMode(s) !== "keyframes") return null;
+    const imgs = s.refs.filter(r => r.kind === "image");
+    if (!imgs.length) return { list: [], from: 0, to: 0 };
+    const at = (id, dflt) => { const i = imgs.findIndex(r => r.id === id); return i === -1 ? dflt : i; };
+    let a = at(s.frames.keyFrom, 0), b = at(s.frames.keyTo, imgs.length - 1);
+    if (a > b) { const t = a; a = b; b = t; }
+    return { list: imgs.slice(a, b + 1), from: a + 1, to: b + 1 };
+  }
+
+  /* ---------- 順番どおりのコマ（公式：プロンプトの最初の一文に書く） ---------- */
+  function secKeyframes(s) {
+    const k = keyframeRange(s);
+    if (!k || k.list.length < 2) return "";
+    return "Use Images " + k.from + " to " + k.to + " in order as keyframes.\n" +
+      "@Image " + k.from + " から @Image " + k.to + " を、並べた順にコマとして通る。";
+  }
+
+  /* ---------- 素材参照 ----------
+     skipId: 編集元・延長元など、別の節で書いた素材を除く。
+     番号は常に全素材から数える（除いたせいで番号がずれないように）。 */
+  function secRefs(s, skipId, H) {
     const map = labelsOf(s.refs);
+    const key = keyframeRange(s);
+    const isKey = r => !!key && key.list.indexOf(r) !== -1;
+    const mode = framesMode(s);
+    const isFrame = r => mode !== "" && mode !== "keyframes" && (r.id === s.frames.first || r.id === s.frames.last);
     const used = s.refs.filter(r => r.id !== skipId && !r.unused);
     const unused = s.refs.filter(r => r.id !== skipId && r.unused);
     const rows = [];
 
     used.forEach(r => {
-      const label = map.get(r.id);
+      const uses = bare(r.uses), not = bare(r.notUses);
+      /* コマとして使う画像は、役目がほかの行で伝わっている */
+      if ((isKey(r) || isFrame(r)) && !uses) return;
       const target = (r.boundTo || "").trim();
-      const uses = (r.uses || "").trim();
-      const not = (r.notUses || "").trim();
-      let t = label + " は";
-      if (target && target !== "全体") t += target + "の";
-      t += (uses || "（役割未記入）") + "のみを定義。";
+      let t = map.get(r.id) + " は、" + (target && target !== "全体" ? target + "の" : "");
+      /* 役割が空でも、貼り付ける文に「未記入」のような作業用の言葉は入れない（空なのは点検で知らせる） */
+      t = uses ? t + uses + "だけの参考。" : t.replace(/ は、$/, " を参考にする。");
       if (not) t += not + "は使わない。";
       rows.push(t);
     });
@@ -108,418 +118,365 @@ const Builder = (function () {
     const groups = {};
     used.forEach(r => {
       const g = (r.groupTag || "").trim();
-      if (!g) return;
-      (groups[g] = groups[g] || []).push(map.get(r.id));
+      if (g) (groups[g] = groups[g] || []).push(map.get(r.id));
     });
     Object.keys(groups).forEach(g => {
       if (groups[g].length < 2) return;
-      rows.push(groups[g].join(" と ") + " はどれも同じ「" + g + "」1個を写したもの。映像内に " + g + " は1個だけ。");
+      rows.push(groups[g].join(" と ") + " はどれも同じ「" + g + "」1個を写したもの。映像の中に " + g + " は1個だけ。");
     });
 
-    /* 意味的な境界フレーム・キーフレーム */
-    if (s.frames.mode === "semantic") {
+    /* 似せる方式の最初・最後のコマ */
+    if (mode === "semantic") {
       const f = labelById(s, s.frames.first);
       const l = labelById(s, s.frames.last);
-      if (f) rows.push(f + " を最初のフレームとして参照する。完全一致は求めない。");
-      if (l) rows.push(l + " を最後のフレームとして参照する。完全一致は求めない。");
+      if (f && l) rows.push(f + " is the first frame, and " + l + " is the last frame. 最初と最後の構図をこの絵に合わせる。");
+      else if (f) rows.push(f + " is the first frame. 最初の構図をこの絵に合わせる。");
+      else if (l) rows.push(l + " is the last frame. 最後の構図をこの絵に合わせる。");
     }
     used.forEach(r => {
-      const at = String(r.keyAt === undefined ? "" : r.keyAt).trim();
-      if (at === "") return;
-      rows.push(map.get(r.id) + " を " + at + "秒地点のキーフレームとして参照する。");
+      const at = bare(keyAtOf(s, r));
+      if (at !== "") rows.push(map.get(r.id) + " を " + at + "秒の時点の画として参照する。");
     });
 
-    /* ストーリーボード：読み順＋各コマの役割を列挙する（15コマ以内を推奨） */
+    /* ストーリーボード：読み順＋各コマの役割を列挙する */
     used.filter(r => r.specialty === "storyboard").forEach(r => {
-      const label = map.get(r.id);
       const order = (r.sbOrder || "").trim();
-      const panels = String(r.sbPanels || "").split("\n").map(s => s.trim()).filter(Boolean);
-      let t = label + " はストーリーボード。";
-      if (order) t += "読み順: " + order + "。";
-      rows.push(t);
-      if (panels.length) {
-        rows.push("各コマの役割: " + panels.map((p, i) => (i + 1) + ") " + p).join("、"));
-      }
+      const panels = String(r.sbPanels || "").split("\n").map(x => x.trim()).filter(Boolean);
+      rows.push(map.get(r.id) + " はストーリーボード。" + (order ? "読み順: " + order + "。" : ""));
+      if (panels.length) rows.push("各コマの役割: " + panels.map((p, i) => (i + 1) + ") " + p).join("、"));
     });
 
     /* 3Dブロックアウト：引き継ぐ情報と捨てる見た目を分けて明示する */
     used.filter(r => r.specialty === "blockout-rough" || r.specialty === "blockout-fine").forEach(r => {
-      const label = map.get(r.id);
       const kindName = r.specialty === "blockout-rough" ? "粗い3Dブロックアウト" : "精細な3Dブロックアウト";
-      const carry = (r.boCarry || "").trim();
-      const discard = (r.boDiscard || "").trim();
-      let t = label + " は" + kindName + "。";
+      const carry = bare(r.boCarry);
+      let t = map.get(r.id) + " は" + kindName + "。";
       if (carry) t += "引き継ぐ情報: " + carry + "。";
-      t += "見た目（" + (discard || "白模型の質感・色・素材") + "）は捨てて、実写の質感に置き換える。";
+      t += "見た目（" + (bare(r.boDiscard) || "白模型の質感・色・素材") + "）は捨てて、" + styleOf(s).skin + "に置き換える。";
       rows.push(t);
     });
 
-    if (!rows.length && !unused.length) return "";
-
-    let out = rows.length ? "[素材参照]\n" + rows.join("\n") : "";
+    let out = rows.length ? "[" + H.refs + "]\n" + rows.join("\n") : "";
     if (unused.length) {
-      const line = "[未使用素材]\n" + unused.map(r => map.get(r.id)).join("、") + " は今回使わない。";
+      const line = "[" + H.unused + "]\n" + unused.map(r => map.get(r.id)).join("、") + " は今回使わない。";
       out = out ? out + "\n\n" + line : line;
     }
     return out;
   }
 
-  /* ---------- 一文要約 ---------- */
-  function secSummary(s, lang) {
-    const parts = [sentence(s.meta.summary)];
-    const style = [s.meta.purpose, terms(s.look.textures, TEXTURES, lang)]
-      .filter(v => (v || "").trim()).join("、");
-    if (style) parts.push(style + "。");
+  /* ---------- 一文要約（画風 → 主役・場所・出来事 → 質感 → カメラ） ---------- */
+  function secSummary(s, lang, H) {
+    const rows = [];
+    const st = styleOf(s);
+    if (st.lead) rows.push(lang === "ja" ? st.lead.ja + "。" : st.lead.en + ".");
+    const body = sentence(s.meta.summary);
+    if (body) rows.push(body);
+
+    const purpose = (s.meta.purpose || "").trim();
+    const tex = terms(s.look.textures, TEXTURES, lang);
+    const look = [];
+    /* 「MV」と書くと音楽まで作ろうとすることがあるので、BGMなしのときは書かない */
+    if (purpose && !(s.audio.noBgm && /MV|ＭＶ|音楽|ミュージック/i.test(purpose))) look.push(purpose + "向けの映像");
+    if (tex) look.push("質感は " + tex);
+    if (look.length) rows.push(look.join("。") + "。");
 
     const cam = [];
-    if (s.look.startSize && s.look.endSize) {
-      cam.push(term(s.look.startSize, SHOT_SIZES, lang) + "から" + term(s.look.endSize, SHOT_SIZES, lang) + "へ");
-    } else if (s.look.startSize) {
-      cam.push(term(s.look.startSize, SHOT_SIZES, lang));
-    }
-    if (s.look.height) cam.push(term(s.look.height, CAMERA_HEIGHTS, lang));
-    if (s.look.pace) cam.push(term(s.look.pace, PACES, lang));
-    if (cam.length) parts.push(cam.join("、") + "。");
+    const a = s.look.startSize && term(s.look.startSize, SHOT_SIZES, lang);
+    const b = s.look.endSize && term(s.look.endSize, SHOT_SIZES, lang);
+    if (a && b && a !== b) cam.push("画角は " + a + " から " + b + " へ");
+    else if (a || b) cam.push("画角は " + (a || b));
+    if (s.look.height) cam.push("カメラの高さは " + term(s.look.height, CAMERA_HEIGHTS, lang));
+    if (s.look.pace) cam.push("テンポは " + term(s.look.pace, PACES, lang));
+    if (cam.length) rows.push(cam.join("、") + "。");
 
-    const body = parts.filter(Boolean).join("");
-    return body ? "[一文要約]\n" + body : "";
+    return rows.length ? "[" + H.summary + "]\n" + rows.join("\n") : "";
   }
 
-  function secCharacters(s) {
-    if (!s.characters.length) return "";
+  function secCharacters(s, H) {
     const rows = s.characters.map(c => {
-      const anchors = [c.build, c.hair, c.face, c.wardrobe, c.props]
-        .map(v => (v || "").trim()).filter(Boolean);
-      if (!anchors.length) return null;
-      return c.label + " ＝ " + anchors.join("、") + "。";
+      const anchors = [c.build, c.hair, c.face, c.wardrobe, c.props].map(bare).filter(Boolean);
+      return anchors.length ? c.label + " ＝ " + anchors.join("、") + "。" : null;
     }).filter(Boolean);
     if (!rows.length) return "";
-    return "[登場人物]\n" + rows.join("\n") +
-      "\n※この記述は全ショットで一字一句同じものを使うこと。";
-  }
-
-  function secOpening(s) {
-    const v = (s.opening || "").trim();
-    return v ? "[初期状態]\n" + v : "";
-  }
-
-  function secClosing(s) {
-    const v = (s.closing || "").trim();
-    return v ? "[終了状態]\n" + v : "";
+    return "[" + H.chars + "]\n" + rows.join("\n") + "\nどのカットでも、この見た目のまま。";
   }
 
   /* ---------- ショット／時系列 ---------- */
-  function secEvents(s, lang, title, beatsOverride) {
+  function secEvents(s, lang, title, beats) {
     const useTime = !!s.output.timestamps;
-    const tl = timeline(beatsOverride || s.beats);
-    const rows = tl.map((t, i) => {
-      const b = t.beat;
-      const head = useTime ? t.start + "-" + t.end + "s: " : (i + 1) + ". ";
-      let body = sentence(b.event);
-      if (b.move) body += "カメラは " + term(b.move, CAMERA_MOVES, lang) + "。";
-      return head + body;
-    });
-    if (!rows.length) return "";
-    return "[" + (title || "ショット／時系列") + "]\n" + rows.join("\n");
+    const rows = timeline(beats).map((t, i) => {
+      const head = useTime ? t.start + "-" + t.end + "s: " : "Shot " + (i + 1) + ": ";
+      let body = sentence(t.beat.event);
+      if (t.beat.move) body += "カメラは " + term(t.beat.move, CAMERA_MOVES, lang) + "。";
+      return body ? head + body : "";
+    }).filter(Boolean);
+    return rows.length ? "[" + title + "]\n" + rows.join("\n") : "";
   }
 
   /* ---------- 映像 ---------- */
-  function secLook(s, lang) {
-    const L = s.look;
+  function secLook(s, lang, H) {
     const rows = [];
-    if (L.lighting.length) rows.push("光: " + terms(L.lighting, LIGHTING, lang));
-    if (L.colors.length) rows.push("色: " + terms(L.colors, COLORS, lang));
-    if (!rows.length && !s.beats.some(b => b.move)) return "";
-    rows.push("カメラの動きは各ショットにつき1つだけ");
-    return "[映像]\n" + rows.join("。") + "。";
+    if (s.look.lighting.length) rows.push("光は " + terms(s.look.lighting, LIGHTING, lang));
+    if (s.look.colors.length) rows.push("色は " + terms(s.look.colors, COLORS, lang));
+    const one = "カメラの動きは1ショットにつき1つだけ";
+    if (s.beats.length > 1 && s.beats.some(b => b.move) && s.guards.locks.indexOf(one) === -1) rows.push(one);
+    return rows.length ? "[" + H.look + "]\n" + rows.join("。") + "。" : "";
   }
 
   /* ---------- 音声 ---------- */
-  function secAudio(s, lang) {
+  function sfxRows(beats, sym) {
+    return timeline(beats).filter(t => (t.beat.sfx || "").trim()).map(t => {
+      const sfx = t.beat.sfx.trim();
+      return sym ? "<" + sfx + "> at " + t.start + "s" : "効果音: " + sfx + "（" + t.start + "秒）";
+    });
+  }
+
+  /* 画面の外の声。口を動かす人がいないことを、はっきり伝える */
+  const offScreen = d => /^(?:ナレーション|ナレーター|語り|語り手|声だけ|narrat)/i.test(String(d.speaker || "").trim());
+  function dialogueRow(d, sym, outLang) {
+    const lg = d.lang || "Japanese";
+    const text = d.text.trim();
+    const who = offScreen(d) ? (sym && outLang !== "ja" ? "an off-screen narrator" : "画面の外の語り手") : (d.speaker || "").trim();
+    const has = d.at !== "" && d.at !== null && d.at !== undefined;
+    if (!sym) {
+      const mn = d.manner ? term(d.manner, DIALOG_MANNERS, "ja") : "";
+      const lang = term(lg, DIALOG_LANGS, "ja");
+      return "せりふ（" + [has ? d.at + "秒" : "", lang, who, mn].filter(Boolean).join("・") + "）「" + text + "」";
+    }
+    /* 公式：中国語以外のせりふは、言葉の前に言語を書く。{ } の中が読み上げる文 */
+    if (outLang === "ja") {
+      return (has ? d.at + "秒、" : "") + (who ? who + "が" : "") + term(lg, DIALOG_LANGS, "ja") + "で" + (d.manner ? term(d.manner, DIALOG_MANNERS, "ja") : "") + "話す: {" + text + "}";
+    }
+    let verb = "says";
+    if (d.manner === "shouting") verb = "shouts";
+    else if (d.manner === "whispering") verb = "whispers";
+    else if (d.manner) verb = "says " + d.manner;
+    return "In " + lg + (has ? ", at " + d.at + "s" : "") + ", " + (who || "the character") + " " + verb + ": {" + text + "}";
+  }
+
+  /* 「BGMなし」など。打ち消しが効くと公式に書かれているのは、字幕と音だけ */
+  function quietRow(s, lang, hasDialogue) {
+    const A = s.audio;
+    const caps = (A.captions || "").trim();
+    const ja = [], en = [];
+    if (A.noBgm) {
+      en.push(hasDialogue ? "No BGM; generate only dialogue, environmental sounds and action sounds."
+                          : "No BGM; generate only environmental sounds and action sounds.");
+      ja.push("BGMなし。入れる音は" + (hasDialogue ? "せりふと" : "") + "環境音と動作の音だけ。");
+    }
+    if (A.noNarration && !A.dialogues.some(d => (d.text || "").trim() && offScreen(d))) { en.push("No narration."); ja.push("ナレーションなし。"); }
+    if (A.noSubs) {
+      en.push(caps ? "No subtitles except the text specified above." : "No subtitles.");
+      ja.push(caps ? "上に書いた文字のほかに字幕を出さない。" : "字幕なし。");
+    }
+    return lang === "ja" ? ja.join("") : en.join(" ");
+  }
+
+  function secAudio(s, lang, H) {
     const A = s.audio;
     const sym = !!s.output.symbols;
     const rows = [];
 
     const amb = (A.ambience || "").split(/[、,\n]/).map(v => v.trim()).filter(Boolean);
-    if (amb.length) {
-      rows.push(sym ? amb.map(v => "<" + v + ">").join(" ") : "環境音: " + amb.join("、"));
-    }
+    if (amb.length) rows.push(sym ? amb.map(v => "<" + v + ">").join(" ") : "環境音: " + amb.join("、"));
+    rows.push(...sfxRows(s.beats, sym));
+    if ((A.music || "").trim()) rows.push(sym ? "(" + A.music.trim() + ")" : "音楽: " + A.music.trim());
 
-    /* ビートに紐づく効果音 */
-    const tl = timeline(s.beats);
-    tl.forEach(t => {
-      const sfx = (t.beat.sfx || "").trim();
-      if (!sfx) return;
-      rows.push(sym ? "<" + sfx + "> at " + t.start + "s"
-                    : "効果音: " + sfx + "（" + t.start + "秒）");
+    const dlg = A.dialogues.filter(d => (d.text || "").trim());
+    dlg.forEach(d => rows.push(dialogueRow(d, sym, lang)));
+    (A.captions || "").split(/\n/).map(v => v.trim()).filter(Boolean)
+      .forEach(c => rows.push(sym ? "【" + c + "】" : "字幕: " + c));
+
+    const quiet = quietRow(s, lang, dlg.length > 0);
+    if (quiet) rows.push(quiet);
+    return rows.length ? "[" + H.audio + "]\n" + rows.join("\n") : "";
+  }
+
+  /* ---------- 変えないもの・崩れを防ぐ言葉（こうあってほしい姿で書く） ---------- */
+  const LOCK_CLASH = [
+    { lock: /色味|明るさ/, ask: /時間帯|光|明る|暗|色味|背景|場所|空|昼|夜|夕|朝|天気|天候|雨|雪/ },
+    { lock: /時間帯|天候/, ask: /時間帯|昼|夜|夕|朝|天気|天候|雨|雪|晴/ },
+    { lock: /背景|場所/,   ask: /背景|場所|舞台|景色/ },
+    { lock: /衣装/,       ask: /衣装|服|上着|シャツ|スカート|ドレス|コート|制服|着物/ },
+    { lock: /小道具/,     ask: /小道具|消す|足す|ギター|帽子|傘|本|花/ }
+  ];
+  function secGuards(s, lang, H, noStyle) {
+    /* 「時間帯を変える」と「色味と明るさを変えない」のように、頼む変更とぶつかる固定は外す */
+    const asked = s.mode === "edit" ? s.edit.changes.map(c => c.a + " " + c.b).join(" ") : "";
+    const clash = l => asked && LOCK_CLASH.some(x => x.lock.test(l) && x.ask.test(asked));
+    const rows = s.guards.locks.filter(l => !clash(l)).map(l => sentence(l));
+    const st = styleOf(s);
+    if (st.keep && !noStyle) rows.push(lang === "ja" ? st.keep.ja + "。" : st.keep.en + ".");
+    const pos = s.guards.avoid.map(v => {
+      const t = AVOID_TAGS.find(a => a.en === v);
+      return t ? t.pos[lang === "ja" ? "ja" : "en"] : v;
     });
-
-    if ((A.music || "").trim()) {
-      rows.push(sym ? "(" + A.music.trim() + ")" : "音楽: " + A.music.trim());
+    if (pos.length) {
+      const line = pos.join(lang === "ja" ? "、" : ", ");
+      rows.push(lang === "ja" ? line + "。" : line.charAt(0).toUpperCase() + line.slice(1) + ".");
     }
-
-    (A.dialogues || []).forEach(d => {
-      if (!(d.text || "").trim()) return;
-      const lg = d.lang || "Japanese";
-      const mn = d.manner ? term(d.manner, DIALOG_MANNERS, sym ? "mix" : "ja") : "";
-      const at = (d.at === "" || d.at === null || d.at === undefined) ? "" : d.at;
-      if (sym) {
-        let t = "Spoken language: " + lg;
-        if (mn) t += ", " + mn;
-        if (d.speaker) t += ", " + d.speaker;
-        if (at !== "") t += " at " + at + "s";
-        rows.push(t + " says: {" + d.text.trim() + "}");
-      } else {
-        const head = [lg, mn, d.speaker].filter(Boolean).join("・");
-        rows.push("台詞: " + head + (at !== "" ? "（" + at + "秒）" : "") + "「" + d.text.trim() + "」");
-      }
-    });
-
-    const caps = (A.captions || "").split(/\n/).map(v => v.trim()).filter(Boolean);
-    caps.forEach(c => rows.push(sym ? "【" + c + "】" : "字幕: " + c));
-
-    if (A.silence) rows.push("音楽なし。ナレーションなし。指示していない字幕を出さない。");
-
-    if (!rows.length) return "";
-    return "[音声]\n" + rows.join("\n");
-  }
-
-  function secGuards(s) {
-    const rows = [];
-    (s.guards.locks || []).forEach(l => rows.push(l + "。"));
-    if ((s.guards.avoid || []).length) {
-      rows.push("avoid: " + s.guards.avoid.join(", "));
-    }
-    if (!rows.length) return "";
-    return "[一貫性]\n" + rows.join("\n");
-  }
-
-  /* ---------- 編集モード ---------- */
-  function editHead(s) {
-    const src = s.refs.find(r => r.kind === "video");
-    const label = src ? refLabel(s.refs, src) : "@Video 1";
-    const out = ["[編集指示]\n" + label + " を編集する。" + label +
-      " を唯一の編集マスターとし、指定していない部分は一切変更しない。元の時系列をそのまま引き継ぐ。"];
-    const keep = (s.edit.keep || "").trim();
-    if (keep) out.push("そのまま維持するもの: " + keep + "。");
-    return { text: out.join("\n"), srcId: src ? src.id : null };
-  }
-
-  /* ---------- 延長モード ---------- */
-  function extendHead(s) {
-    const src = s.refs.find(r => r.kind === "video");
-    const label = src ? refLabel(s.refs, src) : "@Video 1";
-    const dir = s.extend.direction === "forward"
-      ? "前方（この場面より前）"
-      : "後方（この続き）";
-    const out = ["[延長指示]\n" + label + " の" + dir + "を生成する。" + label +
-      " を唯一の延長元とし、同じ人物・同じ場所・同じ画作りを途切れさせずに引き継ぐ。"];
-    const b = (s.extend.boundary || "").trim();
-    if (b) out.push("つなぎ目の状態: " + sentence(b));
-    return { text: out.join("\n"), srcId: src ? src.id : null };
-  }
-
-  /* ---------- 2段階（編集 → 延長）の2本目 ---------- */
-  function twoStage(s) {
-    return s.mode === "edit" && !!s.edit.thenExtend;
-  }
-
-  function buildStage2(s, lang) {
-    normalize(s);
-    const dir = s.extend.direction === "forward"
-      ? "前方（この場面より前）"
-      : "後方（この続き）";
-    const src = s.refs.find(r => r.kind === "video");
-    const out = [];
-
-    out.push("[延長指示]\nプロンプト1で編集して出来た動画を元動画として、その" + dir + "を生成する。" +
-      "その動画を唯一の延長元とし、同じ人物・同じ場所・同じ画作りを途切れさせずに引き継ぐ。" +
-      "プロンプト1で差し替えた要素は、延長部分でも差し替え後の状態を保つ。");
-
-    const b = (s.extend.boundary || "").trim();
-    if (b) out.push("つなぎ目の状態: " + sentence(b));
-
-    /* 編集元の動画は「もう使わない素材」なので外す */
-    const refs = secRefs(s, src ? src.id : null);
-    if (refs) out.push(refs);
-
-    const ev = secEvents(s, lang, "延長部分のショット／時系列", s.stage2.beats);
-    if (ev) out.push(ev);
-
-    /* 効果音は2本目のビートから作り直す */
-    const sym = !!s.output.symbols;
-    const sfxRows = [];
-    timeline(s.stage2.beats).forEach(t => {
-      const sfx = (t.beat.sfx || "").trim();
-      if (!sfx) return;
-      sfxRows.push(sym ? "<" + sfx + "> at " + t.start + "s"
-                       : "効果音: " + sfx + "（" + t.start + "秒）");
-    });
-    sfxRows.push("環境音・音楽・声の質感は元動画に合わせる。");
-    out.push("[音声]\n" + sfxRows.join("\n"));
-
-    out.push("画作り（光・色・粒状感・レンズ）は元動画に合わせる。");
-
-    const g = secGuards(s);
-    if (g) out.push(g);
-
-    return out.filter(p => p && p.trim()).join("\n\n");
+    return rows.length ? "[" + H.guards + "]\n" + rows.join("\n") : "";
   }
 
   /* ============================================================
-     かんたんモードの書き出し
-
-     節の名前を「参考・内容・展開・音・固定」という普段の言葉にする。
-     こだわりモードの [素材参照][一文要約]… と中身は同じだが、
-     はじめて触る人が読んで意味の分かる見出しにしてある。
+     編集
+     公式の条件：編集だと分かる言葉（edit the video / add / remove / replace / change）を入れる。
+     変え方は「A を B に」。書いていない部分は変えない、と言い切る。
      ============================================================ */
-  function buildSimple(s, lang) {
-    normalize(s);
+  function changeRow(c) {
+    const a = bare(c.a), b = bare(c.b);
+    if (!a && !b) return "";
+    const from = bare(c.from), to = bare(c.to);
+    const head = from !== "" && to !== "" ? from + "-" + to + "s: " : from !== "" ? "From " + from + "s: " : to !== "" ? "0-" + to + "s: " : "";
+    if (c.kind === "replace") return head + "Replace: " + a + (b ? " を、" + b + " に入れ替える。" : " を入れ替える。");
+    if (c.kind === "change") return head + "Change: " + a + (b ? " を、" + b + " に変える。" : " を変える。");
+    if (c.kind === "add") return head + "Add: " + (a ? a + " に、" : "") + (b || "（足すもの未記入）") + " を足す。";
+    if (c.kind === "remove") return head + "Remove: " + a + " を消す。";
+    return head + "Modify: " + sentence(a);
+  }
+
+  function buildEdit(s, lang, H) {
+    const src = masterOf(s);
+    const label = src ? refLabel(s.refs, src) : "@Video 1";
+    const parts = [];
+    parts.push("[編集指示]\nThis is a video editing task. Edit the video " + label +
+      " and change only what is listed below. Keep everything else unchanged.\n" +
+      label + " の、下に書いた所だけを変える。書いていない部分（構図・タイミング・画風）はそのまま。");
+    const keep = bare(s.edit.keep);
+    if (keep) parts.push("そのまま維持するもの: " + keep + "。");
+    parts.push(secRefs(s, src ? src.id : null, H));
+    const rows = s.edit.changes.map(changeRow).filter(Boolean);
+    if (rows.length) parts.push("[変更内容]\n" + rows.join("\n"));
+    /* 映像を足す・替えるときだけ。音や字幕を消すだけの編集には要らない */
+    if (s.edit.changes.some(c => c.kind !== "remove" && (bare(c.a) || bare(c.b)))) {
+      parts.push("変えた部分も、元の動画の光・レンズ・画風になじませる。");
+    }
+    /* 画風の言い切りは入れない（元の動画の絵柄を変えてしまうため） */
+    parts.push(secGuards(s, lang, H, true));
+    return parts.filter(Boolean).join("\n\n");
+  }
+
+  /* ============================================================
+     延長
+     公式の条件：extend / continue などの言葉を入れる。
+     「前方・後方」や forward / backward は読み手によって向きが割れるので、
+     「終わりから続ける」「始まりより前の N 秒」と言い切る。
+     保存データの値は backward＝続き、forward＝前の場面（8月から同じ）。
+     ============================================================ */
+  function extendHead(s, label, sec, onlyAfter) {
+    const before = !onlyAfter && s.extend.direction === "forward";
+    const rows = [
+      "[延長指示]",
+      before ? "Extend the video backward: generate the " + sec + " seconds that come right before the start of " + label + "."
+             : "Extend the video: continue from the end of " + label + ".",
+      before ? label + " の始まりより前の場面を作り、最後のコマが " + label + " の最初のコマにつながるようにする。"
+             : label + " の最後のコマから、そのまま続きを作る。",
+      "人物・場所・画風・光は " + label + " と同じ。"
+    ];
+    const b = sentence(s.extend.boundary);
+    if (b && !onlyAfter) rows.push("つなぎ目の状態: " + b);
+    return rows.join("\n");
+  }
+
+  /* ---------- 2段階（編集 → 延長）の2本目。必ず「続き」になる ---------- */
+  function twoStage(s) {
+    return s.mode === "edit" && !!s.edit.thenExtend;
+  }
+  function buildStage2(s, lang) {
     lang = lang || "mix";
-    const sp = s.simple;
-    const out = [];
-
-    /* --- 参考 --- */
-    const refs = s.refs.filter(r => !r.unused && (r.uses || "").trim());
-    if (refs.length) {
-      const map = labelsOf(s.refs);
-      const rows = refs.map(r => {
-        let t = map.get(r.id) + " は" + r.uses.trim() + "のみを定義。";
-        if ((r.notUses || "").trim()) t += r.notUses.trim() + "は使わない。";
-        return t;
-      });
-      const unused = s.refs.filter(r => r.unused);
-      if (unused.length) {
-        rows.push(unused.map(r => map.get(r.id)).join("、") + " は今回使わない。");
-      }
-      out.push("[参考]\n" + rows.join("\n"));
-    }
-
-    /* --- 内容 --- */
-    const content = [];
-    const place = (sp.place || "").trim();
-    if (place) content.push("場所は" + place + "。");
-    const kind = SUBJECT_KINDS.find(k => k.v === sp.subjectKind);
-    const name = (sp.subjectName || "").trim();
-    if (name || kind) {
-      content.push("主役は" + (name || kind.l) + (name && kind ? "（" + kind.l + "）" : "") + "。");
-    }
-    if ((s.meta.summary || "").trim()) content.push(sentence(s.meta.summary));
-
-    const look = [s.meta.purpose, terms(s.look.textures, TEXTURES, lang), terms(s.look.colors, COLORS, lang)]
-      .filter(v => (v || "").trim()).join("、");
-    if (look) content.push(look + "。");
-
-    const shot = [];
-    if (s.look.startSize && s.look.endSize) {
-      shot.push(term(s.look.startSize, SHOT_SIZES, lang) + " から " + term(s.look.endSize, SHOT_SIZES, lang) + " へ");
-    }
-    if (s.look.height) shot.push(term(s.look.height, CAMERA_HEIGHTS, lang));
-    if (s.look.lighting.length) shot.push("光は " + terms(s.look.lighting, LIGHTING, lang));
-    if (shot.length) content.push(shot.join("、") + "。");
-
-    if (content.length) out.push("[内容]\n" + content.join("\n"));
-
-    /* --- 展開 --- */
-    const ev = secEvents(s, lang, "展開");
-    if (ev) out.push(ev + "\nカメラの動きは各ショットにつき1つだけ。");
-
-    /* --- 音 --- */
-    const audio = secAudio(s, lang);
-    if (audio) out.push(audio.replace("[音声]", "[音]"));
-
-    /* --- 固定 --- */
-    const fixRows = [];
-    (s.guards.locks || []).forEach(l => fixRows.push(l + "。"));
-    if ((s.guards.avoid || []).length) fixRows.push("avoid: " + s.guards.avoid.join(", "));
-    if (fixRows.length) out.push("[固定]\n" + fixRows.join("\n"));
-
-    return out.filter(p => p && p.trim()).join("\n\n");
+    const H = HEADS.pro;
+    const src = masterOf(s);
+    const label = src ? refLabel(s.refs, src) : "@Video 1";
+    return [
+      extendHead(s, label, s.stage2.duration, true),
+      secRefs(s, src ? src.id : null, H),
+      secEvents(s, lang, "延長部分のショット／時系列", s.stage2.beats),
+      "[音声]\n" + sfxRows(s.stage2.beats, !!s.output.symbols)
+        .concat([quietRow(s, lang, false), "環境音・声の質感は元の動画に合わせる。"]).filter(Boolean).join("\n"),
+      secGuards(s, lang, H, true)
+    ].filter(p => p && p.trim()).join("\n\n");
   }
 
   /* ============================================================
      本体
      ============================================================ */
   function build(s, lang) {
-    normalize(s);
     lang = lang || "mix";
-    const withRefs = s.mode !== "lv0";
-    const full = s.mode === "lv2";
-    let head = null;
+    const simple = s.ui === "simple" && s.source === "simple";
+    const H = simple ? HEADS.simple : HEADS.pro;
+    if (s.mode === "edit") return buildEdit(s, lang, H);
 
-    if (s.mode === "edit") head = editHead(s);
-    if (s.mode === "extend") head = extendHead(s);
+    const extend = s.mode === "extend";
+    const src = extend ? masterOf(s) : null;
+    const opening = extend ? "" : (s.opening || "").trim();
+    const closing = extend ? "" : (s.closing || "").trim();
 
-    const eventsTitle = s.mode === "edit" ? "変更内容"
-      : s.mode === "extend" ? "延長部分のショット／時系列"
-      : "ショット／時系列";
-
-    const parts = [
-      head ? head.text : "",
-      withRefs ? secRefs(s, head ? head.srcId : null) : "",
-      s.mode === "edit" ? "" : secSummary(s, lang),
-      withRefs && s.mode !== "edit" ? secCharacters(s) : "",
-      full ? secOpening(s) : "",
-      secEvents(s, lang, eventsTitle),
-      full ? secClosing(s) : "",
-      s.mode === "edit" ? "" : secLook(s, lang),
-      s.mode === "edit" ? "" : secAudio(s, lang),
-      s.mode === "edit" ? "差し替えた要素は元の照明・レンズ・粒状感に合わせる。" : "",
-      secGuards(s)
-    ];
-
-    return parts.filter(p => p && p.trim()).join("\n\n");
+    return [
+      secKeyframes(s),
+      extend ? extendHead(s, src ? refLabel(s.refs, src) : "@Video 1", s.meta.duration) : "",
+      secRefs(s, src ? src.id : null, H),
+      secSummary(s, lang, H),
+      secCharacters(s, H),
+      opening ? "[最初の状態]\n" + sentence(opening) : "",
+      secEvents(s, lang, extend ? "延長部分のショット／時系列" : H.events, s.beats),
+      closing ? "[最後の状態]\n" + sentence(closing) : "",
+      secLook(s, lang, H),
+      secAudio(s, lang, H),
+      secGuards(s, lang, H)
+    ].filter(p => p && p.trim()).join("\n\n");
   }
 
   /* ============================================================
-     推奨設定（本文とは分けて出す）
+     生成する画面での設定（本文とは分けて出す）
      ============================================================ */
   function settings(s) {
-    normalize(s);
-    const rows = [];
+    const o = optionsFor(s);
+    const p = o.place;
+    const edit = s.mode === "edit", extend = s.mode === "extend";
+    const strict = framesMode(s) === "strict";
+    const rows = ["版: " + o.model.l];
+    if (p) rows.push("場所: " + p.l);
 
-    if (s.mode === "edit") {
-      rows.push("比率と長さ: 元動画に合わせる（編集は元動画の設定を引き継ぐ）");
-    } else if (s.mode === "extend") {
-      rows.push("比率: 元動画に合わせる");
-      rows.push("延長する長さ: " + s.meta.duration + "秒");
-    } else if (s.frames.mode === "strict") {
-      rows.push("長さ: " + s.meta.duration + "秒");
-      rows.push("比率: 最初のフレーム画像にロックされる（設定値ではなく画像で決まる）");
-      rows.push("解像度: " + s.meta.resolution);
-    } else {
-      rows.push("長さ: " + s.meta.duration + "秒");
-      rows.push("比率: " + s.meta.aspect);
-      rows.push("解像度: " + s.meta.resolution);
+    rows.push(edit ? "長さ: 自動（元の動画と同じになる）" : "長さ: " + s.meta.duration + "秒");
+    if (edit || extend) rows.push("比率: 自動（元の動画と同じになる）");
+    else if (strict) rows.push("比率: 自動（最初の絵と同じになる）");
+    else rows.push("比率: " + (s.meta.aspect === "auto" ? "自動（素材に合わせる）" : s.meta.aspect));
+    rows.push("解像度: " + s.meta.resolution);
+
+    if (strict) {
+      const f = labelById(s, s.frames.first), l = labelById(s, s.frames.last);
+      const how = p && p.api ? [" を content.role=first_frame で渡す", " を content.role=last_frame で渡す"]
+        : [" を「最初のフレーム」の欄に入れる", " を「最後のフレーム」の欄に入れる"];
+      if (p && p.strictName && !p.api) rows.push("使う機能: " + p.strictName);
+      if (f) rows.push("最初の絵: " + f + how[0]);
+      if (l) rows.push("最後の絵: " + l + how[1]);
+      if (f && l) rows.push("※ 最初と最後の絵は、縦横の比率をそろえる（違うと引き伸ばされる）");
     }
+    if (p && p.api && edit) rows.push("API: omni_reference_task_type=edit／ratio=adaptive／duration=-1");
+    if (p && p.api && extend) rows.push("API: omni_reference_task_type=extend／ratio=adaptive");
+    if (edit || extend) rows.push("書き出し形式: 選べるなら mov（色と音のつながりが保たれやすい）");
+    if (p && p.audioToggle && s.audio.noBgm && !edit && !s.audio.dialogues.some(d => (d.text || "").trim())) {
+      rows.push("音: 曲だけを載せるなら、音声の生成をオフにしてもよい");
+    }
+    if (o.placeNote) rows.push("※ " + o.placeNote);
 
-    if (s.frames.mode === "strict") {
-      const f = labelById(s, s.frames.first);
-      const l = labelById(s, s.frames.last);
-      if (f) rows.push("最初のフレーム: " + f + " を content.role=first_frame で渡す");
-      if (l) rows.push("最後のフレーム: " + l + " を content.role=last_frame で渡す");
-      rows.push("※ 厳密指定では比率が最初のフレーム画像にロックされます。最初と最後の画像の比率を揃えてください。");
+    /* どのファイルを何番に入れるか。順番を間違えると別の絵が参照されてしまう */
+    if (s.refs.length) {
+      rows.push("", "素材を入れる順番");
+      s.refs.forEach(r => {
+        const what = [r.fileName, (r.uses || "").trim() || (r.specialty === "storyboard" ? "ストーリーボード" : "")].filter(Boolean).join("／");
+        rows.push(refLabel(s.refs, r) + (what ? ": " + what : "") + (r.unused ? "（今回は使わない）" : ""));
+      });
     }
 
     if (twoStage(s)) {
-      rows.push("");
-      rows.push("プロンプト2（延長）");
-      rows.push("比率: プロンプト1で出来た動画に合わせる");
-      rows.push("延長する長さ: " + s.stage2.duration + "秒");
+      rows.push("", "プロンプト2（延長）の設定");
+      rows.push("元の動画: プロンプト1でできた動画を " + (masterOf(s) ? refLabel(s.refs, masterOf(s)) : "@Video 1") + " に入れる");
+      rows.push("長さ: " + s.stage2.duration + "秒");
+      rows.push("比率: 自動（元の動画と同じになる）");
     }
-
-    return "推奨設定\n" + rows.join("\n");
+    return "生成する画面での設定\n" + rows.join("\n");
   }
 
-  return {
-    build: build,
-    buildSimple: buildSimple,
-    buildStage2: buildStage2,
-    twoStage: twoStage,
-    settings: settings,
-    timeline: timeline,
-    labelsOf: labelsOf,
-    refLabel: refLabel,
-    labelById: labelById
-  };
+  return { build, buildStage2, twoStage, settings, timeline, labelsOf, refLabel, labelById, masterOf, keyframeRange, styleOf, term };
 })();
