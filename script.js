@@ -1,32 +1,4 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // Custom Cursor
-    const cursorDot = document.querySelector('.cursor-dot');
-    const cursorOutline = document.querySelector('.cursor-outline');
-
-    window.addEventListener('mousemove', (e) => {
-        const posX = e.clientX;
-        const posY = e.clientY;
-
-        cursorDot.style.left = `${posX}px`;
-        cursorDot.style.top = `${posY}px`;
-
-        cursorOutline.animate({
-            left: `${posX}px`,
-            top: `${posY}px`
-        }, { duration: 500, fill: "forwards" });
-    });
-
-    // Parallax Effect
-    document.addEventListener('mousemove', (e) => {
-        const moveX = (e.clientX - window.innerWidth / 2) * 0.01;
-        const moveY = (e.clientY - window.innerHeight / 2) * 0.01;
-        
-        const targets = document.querySelectorAll('.parallax-target');
-        targets.forEach(target => {
-            target.style.transform = `perspective(1000px) rotateY(${moveX}deg) rotateX(${-moveY}deg)`;
-        });
-    });
-
     // Intersection Observer for Animations
     const observerOptions = {
         threshold: 0.1
@@ -80,32 +52,11 @@ document.addEventListener('DOMContentLoaded', () => {
         // 1. 今月のキーを作成
         const date = new Date();
         const yearMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-        const counterKey = `lofi-${yearMonth}`;
-        const namespace = 'karasui1014';
-        
-        let currentViews = 0;
-        const apiBase = `https://api.counterapi.dev/v1/${namespace}/${counterKey}`;
-        
-        // 2. 閲覧数を更新 または 取得する
-        // 管理者として記録されている場合はカウントアップを永久にスキップ
-        const isAdmin = localStorage.getItem('isAdminLOFI') === 'true';
 
-        if (!isAdmin && !sessionStorage.getItem('viewCounted')) {
-            // 一般ユーザーの初回訪問時のみカウントアップ
-            fetch(`${apiBase}/up`)
-                .then(res => res.json())
-                .then(data => {
-                    currentViews = data.count || 0;
-                    sessionStorage.setItem('viewCounted', 'true');
-                }).catch(e => console.log('Counter is sleeping.'));
-        } else {
-            // 管理者の場合、または同一セッション2回目以降は現在の数字を取得するのみ
-            fetch(apiBase)
-                .then(res => res.json())
-                .then(data => {
-                    currentViews = data.count || 0;
-                }).catch(e => console.log('Counter is sleeping.'));
-        }
+        // 2. 閲覧数の集計は停止中
+        // 使っていた CounterAPI の v1 が 2026年8月に廃止され、数を取得できなくなったため。
+        // 新しい集計方法が決まったら、ここで currentViews に数値を入れる。
+        const currentViews = null;
 
         // 3. 秘密のコマンド（ロゴをクリックで表示）
         let clickCount = 0;
@@ -155,7 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
             
             dash.innerHTML = `
                 <div style="font-size:0.8rem; color:var(--tertiary-accent); margin-bottom:5px; text-shadow: 0 0 5px var(--tertiary-accent);">[ SYSTEM ADMIN ACCESS GRANTED ]</div>
-                <div style="color:#fff; font-weight:bold; font-size:1.1rem;">${month} 閲覧数: <span style="font-size:1.8rem; color:var(--accent-color);">${views}</span> 回</div>
+                <div style="color:#fff; font-weight:bold; font-size:1.1rem;">${month} 閲覧数: ${views === null ? '集計停止中' : `<span style="font-size:1.8rem; color:var(--accent-color);">${views}</span> 回`}</div>
                 <div style="font-size:0.75rem; color:#888; margin-top:10px; cursor:pointer; text-decoration:underline;" onclick="this.parentElement.remove()">[ CLOSE ]</div>
             `;
             
