@@ -316,10 +316,10 @@ details.adv>summary{font-size:.84rem;color:var(--text);} .dest>summary b{font-we
 body:not(.tall) #bigBtn{display:none;}   /* 横長は、はじめから幅いっぱいに出ている */
 </style>
 <!-- いまの事実（Suno の確認日など）・時刻合わせの頭脳・渡し先ごとのファイル作り・MP4 作り。index.html を直したら ?v= も必ず上げる（古い組み合わせで動くのを防ぐ） -->
-<script src="../shared/ai-facts.js?v=64"></script>
-<script src="timing.js?v=64"></script>
-<script src="export.js?v=64"></script>
-<script src="mp4.js?v=64"></script>
+<script src="../shared/ai-facts.js?v=65"></script>
+<script src="timing.js?v=65"></script>
+<script src="export.js?v=65"></script>
+<script src="mp4.js?v=65"></script>
 <!-- クリックジャッキング対策：他サイトのiframeに埋め込まれたら無効化 -->
 <script>(function(){try{if(window.top!==window.self){window.top.location=window.self.location;}}catch(e){document.documentElement.style.display='none';}})();</script>
 </head>
@@ -328,7 +328,7 @@ body:not(.tall) #bigBtn{display:none;}   /* 横長は、はじめから幅いっ
   <header>
     <div class="hero-inner">
       <h1 class="hero-title">Lyric Telop Generator</h1>
-      <div class="hero-sub">歌詞の時刻を合わせて、字幕と動画にする · build64</div>
+      <div class="hero-sub">歌詞の時刻を合わせて、字幕と動画にする · build65</div>
       <span class="header-warning">※第三者への無断譲渡・公開はNGです</span>
     </div>
   </header>
@@ -783,7 +783,7 @@ async function readyFont(){
 /* ---- 状態 ---- */
 const LT=window.LyricTiming;   // 時刻合わせの頭脳（timing.js）
 const LX=window.LyricExport;   // 渡し先ごとのファイル（export.js）
-const BUILD='build64';
+const BUILD='build65';
 // 確認日の書き方は、ほかのツールと同じ「2026年12月28日 確認」。90日を過ぎたら、変わっているかもしれないことも伝える
 function checkedLabel(iso){ const F=window.STUDIO_FACTS; return F&&F.formatChecked?F.formatChecked(iso)+' 確認'+(F.isStale(iso)?'。90日を過ぎたので、変わっているかもしれません':''):iso+' 確認'; }
 const state = {
@@ -3059,7 +3059,7 @@ self.onmessage = async (ev)=>{
 let alignWorker=null, alignJobSeq=0, alignReject=null;
 function getAlignWorker(){
   if(alignWorker) return alignWorker;
-  const head=`const TIMING_URL=${JSON.stringify(new URL('timing.js?v=64',location.href).href)};\n`;
+  const head=`const TIMING_URL=${JSON.stringify(new URL('timing.js?v=65',location.href).href)};\n`;
   alignWorker=new Worker(URL.createObjectURL(new Blob([head+ALIGN_WORKER_SRC], {type:'text/javascript'})));
   return alignWorker;
 }

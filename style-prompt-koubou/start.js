@@ -434,7 +434,7 @@ function initStart() {
   if ("IntersectionObserver" in window) new IntersectionObserver(l => $("#generate-bar").classList.toggle("off", l[l.length - 1].isIntersecting), { rootMargin: "0px 0px -90px 0px" }).observe($("#copy-style"));
   if ("IntersectionObserver" in window) new IntersectionObserver(l => { start.seen = l[l.length - 1].isIntersecting; barLabel(); }, { rootMargin: "-30% 0px -20% 0px" }).observe($("#output-panel"));
 
-  if (FACTS) $("#facts-line").textContent = `Suno ${FACTS.suno.models.latest} に対応（${checkedText().split("。")[0]}）。`;
+  if (FACTS) $("#facts-line").textContent = `Suno ${FACTS.suno.models.latest} に対応（${checkedText().split("。")[0]}${FACTS.isStale(FACTS.suno.checkedAt) ? "。90日を過ぎたので、変わっているかもしれません" : ""}）。`; // 古くなったら、開いてすぐの所でもことわる
 
   const draft = readDraft();
   if (draft) { restore(draft); kept.at = draft.at; draftNote("前回の続きから始めています。", "まっさらにする", startOver); } else setMode("wish");

@@ -488,7 +488,7 @@ function renderSetup() {
   const old = isOld(FACTS_CHECKED);
   $("facts-line").innerHTML = "版の数字は " + esc(dateLabel(FACTS_CHECKED)) + "に、" +
     '<a href="' + esc(FACT_SOURCES.spec) + '" target="_blank" rel="noopener noreferrer">公式の対応表</a>で確かめたものです。' +
-    (old ? "<strong>確かめてから90日以上たっています。作る前に、公式の案内も見てください。</strong>" : "");
+    (old ? "<strong>90日を過ぎたので、変わっているかもしれません。作る前に、公式の案内も見てください。</strong>" : "");
   renderBars();
 }
 
@@ -1012,7 +1012,7 @@ function renderCheck() {
   }).join(""));
   const M = r.model;
   $("check-model-note").textContent = M.l + " に入れられるのは、画像" + M.lim.images + "・動画" + M.lim.videos + "・音声" + M.lim.audios + "まで。長さは" + M.minSec + "〜" + M.maxSec + "秒です（" + dateLabel(FACTS_CHECKED) + "確認）。" +
-    (isOld(FACTS_CHECKED) ? "確かめてから90日以上たっています。公式の案内も見てください。" : "");
+    (isOld(FACTS_CHECKED) ? "90日を過ぎたので、変わっているかもしれません。公式の案内も見てください。" : "");
   $("check-count").textContent = empty ? "" : now.text.length + "字。書き直すと、すぐに点検し直します。";
   $("btn-check-clear").hidden = !now.text;
   $("btn-check-sample").hidden = !!now.text.trim();

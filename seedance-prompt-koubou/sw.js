@@ -4,7 +4,7 @@
 /* 中身を変えたらここの数字を必ず上げること（data.js の APP_VERSION、index.html の ?v= も一緒に）。
    名前の先頭は変えない。同じサイトのほかのツールの控えと見分けるための目印になっている。 */
 const CACHE_PREFIX = "seedance-koubou-";
-const CACHE_NAME = CACHE_PREFIX + "v11";
+const CACHE_NAME = CACHE_PREFIX + "v13";
 const ASSETS = [
   "./",
   "./index.html",

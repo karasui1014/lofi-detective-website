@@ -47,4 +47,6 @@ test('マスタリングで保存した WAV から作っても、字幕のファ
   const need = createRequire(import.meta.url), A = need('../../mastering/advice.js')
   for (const song of ['灯火', '夏の歌 2', 'e1_higher']) assert.equal(X.safeName(A.fileName({ song, styleId: 'clean', placeId: 'youtube', rate: 48000, bit: 24 })), X.safeName(song + '.wav'))
   assert.equal(X.safeName('灯火_mastered_youtube_clean_44.1k_24bit (1).wav'), '灯火'); assert.equal(X.safeName('夏の歌_mastered.wav'), '夏の歌_mastered')
+  // 曲名そのものに _mastered が入っていても、曲名は削らない
+  for (const song of ['song_mastered', 'a_mastered_youtube', '夜_mastered_v2_mastered']) for (const placeId of ['youtube', 'distro', 'style']) assert.equal(X.safeName(A.fileName({ song, styleId: 'clean', placeId, rate: 44100, bit: 16 })), song)
 })
