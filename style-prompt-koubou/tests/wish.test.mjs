@@ -1,7 +1,7 @@
 // 「どんな曲にしたい？」の読み取り。言い方の試験集（A〜D・F）と、自分で足した言い方
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FULL, DB, W, C, WV, K, wish } from './load.mjs'
+import { FULL, DB, W, C, WV, K, wish, sel } from './load.mjs'
 
 const has = (l, ...v) => v.every(x => l.includes(x))
 /** 画面に出る「読めなかった・使わなかった」の全部 */
@@ -111,6 +111,46 @@ test('F：同じ言葉を並べない。読んだ言葉は、使うか、使わ�
     assert.doesNotMatch(tags + text, /[ぁ-んァ-ヶ一-龠]/, t); assert.doesNotMatch(tags + text, /undefined|null|NaN|_/, t)
     assert.ok(tags.length <= 1000)
   }
+})
+test('静かな曲を頼まれたら、速い言葉を書かず、「slow tempo」も断らない（全ジャンル）', () => {
+  for (const w of ['のんびりした', '静かな', 'ゆったりした', '落ち着いた']) for (const g of FULL.genres) {
+    const r = wish(`${w}${g.label}`), t = `${w}${g.label} → ${r.tags} / ${r.ex.text}`
+    assert.doesNotMatch(r.tags, /\b(?:fast|upbeat|driving|double-time|massive|high-energy)\b/, t)
+    assert.doesNotMatch(r.ex.text, /slow tempo/, t); assert.deepEqual(C.checkConflicts(FULL, r.s, r.b, { limits: { style: 1000, lyrics: 5000 }, styleLength: 1 }).filter(x => /bpm|tempo/.test(x.id)), [], t)
+    if (r.p.sel.genres[0] === g.id) assert.ok(r.p.sel.bpm < 124 && r.p.sel.bpm <= g.bpm[2], t)
+  }
+  const s = sel({ genres: ['jrock'], moods: ['peaceful'], bpm: 172, tempoWord: 'fast' }), c = C.checkConflicts(FULL, s, C.buildParts(FULL, s, {}), { limits: { style: 1000, lyrics: 5000 }, styleLength: 1 })
+  assert.ok(c.some(x => x.id === 'tempo-calm'), '手で逆向きに選んだときは知らせる'); assert.match(wish('疾走感のあるロック').tags, /fast/); assert.doesNotMatch(wish('激しいメタル').tags, /fast|slow/, '頼まれていない速さの言葉は書かない')
+  assert.ok(wish('速くないロック').p.sel.bpm < 130); assert.ok(wish('激しくないメタル').p.sel.bpm < 140)
+})
+test('アニメのエンディングは、オープニングの英語にしない', () => {
+  for (const t of ['日常系アニメのエンディング', 'アニソンのエンディングみたいな曲', 'アニメのEDっぽい曲']) { const r = wish(t); assert.match(r.tags, /^Anime ending theme/, t); assert.deepEqual(r.p.flow, [], t) }
+  assert.match(wish('アニメのOP').tags, /opening/); assert.deepEqual(wish('バラード、エンディングは静かに').p.flow.map(f => f.secs), [['outro']])
+})
+test('歌なしの言い方を、いろいろ読む。似た言い方は取り違えない', () => {
+  for (const t of ['歌はいりません。ジャズ', '歌詞は要りません', '歌詞はなしで、静かなピアノ曲', 'ボーカルは要らない、ロック', '楽器だけのジャズ', '歌わないで。ジャズのBGM', '歌は不要です', '歌は入れないでください', '歌なし', '歌がないジャズ', '演奏だけ', '声はなしで', '歌はなくていいです']) {
+    const r = wish(t); assert.equal(r.p.sel.singer, 'inst', t); assert.match(r.tags, /instrumental, no vocals/i, t); assert.match(r.ex.text, /vocals/, t); assert.deepEqual(r.p.unread, [], t)
+  }
+  for (const t of ['演歌はいりません', '高い声は入れないで', '和楽器だけの曲', '女性の声はいらない', '応援歌はいらない', '声もかわいい曲']) assert.notEqual(wish(t).p.sel.singer, 'inst', t)
+})
+test('読めない言葉は、まるごと見せる。途中で切らず、黙って捨てない', () => {
+  const un = t => wish(t).p.unread.map(x => x.word), names = t => wish(t).p.unused.filter(x => x.name).map(x => x.word)
+  for (const [t, want] of [['でちょっとダサい感じの曲', ['ダサい']], ['ぴょんぴょんする曲', ['ぴょんぴょん']], ['もやもやした曲', ['もやもや']], ['おじいちゃんの三回忌の曲', ['三回忌']], ['印象的な曲', ['印象的']], ['降り続く雪', ['降り続く']], ['うどんはいりません', ['うどん']], ['ロックじゃなくてジャズ', []], ['ピアノはいりません', []]]) assert.deepEqual(un(t), want, t)
+  assert.deepEqual(names('Mrs. GREEN APPLEみたいなポップ'), ['Mrs. GREEN APPLE']); assert.deepEqual(names('SEKAI NO OWARIみたいなポップ'), ['SEKAI NO OWARI'])
+  for (const [t, re] of [['うるさいロック', /aggressive/], ['しみじみした曲', /nostalgic/], ['うっとりする曲', /romantic/], ['けだるい曲', /chill/], ['どっしりした曲', /heavy solid groove/], ['ひんやりした曲', /cool crisp/], ['文化祭の曲', /energetic/], ['だんだん盛り上がる曲', /build/]]) { const r = wish(t); assert.match(r.tags, re, t); assert.deepEqual(r.p.unread, [], t) }
+  assert.match(wish('渋いおじさんの声のブルース').tags, /husky male/); assert.equal(wish('男女の掛け合いのポップ').p.sel.singer, 'duet'); assert.equal(wish('シティポップ、女性').p.sel.singer, 'female')
+})
+test('鐘とギターは、頼まれた種類の英語にする', () => {
+  for (const [t, en] of [['お寺の鐘', 'Japanese temple bell'], ['除夜の鐘', 'Japanese temple bell'], ['教会の鐘', 'church bells'], ['鐘の音', 'bells']]) assert.deepEqual(wish(t).p.sel.free, [en], t)
+  for (const [t, id] of [['フォークソング、ギター中心', 'aguitar'], ['カントリーのギター', 'aguitar'], ['ボサノバ、ギターで', 'nylong'], ['ガットギター', 'nylong'], ['ハードロックのギター', 'distg']]) assert.ok(wish(t).p.sel.inst.includes(id), `${t} → ${wish(t).p.sel.inst}`)
+})
+test('断ったムードは、場面の言葉からも選ばない。はっきり書いてあれば選ぶ', () => {
+  for (const t of ['悲しくない別れの歌', '泣けない失恋ソング', '寂しくない別れの曲']) assert.ok(!wish(t).p.sel.moods.includes('melancholic'), t)
+  assert.ok(wish('別れの歌').p.sel.moods.includes('melancholic')); assert.ok(wish('悲しくないけど切ない曲').p.sel.moods.includes('melancholic')); assert.deepEqual(wish('明るくも暗くもない曲').p.sel.moods, [])
+  assert.deepEqual(wish('明るくも暗くもない曲').p.unused.map(x => x.word), ['明るくもない', '暗くもない'])
+})
+test('「〇〇を間奏に」も、間奏の話と読む', () => {
+  for (const [t, en] of [['サックスソロを間奏に', /saxophone solo/], ['ギターソロを間奏に', /guitar solo/], ['ストリングスを間奏に', /strings/]]) { const p = wish(t).p; assert.deepEqual(p.flow.map(f => f.secs[0]), ['bridge'], t); assert.match(p.flow[0].items[0].en, en, t); assert.deepEqual(p.sel.inst, [], t) }
 })
 test('使っている id は、すべて選択肢にある。元のデータは変えない', () => {
   const ids = { genre: FULL.genres, mood: DB.moods, singer: DB.singers, quality: DB.voiceQualities, tempo: DB.tempoPresets, inst: C.allInst(FULL), prod: DB.productions, era: DB.eras, dyn: DB.dynamicsOpts, meter: DB.meters, groove: DB.grooves }

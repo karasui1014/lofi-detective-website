@@ -166,6 +166,7 @@ function wishRows(title, note, rows) {
   rows.forEach(r => {
     const li = el("li"), main = el("div");
     main.append(el("span", "read-kind", r.kindLabel), el("strong", "", r.label));
+    if (r.free && r.value !== r.label) main.append(el("small", "", `スタイルに入れた英語：${r.value}`)); // 似た音と取り違えていないか、見て分かるように
     if (r.words.length) main.append(el("small", "", r.staple ? "音の土台として" : `${quote(r.words)}から`));
     const x = btn("×", "x-btn", () => dropRow(r)); x.setAttribute("aria-label", `${r.kindLabel}の「${r.label}」を外す`);
     li.append(main, x); ul.append(li);

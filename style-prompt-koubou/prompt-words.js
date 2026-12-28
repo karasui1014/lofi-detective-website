@@ -23,6 +23,7 @@
     ballad:     { noun: "emotional ballad",                 blend: "emotional balladry" },
     jrock:      { noun: "J-rock song",                      blend: "J-rock" },
     anison:     { noun: "anime opening theme",              blend: "the drive of an anime opening theme" },
+    anied:      { noun: "anime ending theme",               blend: "the warmth of an anime ending theme" },
     idol:       { noun: "Japanese idol pop song",           blend: "Japanese idol pop" },
     vocaloid:   { noun: "Vocaloid-style electropop song",   blend: "Vocaloid-style electropop" },
     edm:        { noun: "EDM festival anthem",              blend: "festival EDM" },
@@ -68,6 +69,8 @@
      data.js は作曲スキルも読むので変えず、画面で使うときに extendDB で合わせる。
      ジャンル名と楽器名は、英語で広く使われている呼び名だけ。inst と prod は、日本語の意味がある言葉（AUTO_JA・AUTO_PROD）から選ぶ */
   const MORE_GENRES = [
+    // data.js のアニソンは「opening theme」なので、エンディングを頼まれたときに使う分
+    { id: "anied",     label: "アニメのエンディング", tag: "anime ending theme", bpm: [72, 132, 96], inst: ["soft piano", "clean electric guitar", "soft strings"], prod: "polished radio-ready mix", excl: "EDM drop, heavy distortion", moods: ["nostalgic", "hopeful", "bittersweet"] },
     { id: "pop",       label: "洋楽ポップ",       tag: "pop",               bpm: [95, 130, 116],  inst: ["warm synth chords", "groovy bassline", "punchy drums"], prod: "polished radio-ready mix", excl: "lo-fi, heavy distortion", moods: ["uplifting", "romantic", "euphoric"] },
     { id: "rock",      label: "洋楽ロック",       tag: "rock",              bpm: [100, 160, 128], inst: ["distorted guitar riffs", "tight drums", "melodic bass"], prod: "high-energy band sound", excl: "EDM, hip hop beat", moods: ["energetic", "aggressive", "triumphant"] },
     { id: "kpop",      label: "K-POP",            tag: "K-pop",             bpm: [100, 140, 124], inst: ["bright synth", "deep sub bass", "punchy drums"], prod: "polished high-energy mix", excl: "lo-fi, muddy mix", moods: ["energetic", "playful", "euphoric"] },
@@ -85,14 +88,14 @@
   ];
   const MORE_INST = {
     "鍵盤": [{ id: "pipeorg", label: "パイプオルガン", tag: "pipe organ" }, { id: "musicbox", label: "オルゴール", tag: "music box" }],
-    "ギター・ベース": [{ id: "eguitar", label: "エレキギター", tag: "electric guitar" }, { id: "ukulele", label: "ウクレレ", tag: "ukulele" }, { id: "bassg", label: "ベース", tag: "bass guitar" }],
+    "ギター・ベース": [{ id: "nylong", label: "ナイロン弦ギター", tag: "nylon guitar" }, { id: "eguitar", label: "エレキギター", tag: "electric guitar" }, { id: "ukulele", label: "ウクレレ", tag: "ukulele" }, { id: "bassg", label: "ベース", tag: "bass guitar" }],
     "ドラム・リズム": [{ id: "livedr", label: "生ドラム", tag: "live drums" }, { id: "perc", label: "パーカッション", tag: "hand percussion" }],
     "管弦・オーケストラ": [{ id: "harp", label: "ハープ", tag: "harp" }, { id: "timpani", label: "ティンパニ", tag: "timpani" }],
     "質感・その他": [{ id: "harmonica", label: "ハーモニカ", tag: "harmonica" }, { id: "accordion", label: "アコーディオン", tag: "accordion" }, { id: "bells", label: "鈴（冬の曲に）", tag: "sleigh bells" }, { id: "rain", label: "雨の音", tag: "rain ambience" }, { id: "wave", label: "波の音", tag: "ocean wave ambience" }]
   };
-  /* 44種を1列に並べると探せないので、近いものどうしでまとめて見せる */
+  /* 45種を1列に並べると探せないので、近いものどうしでまとめて見せる */
   const GENRE_GROUPS = [
-    ["ポップ・歌もの", ["jpop", "citypop", "ballad", "anison", "idol", "vocaloid", "kpop", "pop"]],
+    ["ポップ・歌もの", ["jpop", "citypop", "ballad", "anison", "anied", "idol", "vocaloid", "kpop", "pop"]],
     ["ロック・バンド", ["jrock", "rock", "metal", "punk", "shoegaze", "prog"]],
     ["ヒップホップ・R&B", ["lofi", "hiphop", "trap", "rnb", "funk", "gospel"]],
     ["ダンス・電子の音", ["edm", "house", "disco", "techno", "synthwave", "drumnbass", "dubstep", "chiptune"]],

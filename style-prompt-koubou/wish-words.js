@@ -34,6 +34,7 @@
     ["genre:ballad inst:piano", "ピアノバラード/piano ballad"],
     ["genre:citypop", "シティポップ/シティーポップ/シティ・ポップ/city pop/citypop"],
     ["genre:lofi", "ローファイヒップホップ/ローファイ・ヒップホップ/ローファイ/lo-fiヒップホップ/lo-fi hip hop/lofi hip hop/lo-fi/lofi/lo fi/チルホップ/chillhop"],
+    ["genre:anied", "アニメのエンディングテーマ/アニメのエンディング/アニメエンディング/アニメのed/アニメed/アニソンのエンディング/アニソンのed/anime ending theme/anime ending"],
     ["genre:anison", "アニソン/アニメソング/アニメの主題歌/アニメ主題歌/アニメのオープニング/アニメオープニング/アニメのop/アニメop/アニメ/anime song/anime opening/anime"],
     ["genre:idol", "アイドルソング/アイドルポップ/アイドル/地下アイドル/idol pop"],
     ["genre:vocaloid", "ボカロ/ボーカロイド/初音ミク/vocaloid"],
@@ -66,7 +67,7 @@
     ["genre:blues", "ブルース/ブルージー/blues"],
     ["genre:acoustic", "フォークソング/フォーク/アコースティック/folk/acoustic"],
     ["genre:country", "カントリーソング/カントリー/ブルーグラス/country"],
-    ["genre:celtic", "ケルト音楽/ケルト/アイリッシュ/celtic"],
+    ["genre:celtic", "ケルト音楽/ケルト/アイリッシュパブ/アイリッシュ/celtic"],
     ["genre?:celtic", "民族音楽/民族調/北欧"],
     ["genre:reggae", "レゲエ/reggae"],
     ["genre:reggae free:ska", "スカ/スカコア"],
@@ -98,6 +99,7 @@
 
     /* ---------- ムード ---------- */
     ["mood:nostalgic", "懐かし/なつかし/ノスタルジー/ノスタルジック/郷愁/セピア/nostalgic"],
+    ["mood:nostalgic e:-.6", "しみじみ"],
     ["mood:nostalgic prod?:analog", "レトロ/retro/vintage/ヴィンテージ/ビンテージ"],
     ["mood?:nostalgic", "思い出/あの頃/あのころ"],
     ["mood:melancholic", "切な/せつな/セツナ/哀愁/物悲し/悲し/かなし/哀し/泣ける/泣け/泣きたくな/泣きの/泣き/涙/さみし/さびし/サビしい/サビし/寂し/淋し/孤独/ひとりぼっち/メランコリック/しんみり/喪失感/喪失/sad/melancholic/melancholy", "loc:melancholic"],
@@ -111,6 +113,7 @@
     ["mood:energetic extra:groove-focused,_tight_rhythm_section e:.8", "踊れる/踊りたくな/踊り出したくな/ダンサブル/体が動/体を揺ら/danceable"],
     ["mood:dreamy", "夢見心地/夢見る/夢のよう/夢みたい/ドリーミー/幻想的/幻想/浮遊感/浮遊/ふわふわ/ファンタジック/アンニュイ/dreamy/ethereal", "loc:dreamy"],
     ["mood:chill", "チル/リラックス/落ち着/落ちつ/おちつ/まったり/くつろ/のんびり/脱力/しっとり/メロウ/chill/relaxing/relaxed/calm/mellow", "loc:laid-back"],
+    ["mood:chill e:-.3", "けだる/気だる/物憂げ", "loc:laid-back"],
     ["mood:chill tempo?:slow", "ゆったり", "loc:laid-back"],
     ["mood?:chill inst?:epiano", "おしゃれ/オシャレ/お洒落/大人っぽ/大人の雰囲気/大人な/都会的/洗練"],
     ["mood:dark", "ダーク/暗い/暗く/暗め/暗さ/暗すぎ/暗過ぎ/暗/闇/重苦し/重い/重く/重たい/シリアス/絶望/病んだ/病み/dark", "loc:dark"],
@@ -119,6 +122,8 @@
     ["mood?:romantic e:-.1", "恋愛/恋心/恋人/恋/愛/愛情/両思い/両想い/告白/プロポーズ/好きな人/彼女/彼氏"],
     ["mood?:romantic mood?:playful genre?:jpop", "少女漫画/少女マンガ/ラブコメ"],
     ["mood?:bittersweet mood?:romantic", "片思い/片想い/初恋"],
+    ["mood:romantic e:-.4", "うっとり", "loc:romantic"],
+    ["mood?:romantic e:.6 free:passionate", "情熱的/情熱"],
     ["mood:romantic q:sweet", "甘い/甘く/甘め/スイート", "loc:sweet_and_tender"],
     ["mood:mysterious", "ミステリアス/神秘的/神秘/不思議/謎めい/謎の/ミステリー/mysterious", "loc:mysterious"],
     ["mood:hopeful", "希望/感謝/旅立ち/一歩踏み出/新しい一歩/祈り/hopeful", "loc:hopeful"],
@@ -131,6 +136,15 @@
     ["mood:playful inst?:glock", "キラキラ/きらきら/キラッと", "loc:sparkling"],
     ["mood:sensual", "セクシー/色っぽ/官能的/妖艶/艶っぽ/艶のある/艶やか/sensual/sexy", "loc:sensual"],
     ["mood:aggressive e:.5", "攻撃的/アグレッシブ/怒り/怒りの/荒々し/反抗的/反抗/凶暴/狂気/暴れ/ゴリゴリ/aggressive/angry", "loc:aggressive"],
+    ["mood:aggressive e:.8", "うるさ/やかまし/騒がし/さわがし/騒々し", "loc:aggressive"],
+    ["mood?:energetic dyn:explosive e:.6", "爆発的/爆発"],
+    ["free:sudden_quiet_break", "一瞬静かに/一瞬だけ静かに/一瞬静まり/急に静かに"],
+    ["mood:dark e:-.5", "どんより"],
+    ["genre?:shoegaze free:post-rock", "ポストロック/post-rock"],
+    ["prod?:cinematic dyn?:build", "予告編/トレーラー"],
+    ["free:heavy_solid_groove", "どっしり/ずっしり"],
+    ["free:cool_crisp_texture", "ひんやり"],
+    ["mood?:nostalgic q:husky", "渋い/渋く/渋め"],
     ["mood:peaceful", "穏やか/おだやか/静か/しずか/静けさ/静寂/癒し/癒や/癒さ/いやされ/安らぎ/安らか/やすらぎ/心地よ/心地良/清らか/peaceful/soothing/quiet", "loc:quiet_and_sparse"],
     ["mood:peaceful q:gentle", "優し/やさし/やわらか/柔らか/gentle", "loc:soft_and_gentle"],
     ["mood?:dreamy q:clear", "透明感/透き通/透きとお/澄んだ/澄み切/澄みきっ/クリア/clear"],
@@ -142,7 +156,7 @@
     /* ---------- 声（性別は wish-core が文の形から読む） ---------- */
     ["singer:duet", "男女デュエット/デュエット/掛け合い/かけあい/男女ツインボーカル/ツインボーカル/duet"],
     ["singer:choir", "コーラス隊/聖歌隊/クワイア/混声合唱/合唱団/合唱/choir", "loc:choir_joins_in"],
-    ["singer:inst", "インストゥルメンタル/インストルメンタル/インスト/歌なし/歌無し/歌はなし/歌の無い/歌のない/歌が入らない/歌は入れない/歌はいらない/歌は要らない/歌抜き/歌詞なし/歌詞のない/ボーカルなし/ボーカル無し/ボーカルはなし/ボーカルのない/ボーカル抜き/ボーカルは入れない/ボーカルはいらない/声なし/声のない/instrumental/no vocals/no vocal"],
+    ["singer:inst", "インストゥルメンタル/インストルメンタル/インスト/instrumental/no vocals/no vocal", "loc:instrumental,_no_vocals"], // 「歌はいりません」などは、言い方が多いので wish-core が文の形から読む
     ["quality:husky", "ハスキー/しゃがれ/かすれた声/かすれ/husky/raspy"],
     ["quality:breathy", "ウィスパーボイス/ウィスパー/ウイスパー/ささやくよう/ささやく/ささやき/囁く/囁き/囁くよう/吐息/息まじり/息混じり/breathy/whisper/whispered", "loc:whispered_vocals"],
     ["quality:rap", "ラップパート/ラップ/ラッパー/rap", "loc:rap_verse"],
@@ -157,7 +171,7 @@
     ["free:spoken_word", "語り/セリフ/台詞/ポエトリーリーディング/spoken word", "loc:spoken_word"],
     ["free:crowd_sing-along", "シンガロング/みんなで歌う/みんなで歌え/みんなで歌/大合唱/観客が歌", "loc:crowd_sing-along"],
     ["free:autotuned_vocals", "オートチューン/autotune"],
-    ["free:vocoder", "ボコーダー/ロボットボイス/ロボットみたいな声/vocoder"],
+    ["free:vocoder", "ボコーダー/ロボットボイス/ロボットみたいな声/ロボットっぽい声/機械っぽい声/機械みたいな声/機械的な声/機械の声/vocoder"],
 
     /* ---------- 速さ ---------- */
     ["tempo:veryslow e:-.8", "とてもゆっくり/すごくゆっくり/かなりゆっくり/very slow"],
@@ -173,12 +187,13 @@
     ["inst:musicbox", "オルゴール/music box"],
     ["inst:synthpad", "シンセパッド/パッド/synth pad/synth pads"], ["inst:synthlead", "シンセリード/電子音"], ["inst:arp", "アルペジオ/アルペジエーター/アルペジエータ/arpeggio"],
     ["gen:synth", "シンセサイザー/シンセ/synth"],
-    ["inst:aguitar", "アコースティックギター/アコギ/生ギター/ガットギター/フォークギター/acoustic guitar"],
+    ["inst:aguitar", "アコースティックギター/アコギ/生ギター/フォークギター/acoustic guitar"],
+    ["inst:nylong", "ナイロン弦のギター/ナイロン弦/ナイロンギター/ガットギター/クラシックギター/nylon guitar"],
     ["inst:cleang", "クリーンギター/clean guitar"],
     ["inst:distg", "歪みギター/歪んだギター/歪ませたギター/ギターの歪み/ディストーションギター/ディストーション/轟音ギター/激しいギター/重いギター/ヘヴィギター/ヘヴィなギター/distorted guitar"],
     ["inst:funkg", "カッティングギター/ギターカッティング/ギターのカッティング/カッティング/ワウギター"],
     ["inst:eguitar", "エレキギター/エレキ/electric guitar"], ["gen:guitar", "ギター/guitar"], ["inst:ukulele", "ウクレレ/ukulele"],
-    ["inst:slapb", "スラップベース/スラップ/チョッパーベース/slap bass"], ["inst:subb", "重低音ベース/重低音/サブベース/sub bass"],
+    ["inst:slapb", "スラップベース/スラップ/チョッパーベース/slap bass"], ["inst:subb", "重低音ベース/重低音/低音が効い/低音の効い/低音がきい/低音がズンズン/低音が強/低音が響/サブベース/sub bass"],
     ["inst:upright", "ウッドベース/コントラバス/アップライトベース/upright bass"], ["inst:b808", "808ベース/808/ヤオヤ"],
     ["inst:synthlead inst:subb", "シンセベース"], ["gen:bass", "ベースライン/ベース/bass"],
     ["inst:tr808", "ドラムマシン/リズムマシン/drum machine"], ["inst:fourfloor", "四つ打ち/四つ打/4つ打ち/four-on-the-floor/four on the floor"],
@@ -196,7 +211,7 @@
     ["inst:glock", "グロッケン/鉄琴/ベルの音/glockenspiel"], ["inst:marimba", "マリンバ/木琴/marimba"], ["inst:steel", "スチールドラム/スティールパン/スチールパン"],
     ["inst:whistle", "口笛/whistling"], ["inst:harmonica", "ハーモニカ/ブルースハープ/harmonica"], ["inst:accordion", "アコーディオン/accordion"],
     ["inst:bells", "スレイベル/鈴の音/鈴/sleigh bells"], ["inst:rain", "雨の音/雨音/rain sounds"], ["inst:wave", "波の音/波音/潮騒"],
-    ["free:shinobue_bamboo_flute", "篠笛"], ["free:church_bells", "教会の鐘/鐘の音/鐘"], ["free:banjo", "バンジョー"], ["free:sitar", "シタール"], ["free:bagpipes", "バグパイプ"],
+    ["free:shinobue_bamboo_flute", "篠笛"], ["free:church_bells", "教会の鐘の音/教会の鐘/チャペルの鐘/ウェディングベル/ウエディングベル"], ["free:Japanese_temple_bell", "お寺の鐘の音/お寺の鐘/寺の鐘/除夜の鐘の音/除夜の鐘/梵鐘"], ["free:bells", "鐘の音/鐘"], ["free:banjo", "バンジョー"], ["free:sitar", "シタール"], ["free:bagpipes", "バグパイプ"],
     ["free:erhu", "二胡/胡弓"], ["free:kalimba", "カリンバ"], ["free:handpan", "ハンドパン"], ["free:harpsichord", "チェンバロ/ハープシコード"], ["free:clarinet", "クラリネット"],
     ["free:oboe", "オーボエ"], ["free:french_horn", "ホルン"], ["free:trombone", "トロンボーン"], ["free:congas", "コンガ"], ["free:cajon", "カホン"], ["free:Okinawan_sanshin", "三線/沖縄"],
     ["free:Chinese_pentatonic_melody", "中華風/中国風/中華"], ["free:Middle_Eastern_scales", "アラビアン/アラブ/中東"],
@@ -210,6 +225,8 @@
     ["era:00s", "2000年代/00年代/ゼロ年代/y2k"], ["free:2010s_style", "2010年代"], ["era:modern", "令和/今っぽ/いまっぽ/今風/今どき/現代的/現代風/モダン/最近の/最新の/最先端/modern"],
     ["era:future", "近未来的/近未来/未来的/未来感/サイバーパンク/サイバー/futuristic"], ["era?:70s genre?:kayoukyoku", "昭和"],
     ["dyn:build", "だんだん盛り上/徐々に盛り上/じわじわ盛り上/少しずつ盛り上/次第に盛り上/じわじわ/だんだん激し/徐々に激し/だんだん壮大"],
+    ["free:gradually_calming_down", "だんだん静か/徐々に静か/次第に静か/少しずつ静か/だんだん落ち着/徐々に落ち着"],
+    ["dyn:build", "だんだん/徐々に/次第に/少しずつ/じょじょに"],
     ["dyn:drop", "ドロップ/drop"], ["dyn:steady", "淡々と/淡々/一定の/ずっと同じ/単調"],
     ["dyn:explosive", "静かに始まってサビで爆発/サビで爆発"],
     ["free:gradually_speeding_up", "だんだん速く/徐々に速く/どんどん速く/だんだん早く/次第に速く"], ["free:gradually_slowing_down", "だんだん遅く/徐々に遅く/だんだんゆっくり"],
@@ -255,17 +272,19 @@
     ["mood?:playful e:1.2 genre?:wafu inst?:taiko", "夏祭り/祭り/縁日/盆踊り"],
     ["mood?:cozy mood?:hopeful e:0 genre?:jpop genre?:ballad add:bells", "クリスマスソング/クリスマス/聖夜/サンタ/christmas"],
     ["mood?:haunting mood?:playful e:.4 genre?:orchestral genre?:jazz", "ハロウィン/halloween"],
-    ["mood?:hopeful e:.3 genre?:wafu inst?:koto", "お正月/正月/元旦"],
+    ["mood?:hopeful e:.3 genre?:wafu inst?:koto", "お正月/正月/元旦/大晦日/年越し"],
     ["mood?:epic mood?:aggressive e:1.6 genre?:orchestral genre?:metal", "戦闘シーン/戦闘/バトル/決戦/ボス戦/ラスボス戦/ラスボス/戦い/battle"],
     ["mood?:epic e:.4 genre?:orchestral genre?:celtic", "冒険/ファンタジー/rpg/勇者/魔法/ドラゴン/fantasy"],
     ["prod?:cinematic dyn?:build genre?:orchestral genre?:ballad", "映画/ドラマの主題歌/ドラマ/主題歌/物語/movie"],
     ["e:1 dyn?:explosive genre?:anison genre?:jrock", "オープニング/op/opening"],
     ["e:-.3 mood?:nostalgic genre?:ballad genre?:jpop", "エンディングテーマ/エンディング/ed/ending theme"],
-    ["mood:melancholic e:-.3 genre?:ballad genre?:rnb", "失恋/別れの/別れ/さよなら/サヨナラ/会えない/heartbreak"],
+    ["mood:melancholic mood?:hopeful e:-.3 genre?:ballad genre?:rnb", "失恋/別れの/別れ/さよなら/サヨナラ/会えない/heartbreak"],
     ["mood?:hopeful mood?:uplifting e:.3 genre?:jpop genre?:jrock", "友情/友達/友だち/仲間/親友"],
     ["mood?:cozy mood?:hopeful e:-.4 genre?:ballad genre?:acoustic", "家族/お母さん/お父さん/おばあちゃん/おじいちゃん/祖母/祖父/母/父/母の日/赤ちゃん/ペット/愛犬/愛猫"],
     ["mood?:nostalgic e:-.4 genre?:ballad genre?:acoustic", "故郷/ふるさと/古里/実家/子どもの頃/子供の頃"],
     ["mood?:hopeful e:.2 genre?:acoustic genre?:jpop", "旅/旅行/ひとり旅/一人旅/旅路/キャンプ/散歩"],
+    ["mood?:playful mood?:energetic e:1 genre?:jpop genre?:jrock", "文化祭/学園祭/学祭"],
+    ["mood?:cozy mood?:hopeful genre?:kids", "子ども/子供/こども/我が子/わが子"],
     ["mood?:nostalgic e:0 genre?:jpop", "学校/学園/教室/制服/校庭"],
     ["mood?:uplifting e:.2 genre?:jpop genre?:citypop", "通勤/通学/電車/駅/始発/終電"],
     ["mood?:sensual e:-1 genre?:jazz genre?:rnb", "ジャズバー/バー/お酒/ウイスキー/ワイン"],
@@ -274,7 +293,7 @@
     ["mood?:mysterious e:.2 genre?:jazz genre?:funk", "探偵/怪盗/スパイ/推理"],
 
     /* ---------- 読めるが、スタイルには入れないもの ---------- */
-    ["info:lang", "日本語の歌/日本語で歌/日本語/英語の歌/英語で歌/英語詞/英詞/英語/韓国語/中国語"],
+    ["info:lang", "日本語の歌詞/日本語の歌/日本語で歌/日本語/英語の歌詞/英語の歌/英語で歌/英語詞/英詞/英語/韓国語/中国語"],
     ["info:len", "短い曲/短め/長い曲/長め/ショート動画/ショート"],
 
     /* ---------- 別の意味の言葉（読まない） ---------- */
@@ -305,7 +324,7 @@
     { re: /半音(?:上げ|上が)|キー(?:が|を)?上|転調/g, fx: "keyup", label: "転調する" },
     { re: /盛り上が?[らりるげがっ]?|高まっ?/g, loc: "big and soaring", rise: true, label: "盛り上げる" },
     { re: /アカペラ/g, fx: "acapella", label: "アカペラにする" },
-    { re: /フェードアウト|消えていく|消えるよう/g, loc: "fade out", label: "だんだん消える" },
+    { re: /(?:だんだん|徐々に|次第に|少しずつ)?(?:フェードアウト|消えていく|消えるよう)/g, loc: "fade out", label: "だんだん消える" },
     { re: /静まり|ブレイク/g, fx: "breakdown", label: "静かにする" },
     { re: /一人で歌|1人で歌/g, loc: "solo vocal", label: "ひとりで歌う" },
     { re: /速く|早く/g, fx: "doubletime", label: "ノリを速くする" },
@@ -315,7 +334,7 @@
 
   /* 「ピアノなし」と書かれたとき、除外欄に入れる短い名前（grand piano だけを外しても、ほかのピアノが残るため） */
   const PLAIN = {
-    piano: "piano", epiano: "electric piano", organ: "organ", synthpad: "synth pads", synthlead: "synth", arp: "arpeggios", aguitar: "acoustic guitar", cleang: "electric guitar",
+    piano: "piano", epiano: "electric piano", organ: "organ", synthpad: "synth pads", synthlead: "synth", arp: "arpeggios", aguitar: "acoustic guitar", nylong: "nylon guitar", cleang: "electric guitar",
     distg: "distorted guitar", funkg: "wah-wah guitar", slapb: "slap bass", subb: "sub bass", upright: "upright bass", b808: "808 bass", punchyd: "drums", brushd: "brush drums", tr808: "drum machine",
     fourfloor: "four-on-the-floor kick", breakbeat: "breakbeats", taiko: "taiko drums", handclap: "handclaps", strings: "strings", violin: "violin", cello: "cello", brass: "brass", sax: "saxophone",
     trumpet: "trumpet", flute: "flute", koto: "koto", shamisen: "shamisen", shakuhachi: "shakuhachi", vinyl: "vinyl crackle", glock: "glockenspiel", marimba: "marimba", steel: "steel drums", whistle: "whistling",
@@ -333,7 +352,7 @@
   /* 静かな曲にしたいときの楽器。ここに無いジャンルは、いつもの「おまかせ補完」に任せる */
   const CALM_INST = {
     jpop: ["piano", "cleang", "strings"], pop: ["piano", "synthpad", "aguitar"], jrock: ["cleang", "piano", "livedr"], rock: ["cleang", "organ", "livedr"], anison: ["piano", "strings", "synthpad"],
-    idol: ["piano", "glock", "synthpad"], vocaloid: ["piano", "synthpad", "arp"], kpop: ["epiano", "synthpad", "subb"], edm: ["synthpad", "piano", "subb"], hiphop: ["epiano", "upright", "tr808"], trap: ["piano", "b808", "synthpad"],
+    anied: ["piano", "cleang", "strings"], idol: ["piano", "glock", "synthpad"], vocaloid: ["piano", "synthpad", "arp"], kpop: ["epiano", "synthpad", "subb"], edm: ["synthpad", "piano", "subb"], hiphop: ["epiano", "upright", "tr808"], trap: ["piano", "b808", "synthpad"],
     citypop: ["epiano", "cleang", "synthpad"], metal: ["cleang", "strings"], punk: ["cleang", "livedr"], orchestral: ["piano", "strings", "harp"], wafu: ["koto", "shakuhachi", "strings"], disco: ["epiano", "strings", "slapb"], shoegaze: ["cleang", "synthpad"], prog: ["piano", "cleang", "synthpad"]
   };
   const HIGH_INST = { jpop: ["brass", "cleang", "punchyd"], ballad: ["piano", "strings", "livedr"], acoustic: ["aguitar", "handclap", "livedr"], citypop: ["slapb", "funkg", "brass"], jazz: ["piano", "upright", "brass"] };
@@ -344,10 +363,13 @@
   };
   /* 雨の音のような「飾り」だけを書いてもらったとき、土台にする楽器 */
   const TEXTURE = ["rain", "wave", "bells", "vinyl", "handclap", "whistle", "perc"];
-  const BASE = { ballad: ["piano", "strings"], lofi: ["epiano", "vinyl"], acoustic: ["aguitar"], bossa: ["aguitar", "upright"], jazz: ["piano", "upright", "brushd"], ambient: ["synthpad", "piano"], rnb: ["epiano", "bassg"], kids: ["piano"], lullaby: ["musicbox"], synthwave: ["synthpad", "arp"], classical: ["piano", "strings"], country: ["aguitar"], celtic: ["aguitar", "flute"], idol: ["synthlead", "fourfloor"], reggae: ["organ", "bassg"], latin: ["aguitar", "brass"], chiptune: ["chipwave"] };
+  const BASE = { ballad: ["piano", "strings"], lofi: ["epiano", "vinyl"], acoustic: ["aguitar"], bossa: ["nylong", "upright"], jazz: ["piano", "upright", "brushd"], ambient: ["synthpad", "piano"], rnb: ["epiano", "bassg"], kids: ["piano"], lullaby: ["musicbox"], synthwave: ["synthpad", "arp"], classical: ["piano", "strings"], country: ["aguitar"], celtic: ["aguitar", "flute"], idol: ["synthlead", "fourfloor"], reggae: ["organ", "bassg"], latin: ["nylong", "brass"], anied: ["piano", "cleang"], chiptune: ["chipwave"] };
   /* 幅のある楽器。[静か, ふつう, 激しい]。ジャンルごとの例外は by */
   const GEN = {
-    guitar: { def: ["aguitar", "cleang", "distg"], by: { jrock: ["cleang", "distg", "distg"], rock: ["cleang", "distg", "distg"], metal: ["distg", "distg", "distg"], punk: ["distg", "distg", "distg"], anison: ["cleang", "distg", "distg"], citypop: ["cleang", "cleang", "funkg"], funk: ["cleang", "funkg", "funkg"], disco: ["cleang", "funkg", "funkg"], jazz: ["cleang", "cleang", "cleang"], shoegaze: ["cleang", "distg", "distg"], rnb: ["cleang", "cleang", "cleang"] } },
+    guitar: { def: ["aguitar", "cleang", "distg"], by: { jrock: ["cleang", "distg", "distg"], rock: ["cleang", "distg", "distg"], metal: ["distg", "distg", "distg"], punk: ["distg", "distg", "distg"], anison: ["cleang", "distg", "distg"], citypop: ["cleang", "cleang", "funkg"], funk: ["cleang", "funkg", "funkg"], disco: ["cleang", "funkg", "funkg"], jazz: ["cleang", "cleang", "cleang"],
+      // 「ギター」とだけ書かれたとき、生のギターが持ち味のジャンルでは、エレキにしない
+      acoustic: ["aguitar", "aguitar", "aguitar"], country: ["aguitar", "aguitar", "aguitar"], celtic: ["aguitar", "aguitar", "aguitar"], lullaby: ["aguitar", "aguitar", "aguitar"], kids: ["aguitar", "aguitar", "aguitar"], bossa: ["nylong", "nylong", "nylong"], latin: ["nylong", "nylong", "nylong"], classical: ["nylong", "nylong", "nylong"],
+      shoegaze: ["cleang", "distg", "distg"], rnb: ["cleang", "cleang", "cleang"] } },
     drums: { def: ["brushd", "livedr", "punchyd"], by: { hiphop: ["tr808", "tr808", "tr808"], trap: ["tr808", "tr808", "tr808"], edm: ["fourfloor", "fourfloor", "fourfloor"], house: ["fourfloor", "fourfloor", "fourfloor"], techno: ["fourfloor", "fourfloor", "fourfloor"], wafu: ["taiko", "taiko", "taiko"] } },
     bass: { def: ["bassg", "bassg", "bassg"], by: { jazz: ["upright", "upright", "upright"], bossa: ["upright", "upright", "upright"], funk: ["slapb", "slapb", "slapb"], citypop: ["slapb", "slapb", "slapb"], hiphop: ["b808", "b808", "b808"], trap: ["b808", "b808", "b808"], edm: ["subb", "subb", "subb"] } },
     synth: { def: ["synthpad", "synthlead", "synthlead"], by: { ambient: ["synthpad", "synthpad", "synthpad"], lofi: ["synthpad", "synthpad", "synthpad"] } }

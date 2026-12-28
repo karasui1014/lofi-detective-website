@@ -62,7 +62,7 @@ function buildChips(containerSel, items, getLabel, getHint, onClick) {
 }
 
 function init() {
-  // ジャンル（44種を1列に並べると探せないので、近いものどうしでまとめる）
+  // ジャンル（45種を1列に並べると探せないので、近いものどうしでまとめる）
   WORDS.GENRE_GROUPS.forEach(([title, ids], n) => {
     const h = document.createElement("p"), row = document.createElement("div");
     h.className = "inst-group-title"; h.textContent = title;

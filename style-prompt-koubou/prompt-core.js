@@ -87,6 +87,8 @@
     if (/\bdark\b/.test(t) && (m("uplifting") || m("euphoric") || m("hopeful") || m("cozy"))) return true;
     if (/aggressive|\braw\b|distorted/.test(t) && (m("peaceful") || m("chill") || m("cozy"))) return true;
     if (/high-energy|massive|big room/.test(t) && (m("peaceful") || m("chill") || m("cozy"))) return true;
+    if (/wall of sound/.test(t) && !(sel.genres || []).includes("shoegaze") && (m("peaceful") || m("chill") || m("cozy"))) return true;
+    if (/\bfast\b|double-time|\bdriving\b/.test(t) && (m("peaceful") || m("chill") || m("cozy"))) return true;
     if (/uplifting|sunny/.test(t) && (m("dark") || m("haunting") || m("melancholic"))) return true;
     if (/\bfast\b|double-time/.test(t) && ((bpm && bpm < 100) || sel.groove === "halftime")) return true;
     if (sel.dyn === "drop" && /\bdrop\b/.test(t)) return true;
@@ -122,6 +124,8 @@
      ============================================================
      part = { role, core, tag, ja, auto, s, verbatim }
        tag：タグ版に入る英語　s：文章版での言い方　auto：おまかせで足したもの　verbatim：1文字も変えないもの */
+  /** 静かな曲を頼まれているときのムード */
+  const CALM = ["peaceful", "chill", "cozy"], FAST = ["upbeat", "fast", "veryfast"];
   const VOICE_DICT = /^(female|male) vocals \(/i;
 
   /** 選んだムードを、1語ずつに。ジャンルの英語にもう入っている語は、くり返さない */
@@ -301,7 +305,7 @@
     const partner = from ? built.gs.filter(g => g.id !== from).flatMap(g => g.inst.concat(g.prod)) : [];
     const texts = built.parts.filter(p => p.singer !== "inst").map(p => p.tag).concat(built.gs.map(g => g.tag), partner).map(low);
     const t = low(term), rule = CLASH[t];
-    if (t === "slow tempo" && built.bpm && built.bpm < 110) return true;
+    if (t === "slow tempo" && ((built.bpm && built.bpm < 110) || built.ms.some(m => CALM.includes(m.id)))) return true; // 静かな曲を頼んだのに、遅いのを断らない
     if (t === "slow ballad" && built.bpm && built.bpm < 90) return true;
     if (texts.some(x => hasPhrase(x, t) || hasPhrase(t, x))) return true;
     if (rule) return texts.some(x => rule.test(x));
@@ -402,7 +406,9 @@
     /* BPM とジャンル */
     if (sel.bpm && g.length) {
       const near = (x, v) => v >= x.bpm[0] - 15 && v <= x.bpm[1] + 15, inside = v => v >= g[0].bpm[0] && v <= g[0].bpm[1];
-      if (!g.some(x => near(x, sel.bpm))) {
+      // 静かな曲を頼んでいるなら、定番より遅いのは、頼みどおり
+      const slowOk = sel.bpm >= 55 && sel.bpm < g[0].bpm[0] && sel.moods.some(x => CALM.includes(x));
+      if (!slowOk && !g.some(x => near(x, sel.bpm))) {
         const other = [sel.bpm / 2, sel.bpm * 2].map(Math.round).find(inside), best = autoBpm(g);
         add("bpm-genre", "warn", `${g[0].label}でよく使われる速さは、${g[0].bpm[0]}〜${g[0].bpm[1]} BPM です。${sel.bpm} だと、違う曲調になることがあります。` + (other ? `数え方が倍か半分になっているだけなら、${other} BPM です。` : ""),
           uniq([other, best].filter(Boolean)).map(v => ({ label: `${v} BPM にする`, ops: [["setBpm", v]] })));
@@ -454,11 +460,16 @@
     if (era && ["modern", "future"].includes(era.id) && g.some(x => x.id === "kayoukyoku")) add("genre-era", "tip", `昭和歌謡と、年代感の「${era.label}」が並んでいます。わざと混ぜるのでなければ、外すと昭和らしさが残ります。`, [noEra]);
     if (prod && ["intimate", "minimal"].includes(prod.id)) added.filter(p => /large hall|wall of sound/i.test(p.tag)).forEach(p => add("prod-space", "warn", `仕上がりの「${prod.label}」と「${p.tag}」（大きな会場の響き）が逆です。`, [noProd, drop(p)]));
     if (prod && prod.id === "minimal" && sel.inst.length >= 4) add("prod-many", "tip", `「${prod.label}」を選んでいますが、楽器が${sel.inst.length}つあります。2〜3つに絞るほうが、すき間のある音に近づきます。`, [{ label: "楽器を先に選んだ3つにする", ops: [["keepInst", 3]] }, noProd]);
-    const calm = ["peaceful", "chill", "cozy"].filter(x => sel.moods.includes(x));
+    const calm = CALM.filter(x => sel.moods.includes(x));
+    const speed = sel.bpm && FAST.includes(sel.tempoWord) ? byId(DB.tempoPresets, sel.tempoWord) : null;
+    if (calm.length && speed && !(speed.id === "upbeat" && calm[0] === "cozy")) add("tempo-calm", speed.id === "upbeat" ? "tip" : "warn", `ムードの「${mood(calm[0])}」と、速さの「${speed.label}」（${sel.bpm} BPM）が逆の向きです。`, [
+      { label: "速さを「ゆったり」にする", ops: [["setBpm", byId(DB.tempoPresets, "slow").bpm], ["set", "tempoWord", "slow"]] },
+      { label: `「${speed.label}」の言葉を外して、数字だけにする`, ops: [["set", "tempoWord", null]] },
+      { label: `「${mood(calm[0])}」を外す`, ops: calm.map(x => ["removeFrom", "moods", x]) }]);
     if (calm.length && dyn && ["explosive", "drop"].includes(dyn.id)) add("dyn-calm", "warn", `ムードの「${mood(calm[0])}」と、展開の「${dyn.label}」が逆です。`, [{ label: "展開を「じわじわ盛り上がる」にする", ops: [["set", "dyn", "build"]] }, noDyn, { label: `「${mood(calm[0])}」を外す`, ops: calm.map(x => ["removeFrom", "moods", x]) }]);
     if (calm.length && sel.inst.includes("distg")) add("inst-calm", "tip", `「${mood(calm[0])}」と「歪みギター」は、ぶつかりやすい組み合わせです。`, [{ label: "クリーンギターに替える", ops: [["removeFrom", "inst", "distg"], ["addTo", "inst", "cleang"]] }, { label: "「歪みギター」を外す", ops: [["removeFrom", "inst", "distg"]] }]);
 
-    if (calm.length) g.filter(x => ["metal", "punk"].includes(x.id)).forEach(x => add(`genre-calm-${x.id}`, "tip", `${x.label}は激しい音が持ち味なので、「${mood(calm[0])}」は出にくい組み合わせです。`, [{ label: `「${mood(calm[0])}」を外す`, ops: calm.map(c => ["removeFrom", "moods", c]) }]));
+    if (calm.length) g.filter(x => ["metal", "punk", "edm", "dubstep"].includes(x.id)).forEach(x => add(`genre-calm-${x.id}`, "tip", `${x.label}は、スタイル欄の言葉（${x.tag}）が激しい曲を指すので、「${mood(calm[0])}」は出にくい組み合わせです。`, [{ label: `「${mood(calm[0])}」を外す`, ops: calm.map(c => ["removeFrom", "moods", c]) }]));
     const wild = ["aggressive", "energetic"].filter(x => sel.moods.includes(x));
     if (wild.length) g.filter(x => x.id === "ambient").forEach(x => add("genre-wild", "tip", `${x.label}は静かに漂う音が持ち味なので、「${mood(wild[0])}」は出にくい組み合わせです。`, [{ label: `「${mood(wild[0])}」を外す`, ops: wild.map(c => ["removeFrom", "moods", c]) }]));
 
