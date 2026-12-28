@@ -223,7 +223,7 @@ select{background:var(--surface2);color:var(--text);border:1px solid var(--borde
   border-radius:8px;padding:.55rem .7rem;line-height:1.6;}
 /* 折りたたみ（詳細設定） */
 details.adv{border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);margin-top:.6rem;}
-details.adv>summary{cursor:pointer;padding:.65rem .85rem;font-size:.78rem;color:var(--text-sec);list-style:none;user-select:none;}
+details.adv>summary{cursor:pointer;min-height:44px;padding:.75rem .85rem;font-size:.78rem;color:var(--text-sec);list-style:none;user-select:none;}
 details.adv>summary::-webkit-details-marker{display:none;}
 details.adv>summary::before{content:'▸';color:var(--accent2);margin-right:.45rem;display:inline-block;}
 details.adv[open]>summary{color:var(--text);border-bottom:1px solid var(--border);}
@@ -1896,7 +1896,7 @@ function applyLyrics(){
 }
 // 時刻や行が変わったあとに、画面をまとめて更新する
 function refreshAfterTimes(){
-  keptAnchorIdx=lyrics.map((l,i)=>isTimed(l)&&l.conf==='ok'?i:-1).filter(i=>i>=0);
+  keptAnchorIdx=lyrics.map((l,i)=>isTimed(l)&&l.conf!=='check'?i:-1).filter(i=>i>=0);
   const w=lyrics.filter(l=>l.text.trim()).length, tg=lyrics.filter(l=>l.tag!=null).length;
   $('lineCount').textContent = w ? `${w}行${tg?`（ほかに区切り ${tg}）`:''}` : '';
   if(resultFrom && !$('timeResult').hidden){ if(timedCount(lyrics)) reportTimes(resultFrom,resultNote,true); else hideResult(); }
@@ -1919,7 +1919,7 @@ function renderLines(){
   const host=$('linesList'); if(!host) return; const top=host.scrollTop; host.innerHTML='';
   const rows=lyrics.filter(l=>l.text.trim()), chk=rows.filter(l=>l.t!=null&&l.conf==='check').length, none=rows.filter(l=>l.t==null).length, any=rows.length>none;
   if(!chk) onlyCheck=false;
-  $('timesSummary').textContent = !rows.length||!any ? '' : chk||none ? `（${chk?`要確認 ${chk}行`:''}${chk&&none?'・':''}${none?`時刻なし ${none}行`:''}）` : '（すべて確か）';
+  $('timesSummary').textContent = !rows.length||!any ? '' : chk||none ? `（${chk?`要確認 ${chk}行`:''}${chk&&none?'・':''}${none?`時刻なし ${none}行`:''}）` : `（${rows.length}行すべて時刻あり）`;
   $('nextCheckBtn').disabled=!chk; $('onlyCheckBtn').disabled=!chk; $('onlyCheckBtn').setAttribute('aria-pressed',onlyCheck); $('onlyCheckBtn').textContent=onlyCheck?'全部の行を見る':'要確認だけ見る';
   const fb=$('fillBtn'); fb.hidden=!(any&&none); if(!fb.hidden) fb.textContent=`時刻のない${none}行を、前後から推定して入れる`;
   let no=0;
@@ -2404,7 +2404,7 @@ function loadWork(d){
   lyrics=raw.map((x,i)=>{
     const l=newLine(x), o=map[i]>=0?src[map[i]]:null; if(!o||!l.text.trim()) return l;   // 前の版では [Verse] の行にも時刻が付いていた。字幕に出さないので捨てる
     const ct=Array.isArray(o.ct)&&o.ct.length===[...l.text].length&&o.ct.every(v=>num(v)!=null)?o.ct:null;
-    return Object.assign(l,{ t:num(o.t), tEnd:num(o.tEnd), energy:num(o.energy), conf:o.conf==='check'?'check':(num(o.t)!=null?'ok':null), why:typeof o.why==='string'?o.why:null, src:typeof o.src==='string'?o.src:null, endSure:!!o.endSure, ct });
+    return Object.assign(l,{ t:num(o.t), tEnd:num(o.tEnd), energy:num(o.energy), conf:o.conf==='check'||o.conf==='ok'?o.conf:null, why:typeof o.why==='string'?o.why:null, src:typeof o.src==='string'?o.src:null, endSure:!!o.endSure, ct });
   });
   workAudio=d.audio&&typeof d.audio.name==='string'?{ name:d.audio.name, size:num(d.audio.size) }:null;
   if(d.state && typeof d.state==='object'){
@@ -2830,7 +2830,8 @@ async function alignLyricsToAudio(){
     const keep=Object.keys(locked).length, texts=lyrics.map(l=>l.text), words=texts.filter(t=>t.trim()).length; if(keep>=words) for(const k in locked) delete locked[k];   // 全部が手で決めた行なら、付け直しの依頼とみなす
     const lang=state.alignLang==='auto'?LT.guessLanguage(texts):state.alignLang;
     const r=await LT.autoAlign(texts,{ duration:snd.duration, env:v.env, onsets:v.onsets, lang, locked, lead:ALIGN_LEAD,
-      listen:(from,to,lg,again)=>{ if(!again) say(`歌を聴いて、歌詞と照らし合わせています…${lg==='english'?'（英語）':''}`,45); return askWorker({cmd:'listen', from, to, lang:lg, again}); },
+      listen:(from,to,lg,again)=>{ if(!again) say(`歌を聴いて、歌詞と照らし合わせています…${lg==='english'?'（英語）':''}`,45); const q=askWorker({cmd:'listen', from, to, lang:lg, again});
+        return again?q.catch(e=>{ if(e.message===CANCEL) throw e; return {chunks:[],wordLevel:true}; }):q; },   // 聴き直しだけが失敗したときは、1回目の結果を生かす
       onRetry:(n,w,all)=>say(`聞き取れなかった所を、もう一度聴いています…（${n}か所目）`,Math.min(96,68+n/Math.max(n,all)*28)) });
     if(run!==alignRun||file!==audioFile) throw new Error(CANCEL);
     const cur=lyrics.map(l=>l.raw), map=LT.matchLines(had,cur);   // 待っているあいだに歌詞を直していても、同じ行に付ける
