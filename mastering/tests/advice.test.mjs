@@ -17,7 +17,7 @@ test('診断：ふつうの曲では「気になる」を出さない', () => {
 })
 test('診断：崩した所だけを言い当て、おすすめの理由とそろう', () => {
   const hi = song({ bands: bands(f => (f >= 5000 && f <= 10000 ? 9 : 0)) }), mud = song({ bands: bands(f => (f >= 160 && f <= 800 ? 9 : 0)) }), dull = song({ bands: bands(f => (f >= 5000 ? -10 : 0)) }), thin = song({ bands: bands(f => (f <= 125 ? -12 : 0)) }), pres = song({ bands: bands(f => (f >= 2500 && f <= 4000 ? -9 : 0)) })
-  assert.equal(item(hi, 'high').state, 'care'); assert.equal(item(hi, 'low').state, 'ok'); assert.deepEqual([A.recommend(hi).id, A.recommend(hi).clean], ['desizzle', 'soft'])
+  assert.equal(item(hi, 'high').state, 'care'); assert.equal(item(hi, 'low').state, 'ok'); assert.deepEqual([A.recommend(hi).id, A.recommend(hi).clean], ['desizzle', 'normal']); assert.equal(A.recommend(song({ bands: bands(f => (f >= 5000 && f <= 10000 ? 6.5 : 0)) })).clean, 'soft')
   assert.equal(item(mud, 'low').short, 'こもり気味'); assert.equal(item(mud, 'high').state, 'ok'); assert.equal(A.recommend(mud).id, 'desizzle')
   assert.equal(item(dull, 'high').short, '少なめ'); assert.equal(A.recommend(dull).id, 'bright')
   assert.equal(item(thin, 'low').short, '少なめ'); assert.equal(A.recommend(thin).id, 'bassrich')
@@ -56,6 +56,11 @@ test('仕上がりの確認：届かない・kHz が違う・長すぎるを、�
   assert.match(c({ r: res({ lufs: -16.1, reached: false }) }).verdict, /2\.1dB 小さい所で止めました/)
   assert.equal(c({ rate: 44100 }).state, 'care'); assert.match(c({ rate: 44100 }).verdict, /kHzが、おすすめと違います/)
   assert.equal(c({ place: P.byId('distro'), seconds: 700 }).state, 'care'); assert.equal(c({ place: P.byId('spotify'), rate: 44100 }).state, 'ok')
+})
+test('仕上げたあとも高い音が多いときは、次に試すことを1つ言う', () => {
+  const r = { bands: bands(f => (f >= 5000 && f <= 10000 ? 9 : 0)) }
+  assert.match(A.nextStep(r, { styleId: 'clean' }), /「AI曲クリーン」も/); assert.match(A.nextStep(r, { styleId: 'desizzle', cleanLevel: 'soft' }), /「ふつう」/); assert.match(A.nextStep(r, { styleId: 'desizzle', cleanLevel: 'normal' }), /「強め」/); assert.match(A.nextStep(r, { styleId: 'desizzle', cleanLevel: 'strong' }), /8k/)
+  assert.equal(A.nextStep({ bands: bands() }, { styleId: 'clean' }), ''); assert.equal(A.nextStep({ silent: true }, {}), '')
 })
 test('前後の無音を短くする範囲', () => {
   assert.deepEqual(A.trimRange({ headSec: 0.2, tailSec: 2 }, FS * 60, FS), { start: 0, end: FS * 60 })

@@ -48,7 +48,7 @@
 
     if (s.lufs > -8) add('loud', '音量', 'care', 'かなり大きい', `目安の ${T} より ${abs1(d)}dB 大きく、もう限界近くまで大きくしてある曲です。仕上げで、${to}。すでにつぶれた音は、元には戻せません。`, { term: 'lufs', by: 'tool' });
     else if (d > 1) add('loud', '音量', 'info', '大きめ', `目安の ${T} より ${abs1(d)}dB 大きめです。仕上げで、${to}。`, { term: 'lufs', by: 'tool' });
-    else if (d < -1) { const lack = plr + T > -1 + 7; add('loud', '音量', d < -4 ? 'care' : 'info', '小さめ', `目安の ${T} より ${abs1(d)}dB 小さめです。仕上げで、${to}。${lack ? 'ただ、瞬間的な山が高い曲なので、手前で止まることがあります。' : ''}`, { term: 'lufs', by: 'tool' }); }
+    else if (d < -1) { const lack = plr + T > -1 + 7; add('loud', '音量', d < -4 ? 'care' : 'info', '小さめ', `目安の ${T} より ${abs1(d)}dB 小さめです。仕上げで、${to}。${lack ? 'ただ、瞬間的な山が高い曲なので、手前で止まることがあります。' : ''}`, { term: 'lufs', by: lack ? 'you' : 'tool' }); }
     else add('loud', '音量', 'ok', 'ちょうどよい', `目安の ${T} とほぼ同じ大きさです。`, { term: 'lufs' });
     items[0].value = r1(s.lufs) + ' LUFS';
 
@@ -61,6 +61,7 @@
     const dv = { term: 'lra', value: long ? r1(s.lra) + ' LU' : '—' };
     if (plr < 8) add('dyn', '強弱', 'care', '平ら', '音の山と平均の差が小さく、ずっと押しつぶされたような形です。「ラウド」や「CD マスター」は避けるほうが、聴き疲れしにくいです。', { ...dv, by: 'you' });
     else if (long && s.lra >= 12) add('dyn', '強弱', 'info', '差が大きい', '静かな所と大きい所の差が大きい曲です。スマホで聴くと、静かな所が小さく感じることがあります。抑揚を残したいなら、このままで大丈夫です。', { ...dv, by: 'you' });
+    else if (long && s.lra < 2) add('dyn', '強弱', 'ok', '変化が少なめ', '最初から最後まで、だいたい同じ大きさの曲です。', dv);
     else add('dyn', '強弱', 'ok', '自然', long ? '静かな所と大きい所の差は、ふつうの範囲です。' : '短い音なので、強弱の幅は測っていません。', dv);
 
     if (b) {
@@ -106,7 +107,7 @@
   function recommend(s) {
     if (s.silent) return null; const b = balance(s.bands), plr = s.tpDb - s.lufs, z = k => zone(b, k), n = v => Math.round(Math.abs(v));
     if (!b || s.seconds < 3) return { id: 'clean', why: '短い音なので、色を付けない「クリーン」が無難です。' };
-    const strong = z('high').dev > z('high').width + 5 || z('mud').dev > z('mud').width + 4;
+    const strong = z('high').dev > z('high').width + 2.5 || z('mud').dev > z('mud').width + 3;
     const lvl = strong ? 'normal' : 'soft';
     if (z('high').out > 0 && z('mud').out > 0) return { id: 'desizzle', clean: lvl, why: '高い音の刺さりと、低い音のこもりの両方が、目安より多めだからです。目立つ所だけを抑えます。' };
     if (z('high').out > 0) return { id: 'desizzle', clean: lvl, why: `高い音（5〜10kHz）が、目安より ${n(z('high').dev)}dB 多めだからです。刺さる所だけを抑えます。` };
@@ -145,7 +146,7 @@
     const bad = rows.filter(x => !x.ok), forWhom = place.id === 'style' ? `「${styleName}」の数字` : `${place.use}の数字`;
     let verdict;
     if (!bad.length) verdict = `${forWhom}に、すべて収まりました。あとは耳で確かめて、よければ保存へ。`;
-    else if (bad.length === 1 && !r.reached) verdict = `音量だけ、目標より ${abs1(off)}dB 小さい所で止めました。このまま出せますが、ほかの曲より少し小さく聞こえることがあります。`;
+    else if (bad.length === 1 && !r.reached) verdict = `音量だけ、目標より ${abs1(off)}dB 小さい所で止めました。${off > -3 ? 'このまま出せますが、ほかの曲より少し小さく聞こえることがあります。' : '瞬間的な山がとても高い曲で、これ以上は無理に大きくしません。ほかの曲よりかなり小さく聞こえます。元の曲に「プチッ」「ドン」という飛び出た音がないか、確かめてみてください。'}`;
     else verdict = `${bad.map(x => x.label).join('・')}が、おすすめと違います。下を確かめてください。`;
     return { state: bad.length ? 'care' : 'ok', verdict, rows };
   }
@@ -159,6 +160,15 @@
     if (mud && mud.share >= 0.01) li.push(['', `低い音がこもった所を、最大 ${mud.maxDb.toFixed(1)}dB 抑えました（曲の約${Math.round(mud.share * 100)}%）。`]);
     if (s.limitMaxDb >= 0.5) li.push(['', `音割れを防ぐため、いちばん高い山を ${s.limitMaxDb.toFixed(1)}dB 下げました。`]);
     return li;
+  }
+
+  /** 仕上げたあとも高い音・こもりが目安より多いとき、次に試すことを1つだけ言う */
+  function nextStep(r, { styleId, cleanLevel }) {
+    const b = r.silent ? null : balance(r.bands); if (!b) return ''; const hi = zone(b, 'high'), mud = zone(b, 'mud'), z = hi.out > 0 ? hi : mud.out > 0 ? mud : null; if (!z) return '';
+    const what = `${z === hi ? '高い音' : '低い音のこもり'}は、まだ目安より ${Math.round(z.dev)}dB 多めです。聴いて気になるなら、`;
+    if (styleId !== 'desizzle') return what + '「AI曲クリーン」も試してみてください。';
+    if (cleanLevel !== 'strong') return what + `「AI曲クリーンの強さ」を「${cleanLevel === 'soft' ? 'ふつう' : '強め'}」に上げてみてください。`;
+    return what + `「もっと細かく整える」の ${z === hi ? '8k（刺さり・シャリ）' : '250（厚み・こもり）'}を、1〜2dB 下げてみてください。`;
   }
 
   /** 前後の無音を短くするときの範囲。頭は 0.1 秒、お尻は 1.5 秒残す */
@@ -201,7 +211,7 @@
     return { gains: g.map(v => { const x = near ? 0 : Math.round(v * 2) / 2; return x === 0 ? 0 : x; }), before: Math.sqrt(mean(i => raw(i) ** 2, idx)), after: Math.sqrt(idx.reduce((s, i, k) => s + (raw(i) - g.reduce((t, v, b) => t + v * R[b][k], 0)) ** 2, 0) / idx.length) };
   }
 
-  const api = { ZONES, balance, diagnose, recommend, streamGainDb, streamText, checkResult, resultNotes, trimRange, wavBytes, mb, fileName, memo, matchEq, mmss, r1, ceil1 };
+  const api = { ZONES, balance, diagnose, recommend, streamGainDb, streamText, checkResult, resultNotes, nextStep, trimRange, wavBytes, mb, fileName, memo, matchEq, mmss, r1, ceil1 };
   root.MASTER_ADVICE = api;
   if (node) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
