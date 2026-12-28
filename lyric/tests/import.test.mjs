@@ -57,7 +57,7 @@ test('時刻のない行だけを、前後から推定して埋める', () => {
   const r = T.fillMissing(['あ', 'いいい', '', 'う', 'え'], [1, null, null, null, 10], 20); assert.equal(r[2], null); assert.ok(r[1].t > 1 && r[1].t < r[3].t && r[3].t < 10); assert.equal(T.fillMissing(['あ'], [null], 20), null)
 })
 test('自分で決めた行は、自動の時刻合わせで動かさない', async () => {
-  const r = await T.autoAlign(['夜の街', '君を探す'], { duration: 20, locked: { 0: 3.21 }, env: new Float32Array(2000), onsets: [], listen: async () => ({ chunks: [{ text: '君を探す', timestamp: [9, 11] }], wordLevel: true }) })
+  const r = await T.autoAlign(['夜の街', '君を探す'], { duration: 20, locked: { 0: 3.21 }, env: new Float32Array(2000), onsets: [], listen: async () => ({ chunks: [...'君を探す'].map((c, i) => ({ text: c, timestamp: [9 + i * 0.2, 9.2 + i * 0.2] })), wordLevel: true }) })
   assert.equal(r.lines[0].t, 3.21); assert.ok(r.lines[0].locked); assert.ok(Math.abs(r.lines[1].t - 9) < 0.5)
 })
 test('何も聞き取れない曲は「うまく合わなかった」と答える', async () => {
