@@ -10,20 +10,20 @@ class GameModel {
             {
                 id: 'lastbus',
                 title: '最終バスの魔法',
-                image: 'assets/mystery_lastbus.jpg',
+                image: 'assets/mystery_lastbus.webp',
                 description: '深夜二時、時刻表にないバスで出会った少女。'
             },
             {
                 id: 'hoshi',
                 title: '星のフィルム',
-                image: 'assets/mystery_hoshi.jpg',
+                image: 'assets/mystery_hoshi.webp',
                 description: '廃映画館で見つかった、映らないフィルムの謎。',
                 audio: 'assets/hoshi_no_film.wav'
             },
             {
                 id: 'reloop',
                 title: 'RE:LOOP',
-                image: 'assets/mystery_reloop.jpg',
+                image: 'assets/mystery_reloop.webp',
                 description: '午前3時、同じ証言を繰り返す白い部屋の女性。'
             }
         ];
@@ -36,7 +36,7 @@ class GameModel {
                 id: 'lastbus_intro',
                 scene: 'cafe',
                 text: '閉店間際のカフェ・メモリア。\n\n窓の外では、街灯が雨に溶けている。\n\n「探偵さん、探して欲しい人がいるんです」\n\n依頼人の女性は、一枚の切符をテーブルに置いた。\n行き先の欄だけが、空白のまま。',
-                image: 'assets/mystery_lastbus.jpg',
+                image: 'assets/mystery_lastbus.webp',
                 choices: [
                     { text: '「この切符は？」', next: 'lastbus_ticket' },
                     { text: '「探している人のことを教えて」', next: 'lastbus_story' },
@@ -273,7 +273,7 @@ class GameModel {
                 id: 'hoshi_intro',
                 scene: 'exterior',
                 text: '廃墟となった映画館「オリオン座」。\n\n「ここに幽霊が出るって噂、本当ですか？」\n\n好奇心旺盛な大学生が、私に依頼してきた。\n\n「映写室から、光が漏れているのを見たって」',
-                image: 'assets/mystery_hoshi.jpg',
+                image: 'assets/mystery_hoshi.webp',
                 choices: [
                     { text: '映写室へ向かう', next: 'hoshi_room' },
                     { text: '「どんな幽霊？」', next: 'hoshi_rumor' }
@@ -412,7 +412,7 @@ class GameModel {
                 id: 'reloop_intro',
                 scene: 'cafe',
                 text: '午前3時。カフェ・メモリアに、雨音のグルーヴが響く。\n\n扉を開けて入ってきたのは、白いコートの女性。\n首筋に、青く点滅するネオンタトゥー。\n\n「探偵さん。私、同じ夜を繰り返しているんです」',
-                image: 'assets/mystery_reloop.jpg',
+                image: 'assets/mystery_reloop.webp',
                 choices: [
                     { text: '「繰り返している？」', next: 'reloop_testimony' },
                     { text: '「そのタトゥーは？」', next: 'reloop_tattoo' },
