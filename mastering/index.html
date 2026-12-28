@@ -157,10 +157,31 @@ canvas.wave{display:block;width:100%;height:74px;}
 .player-disabled{opacity:.5;pointer-events:none;filter:saturate(.5);}
 .hint{font-size:.69rem;color:var(--text3);line-height:1.55;}
 .hint b{color:var(--text2);font-weight:600;}
-.spinner{display:inline-block;width:12px;height:12px;border:2px solid rgba(166,175,186,.25);border-top-color:var(--green);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-left:.3rem;}
-@keyframes spin{to{transform:rotate(360deg);}}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--panel3);color:var(--text);border:1px solid var(--line3);border-radius:10px;padding:.6rem 1rem;font-size:.76rem;opacity:0;pointer-events:none;transition:.25s;z-index:50;box-shadow:0 12px 36px -12px rgba(0,0,0,.7);}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* 処理の進み具合・仕上がりのひとこと */
+.proc{display:none;align-items:center;gap:.7rem;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--radius-sm);padding:.45rem .5rem .45rem .75rem;margin-bottom:.6rem;}
+.proc.show{display:flex;}
+.proc-body{flex:1;min-width:0;}
+.proc-text{font-size:.78rem;color:var(--text);}
+.proc-bar{height:6px;border-radius:6px;background:var(--panel3);overflow:hidden;margin-top:.3rem;}
+.proc-bar i{display:block;height:100%;width:100%;background:var(--green);transform-origin:left;transform:scaleX(0);transition:transform .15s linear;}
+.proc .btn,.stale .btn{min-height:44px;}
+.stale{display:none;align-items:center;gap:.6rem;flex-wrap:wrap;font-size:.78rem;color:var(--amber);line-height:1.6;margin-bottom:.6rem;}
+.stale.show{display:flex;}
+.stale span{flex:1;min-width:200px;}
+.result-note{list-style:none;margin-top:.65rem;font-size:.78rem;color:var(--text2);line-height:1.65;}
+.result-note li{padding-left:1.1em;position:relative;}
+.result-note li::before{content:'・';position:absolute;left:0;}
+.result-note .warn{color:var(--amber);}
+/* AI曲クリーンの強さ */
+.clean-row{display:none;margin-top:.7rem;}
+.clean-row.show{display:block;}
+.clean-row .lab{font-size:.78rem;color:var(--text2);font-weight:600;}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin-top:.35rem;}
+.seg3 button{min-height:44px;border:1px solid var(--line2);border-radius:var(--radius-sm);background:var(--panel2);color:var(--text);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer;}
+.seg3 button[aria-pressed=true]{border-color:var(--amber);background:rgba(255,194,77,.14);color:#ffd98a;}
 
 /* ── v6 refinements ── */
 ::selection{background:rgba(56,232,255,.28);}
@@ -226,11 +247,17 @@ button:focus-visible,.sel:focus-visible,.chk input:focus-visible,input[type=rang
         <input type="range" class="range" id="intensity" min="0" max="100" step="5" value="100" aria-label="スタイルのかかり具合">
         <span class="ctl-val" id="intensityVal">100%</span>
       </div>
+      <div class="clean-row" id="cleanRow">
+        <div class="lab" id="cleanLab">AI曲クリーンの強さ</div>
+        <div class="seg3" id="cleanSeg" role="group" aria-labelledby="cleanLab"></div>
+      </div>
     </div>
 
     <!-- 4: Player -->
     <div class="card nb-amber" id="playerCard">
       <div class="card-head"><span class="step-num">04</span><span class="card-title">試聴・書き出し<small>原音 ⇄ マスター後</small></span></div>
+      <div class="proc" id="proc" role="status"><div class="proc-body"><div class="proc-text" id="procText">仕上げています…</div><div class="proc-bar"><i id="procBar"></i></div></div><button class="btn" id="procCancel" type="button">やめる</button></div>
+      <div class="stale" id="stale"><span id="staleText"></span><button class="btn" id="staleRun" type="button">この設定で仕上げる</button></div>
       <div id="playerInner" class="player-disabled">
         <div class="wave-wrap"><span class="ab-flag flag-master" id="abFlag">● MASTERED</span><canvas class="wave" id="waveCanvas" width="900" height="74"></canvas></div>
         <input type="range" class="seek" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
@@ -238,8 +265,9 @@ button:focus-visible,.sel:focus-visible,.chk input:focus-visible,input[type=rang
         <div class="transport" style="margin-top:.75rem">
           <button class="btn-play" id="playBtn" title="再生 / 一時停止" aria-label="再生">▶</button>
           <button class="btn btn-ab" id="abBtn" title="原音とマスター後を切り替え" aria-pressed="true"><span class="on">マスター後</span></button>
-          <label class="chk" title="ONにするとマスター後を原音と同じ音量で再生し、音質の違いだけを聴き比べられます"><input type="checkbox" id="lmatch">音量合わせ</label>
+          <label class="chk" title="ONにすると、大きい方を小さい方に合わせて下げ、同じ音量で聴き比べます。書き出す音は変わりません"><input type="checkbox" id="lmatch" checked>音量合わせ</label>
           <div style="flex:1"></div>
+          <select id="outRate" class="sel" aria-label="書き出しの kHz"><option value="source" selected>元の kHz</option><option value="48000">48kHz（動画・配信）</option><option value="44100">44.1kHz（CD）</option></select>
           <select id="bitDepth" class="sel" aria-label="書き出しビット深度"><option value="24" selected>24-bit</option><option value="16">16-bit +ディザ</option></select>
           <button class="btn btn-primary" id="dlBtn" title="マスター後をWAVで保存">⬇ WAV</button>
         </div>
@@ -250,9 +278,10 @@ button:focus-visible,.sel:focus-visible,.chk input:focus-visible,input[type=rang
           <div class="stat"><div class="v" id="stPeak">—</div><div class="k">True Peak</div></div>
           <div class="stat target"><div class="v" id="stTarget">—</div><div class="k" id="stTargetK">スタイル目標</div></div>
         </div>
+        <ul class="result-note" id="resultNote"></ul>
         <div class="shortcuts"><kbd>Space</kbd>再生/停止<span>·</span><kbd>A</kbd>原音⇄マスター<span>·</span><kbd>← →</kbd>5秒移動</div>
       </div>
-      <p class="hint" id="playerPlaceholder">↑ 音源を読み込むと、ここで原音と聴き比べできます。<b style="color:var(--red)">CLIP</b>が点灯したら音割れの可能性。マスター後はリミッターで点灯しません。</p>
+      <p class="hint" id="playerPlaceholder">↑ 音源を読み込むと、ここで原音と聴き比べできます。<b style="color:var(--red)">CLIP</b>が点灯したら、音割れの可能性があります。</p>
     </div>
   </div>
 
@@ -270,16 +299,18 @@ button:focus-visible,.sel:focus-visible,.chk input:focus-visible,input[type=rang
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- ?v= は、直したときに古いファイルと混ざらないための版番号。3つのファイルを直したら、下の ASSET_V と一緒に上げる -->
+<script src="tuning.js?v=20261228a"></script>
+<script src="dsp.js?v=20261228a"></script>
 <script>
 "use strict";
-/* ════ Mastering Studio v6 ════
+/* ════ Mastering Studio v7 ════
+   - 音の計算は dsp.js（Web Worker の worker.js で動く）、さじ加減の数字は tuning.js、画面はこのファイル
    - 12スタイル / 手動9バンドEQ（スタイルEQを点線可視化）
-   - LUFS統合ラウドネス測定（ITU-R BS.1770 K特性＋ゲーティング）でスタイル目標に正規化
-   - True Peak検出（4xオーバーサンプル推定）＋天井超過の自動補正
-   - リアルタイム・スペクトラムアナライザー（EQカーブ背景）
-   - 音量合わせA/B（マスター後を原音ラウドネスで再生し音質だけ比較）
-   - ルックアヘッド・リミッターで歪まない音圧 / 24bit・16bit+TPDFディザ WAV書き出し
-   - L/R セグメントLEDメーター＋CLIP表示 / 設定自動保存 */
+   - 音量（LUFS）を目標に合わせ、True Peak を天井以下に収めて書き出す
+   - 音量合わせA/B（大きい方を小さい方に合わせて、公平に聴き比べ）
+   - 24bit・16bit+ディザ WAV書き出し / L/R メーター＋CLIP表示 / 設定自動保存 */
+const ASSET_V='20261228a';
 const $ = id => document.getElementById(id);
 const dbToGain = db => Math.pow(10, db/20);
 const gainToDb = g => 20*Math.log10(Math.max(g,1e-9));
@@ -299,205 +330,80 @@ const BANDS = [
 ];
 let eqGains = BANDS.map(()=>0);
 
-/* 12 スタイル（控えめ＝素直・歪まない） */
-const PRESETS = [
-  { id:'clean', emoji:'🎚️', name:'クリーン', tag:'Natural', special:false, note:'色付け最小。低域を安定させ、ピークだけリミッターで整える透明な土台。迷ったらこれ。',
-    highpass:{f:30}, lowShelf:{f:90,gain:1.0}, lowMid:{f:350,gain:-0.8,q:1.0}, presence:{f:4000,gain:0.8,q:0.9}, air:{f:12000,gain:1.0},
-    deHarsh:[], lowpass:null, drive:0, comp:{threshold:-24,knee:30,ratio:1.5,attack:0.02,release:0.25}, width:1.03, bassMonoHz:110, targetRmsDb:-14.5, ceilingDb:-1.0 },
-  { id:'cdmaster', emoji:'💿', name:'CD マスター', tag:'CD/Pro', special:false, note:'フルレンジでプロ仕上げ。重心のある低域・滑らかな高域・しっかりした音圧。天井-0.3dBでCD品質。',
-    highpass:{f:20}, lowShelf:{f:60,gain:1.5}, lowMid:{f:300,gain:-0.8,q:1.0}, presence:{f:4000,gain:1.2,q:0.9}, air:{f:14000,gain:1.8},
-    deHarsh:[{f:8000,threshold:-30,ratio:3}], lowpass:null, drive:0.06, comp:{threshold:-20,knee:18,ratio:2.2,attack:0.01,release:0.15}, width:1.05, bassMonoHz:100, targetRmsDb:-11, ceilingDb:-0.3, limiter:{lookaheadMs:3,attackMs:1,releaseMs:80} },
-  { id:'youtube', emoji:'▶️', name:'YouTube', tag:'Upload', special:false, note:'配信ラウドネス(約-14LUFS)に最適化。音量を下げられにくく、真ピーク-1dBでAAC圧縮でも荒れにくい。',
-    highpass:{f:28}, lowShelf:{f:80,gain:1.5}, lowMid:{f:350,gain:-1.0,q:1.0}, presence:{f:3500,gain:1.2,q:1.0}, air:{f:12000,gain:1.3},
-    deHarsh:[{f:7500,threshold:-30,ratio:3.5}], lowpass:null, drive:0.04, comp:{threshold:-22,knee:20,ratio:2.2,attack:0.01,release:0.16}, width:1.05, bassMonoHz:110, targetRmsDb:-13.5, ceilingDb:-1.0 },
-  { id:'desizzle', emoji:'✨', name:'Suno クリーン', tag:'AI Clean', special:true, note:'AI生成曲のシャリ・ノイズを低減。耳障りな高域を2バンドで動的に抑え、超高域をロールオフ。',
-    highpass:{f:32}, lowShelf:{f:95,gain:1.0}, lowMid:{f:450,gain:-1.5,q:1.1}, presence:{f:2800,gain:0.5,q:0.9}, air:{f:11000,gain:-3.0},
-    deHarsh:[{f:6200,threshold:-34,ratio:5},{f:9500,threshold:-32,ratio:5}], lowpass:{f:16000,q:0.7}, drive:0, comp:{threshold:-22,knee:28,ratio:1.8,attack:0.015,release:0.22}, width:0.98, bassMonoHz:120, targetRmsDb:-14.5, ceilingDb:-1.0 },
-  { id:'warm', emoji:'🟤', name:'ウォーム', tag:'Cozy', special:false, note:'丸くなめらかな質感。低中域をふっくら、高域をロールオフ。Lo-Fi/チル向き。',
-    highpass:{f:35}, lowShelf:{f:120,gain:2.0}, lowMid:{f:250,gain:0.8,q:0.9}, presence:{f:3000,gain:-1.0,q:1.0}, air:{f:10000,gain:-2.5},
-    deHarsh:[], lowpass:{f:15500,q:0.7}, drive:0.10, comp:{threshold:-22,knee:30,ratio:1.8,attack:0.02,release:0.25}, width:0.96, bassMonoHz:110, targetRmsDb:-15, ceilingDb:-1.0 },
-  { id:'vintage', emoji:'📻', name:'ヴィンテージ', tag:'Tape', special:false, note:'テープ/ヴァイナル風の質感。上下をロールオフし倍音を足した、色の濃いLo-Fiキャラクター。',
-    highpass:{f:45}, lowShelf:{f:130,gain:2.0}, lowMid:{f:280,gain:1.2,q:0.8}, presence:{f:2500,gain:-1.0,q:1.0}, air:{f:8500,gain:-4.0},
-    deHarsh:[], lowpass:{f:13000,q:0.7}, drive:0.18, comp:{threshold:-20,knee:24,ratio:2.2,attack:0.015,release:0.2}, width:0.90, bassMonoHz:120, targetRmsDb:-14.5, ceilingDb:-1.0 },
-  { id:'acoustic', emoji:'🎸', name:'アコースティック', tag:'Dynamic', special:false, note:'生楽器向けの自然でダイナミックな仕上げ。ほぼ無加工に近く、音の強弱と空気感を保つ。',
-    highpass:{f:28}, lowShelf:{f:90,gain:0.5}, lowMid:{f:300,gain:-0.5,q:1.0}, presence:{f:4000,gain:1.0,q:0.9}, air:{f:13000,gain:1.5},
-    deHarsh:[{f:7000,threshold:-30,ratio:2.5}], lowpass:null, drive:0, comp:{threshold:-26,knee:30,ratio:1.3,attack:0.02,release:0.3}, width:1.05, bassMonoHz:90, targetRmsDb:-16, ceilingDb:-1.0 },
-  { id:'bassrich', emoji:'🔊', name:'低音リッチ', tag:'Low End', special:false, note:'割れない太く安定した低音。低域モノ化＋控えめブースト＋リミッターで重心の低い音に。',
-    highpass:{f:24}, lowShelf:{f:75,gain:3.0}, lowMid:{f:180,gain:0.8,q:0.8}, presence:{f:3500,gain:0.4,q:1.0}, air:{f:12000,gain:0.8},
-    deHarsh:[], lowpass:null, drive:0.05, comp:{threshold:-22,knee:26,ratio:2.0,attack:0.012,release:0.18}, width:1.0, bassMonoHz:130, targetRmsDb:-14, ceilingDb:-1.0 },
-  { id:'vocal', emoji:'🎤', name:'ボーカル', tag:'Vocal', special:false, note:'歌が前に出るクリアな仕上げ。中低域の濁りを抑え、歯擦音のシャリつきも軽減。',
-    highpass:{f:34}, lowShelf:{f:85,gain:1.0}, lowMid:{f:400,gain:-2.0,q:1.1}, presence:{f:3200,gain:2.0,q:1.0}, air:{f:12000,gain:1.8},
-    deHarsh:[{f:6500,threshold:-32,ratio:3.5}], lowpass:null, drive:0, comp:{threshold:-22,knee:22,ratio:2.2,attack:0.01,release:0.16}, width:1.0, bassMonoHz:110, targetRmsDb:-14, ceilingDb:-1.0 },
-  { id:'bright', emoji:'💎', name:'ブライト', tag:'Clarity', special:false, note:'抜けは良く、でも刺さらない。高域・プレゼンスを上げつつディエッサーで刺さりを抑制。',
-    highpass:{f:30}, lowShelf:{f:90,gain:0.5}, lowMid:{f:350,gain:-1.0,q:1.1}, presence:{f:5000,gain:1.5,q:1.1}, air:{f:13000,gain:2.8},
-    deHarsh:[{f:7800,threshold:-30,ratio:3.5}], lowpass:null, drive:0, comp:{threshold:-22,knee:24,ratio:1.8,attack:0.01,release:0.18}, width:1.08, bassMonoHz:110, targetRmsDb:-14, ceilingDb:-1.0 },
-  { id:'loud', emoji:'📢', name:'ラウド', tag:'SNS/Club', special:false, note:'歪みなくしっかり大きく。SNS・クラブ映え重視。クリーンなリミッターで音圧を最大化。',
-    highpass:{f:30}, lowShelf:{f:65,gain:2.0}, lowMid:{f:300,gain:-0.5,q:1.0}, presence:{f:3800,gain:1.2,q:1.0}, air:{f:11000,gain:1.5},
-    deHarsh:[{f:7500,threshold:-30,ratio:3.5}], lowpass:null, drive:0.06, comp:{threshold:-24,knee:14,ratio:2.8,attack:0.005,release:0.10}, width:1.05, bassMonoHz:110, targetRmsDb:-10.5, ceilingDb:-1.0, limiter:{lookaheadMs:3,attackMs:1,releaseMs:60} },
-  { id:'wide', emoji:'🌐', name:'ワイド', tag:'Stereo', special:false, note:'広がりのある立体的なステレオ。低域は中央に保ったままサイドを拡張し、低音を崩さない。',
-    highpass:{f:30}, lowShelf:{f:80,gain:1.0}, lowMid:{f:300,gain:-1.0,q:1.0}, presence:{f:4000,gain:1.0,q:1.0}, air:{f:12000,gain:2.0},
-    deHarsh:[], lowpass:null, drive:0.04, comp:{threshold:-22,knee:26,ratio:1.7,attack:0.012,release:0.2}, width:1.45, bassMonoHz:130, targetRmsDb:-14, ceilingDb:-1.0 },
-];
-const DEFAULT_LIMITER = {lookaheadMs:3, attackMs:1, releaseMs:90};
-
-let originalBuf=null, masteredBuf=null, selectedId='clean', intensity=1.0, origLufs=null, masteredLufs=null, renderToken=0;
+const {PRESETS, CLEAN_LEVELS}=MASTER_TUNING;
+/* 仕上げた音は、どの設定・どの曲で作ったかと必ず一緒に持つ（別の音を違う名前で保存しないため） */
+let originalBuf=null, masteredBuf=null, masteredMeta=null, selectedId='clean', cleanLevel=MASTER_TUNING.DEFAULT_CLEAN, intensity=1.0, origStats=null, renderToken=0;
+let srcFile=null, songName='', srcRate=0, busy=null;
 const presetById = id => PRESETS.find(p=>p.id===id);
+const currentP = () => MASTER_TUNING.resolve(presetById(selectedId), intensity, cleanLevel);
 
-function g(ctx,v){ const n=ctx.createGain(); n.gain.value=v; return n; }
 function biq(ctx,type,freq,q,gain){ const f=ctx.createBiquadFilter(); f.type=type; f.frequency.value=freq; if(q!=null)f.Q.value=q; if(gain!=null)f.gain.value=gain; return f; }
-function comp(ctx,c){ const k=ctx.createDynamicsCompressor(); k.threshold.value=c.threshold; k.knee.value=c.knee; k.ratio.value=c.ratio; k.attack.value=c.attack; k.release.value=c.release; return k; }
-function makeSatCurve(drive){ const n=2048,c=new Float32Array(n),k=Math.max(0,drive),norm=k>0?Math.tanh(1+k):1; for(let i=0;i<n;i++){ const x=i/(n-1)*2-1; c[i]= k<=0? x : Math.tanh(x*(1+k))/norm; } return c; }
-function deHarshStage(ctx, freq, threshold, ratio){
-  const input=g(ctx,1), sum=g(ctx,1);
-  const lp1=biq(ctx,'lowpass',freq,0.7071), lp2=biq(ctx,'lowpass',freq,0.7071); input.connect(lp1); lp1.connect(lp2); lp2.connect(sum);
-  const hp1=biq(ctx,'highpass',freq,0.7071), hp2=biq(ctx,'highpass',freq,0.7071); const k=comp(ctx,{threshold,knee:6,ratio,attack:0.001,release:0.05});
-  input.connect(hp1); hp1.connect(hp2); hp2.connect(k); k.connect(sum); return {input, output:sum};
-}
-function widthStage(ctx, width, bassMonoHz){
-  const input=g(ctx,1); input.channelCount=2; input.channelCountMode='explicit'; input.channelInterpretation='speakers';
-  const sp=ctx.createChannelSplitter(2); input.connect(sp);
-  const mid=g(ctx,1), mL=g(ctx,0.5), mR=g(ctx,0.5); sp.connect(mL,0); sp.connect(mR,1); mL.connect(mid); mR.connect(mid);
-  const side=g(ctx,1), sL=g(ctx,0.5), sR=g(ctx,-0.5); sp.connect(sL,0); sp.connect(sR,1); sL.connect(side); sR.connect(side);
-  let sn=side; if(bassMonoHz){ const hp=biq(ctx,'highpass',bassMonoHz,0.7071); side.connect(hp); sn=hp; }
-  const sw=g(ctx,width); sn.connect(sw);
-  const oL=g(ctx,1), oR=g(ctx,1), sNeg=g(ctx,-1); mid.connect(oL); sw.connect(oL); mid.connect(oR); sw.connect(sNeg); sNeg.connect(oR);
-  const mg=ctx.createChannelMerger(2); oL.connect(mg,0,0); oR.connect(mg,0,1); return {input, output:mg};
-}
-function chainNodes(list){ for(let i=0;i<list.length-1;i++){ (list[i].output||list[i]).connect(list[i+1].input||list[i+1]); } return { first:(list[0].input||list[0]), last:(list[list.length-1].output||list[list.length-1]) }; }
-function effective(p, k){
-  const hp = p.highpass ? {f:lerp(20, p.highpass.f, k)} : null; const lp = p.lowpass ? {f:lerp(20000, p.lowpass.f, k), q:p.lowpass.q} : null;
-  return { ...p, highpass:hp, lowpass:lp, lowShelf:{f:p.lowShelf.f, gain:p.lowShelf.gain*k}, lowMid:{f:p.lowMid.f, gain:p.lowMid.gain*k, q:p.lowMid.q},
-    presence:{f:p.presence.f, gain:p.presence.gain*k, q:p.presence.q}, air:{f:p.air.f, gain:p.air.gain*k},
-    deHarsh:(p.deHarsh||[]).map(d=>({f:d.f, threshold:lerp(0,d.threshold,k), ratio:lerp(1,d.ratio,k)})),
-    drive:p.drive*k, comp:{ threshold:lerp(0,p.comp.threshold,k), knee:p.comp.knee, ratio:lerp(1,p.comp.ratio,k), attack:p.comp.attack, release:p.comp.release },
-    width:1+(p.width-1)*k, bassMonoHz:p.bassMonoHz, targetRmsDb:lerp(-16, p.targetRmsDb, k), ceilingDb:p.ceilingDb, limiter:p.limiter||DEFAULT_LIMITER };
-}
-function manualEqNodes(ctx){ const out=[]; for(let i=0;i<BANDS.length;i++){ const b=BANDS[i]; out.push(biq(ctx,b.type,b.f,b.q,eqGains[i])); } return out; }
-function buildChain(ctx, source, P){
-  const pre=g(ctx,1); const up=g(ctx,1); up.channelCount=2; up.channelCountMode='explicit'; up.channelInterpretation='speakers';
-  const list=[up];
-  if(P.highpass) list.push(biq(ctx,'highpass',P.highpass.f,0.707,null));
-  list.push(biq(ctx,'lowshelf',P.lowShelf.f,null,P.lowShelf.gain));
-  list.push(biq(ctx,'peaking',P.lowMid.f,P.lowMid.q,P.lowMid.gain));
-  list.push(biq(ctx,'peaking',P.presence.f,P.presence.q,P.presence.gain));
-  list.push(biq(ctx,'highshelf',P.air.f,null,P.air.gain));
-  for(const n of manualEqNodes(ctx)) list.push(n);
-  for(const d of (P.deHarsh||[])) list.push(deHarshStage(ctx,d.f,d.threshold,d.ratio));
-  if(P.lowpass) list.push(biq(ctx,'lowpass',P.lowpass.f,P.lowpass.q,null));
-  if(P.drive>0.001){ const sh=ctx.createWaveShaper(); sh.curve=makeSatCurve(P.drive); sh.oversample='4x'; list.push(sh); }
-  list.push(comp(ctx,P.comp)); list.push(widthStage(ctx,P.width,P.bassMonoHz));
-  source.connect(pre); pre.connect(up); return chainNodes(list).last;
-}
-function measure(buf){ let sumSq=0,peak=0,count=0;
-  for(let ch=0;ch<buf.numberOfChannels;ch++){ const d=buf.getChannelData(ch); for(let i=0;i<d.length;i++){ const v=d[i]; sumSq+=v*v; const a=v<0?-v:v; if(a>peak)peak=a; } count+=d.length; }
-  return { rms:Math.sqrt(sumSq/Math.max(1,count)), peak }; }
+const nextTurn=()=>new Promise(r=>setTimeout(r,0));
 
-/*LUFS-BEGIN*/
-/* ITU-R BS.1770-4: K特性フィルタ（De Manのバイリニア変換式・任意サンプルレートで48k公表係数と一致） */
-function kwShelfCoefs(fs){
-  const f0=1681.9744509555319, G=3.999843853973347, Q=0.7071752369554196;
-  const K=Math.tan(Math.PI*f0/fs), Vh=Math.pow(10,G/20), Vb=Math.pow(Vh,0.499666774155), a0=1+K/Q+K*K;
-  return [ (Vh+Vb*K/Q+K*K)/a0, 2*(K*K-Vh)/a0, (Vh-Vb*K/Q+K*K)/a0, 2*(K*K-1)/a0, (1-K/Q+K*K)/a0 ]; }
-function kwHighpassCoefs(fs){
-  const f0=38.13547087602444, Q=0.5003270373238773;
-  const K=Math.tan(Math.PI*f0/fs), a0=1+K/Q+K*K;
-  return [ 1, -2, 1, 2*(K*K-1)/a0, (1-K/Q+K*K)/a0 ]; }
-/* 統合ラウドネス（400msブロック75%オーバーラップ・-70絶対/-10相対ゲート） */
-function lufsIntegrated(buf){
-  const fs=buf.sampleRate, n=buf.length, nCh=Math.min(2,buf.numberOfChannels); if(!n) return -70;
-  const hs=kwShelfCoefs(fs), hp=kwHighpassCoefs(fs);
-  const hop=Math.max(1,Math.round(fs*0.1)), nHops=Math.max(1,Math.floor(n/hop));
-  const hopSq=new Float64Array(nHops);
-  for(let c=0;c<nCh;c++){ const d=buf.getChannelData(c);
-    let x1=0,x2=0,y1=0,y2=0,u1=0,u2=0,v1=0,v2=0;
-    for(let h=0;h<nHops;h++){ let acc=0; const s=h*hop, e=Math.min(n,s+hop);
-      for(let i=s;i<e;i++){ const x=d[i];
-        const y=hs[0]*x+hs[1]*x1+hs[2]*x2-hs[3]*y1-hs[4]*y2; x2=x1;x1=x;y2=y1;y1=y;
-        const z=hp[0]*y+hp[1]*u1+hp[2]*u2-hp[3]*v1-hp[4]*v2; u2=u1;u1=y;v2=v1;v1=z;
-        acc+=z*z; }
-      hopSq[h]+=acc; } }
-  const L=ms=>-0.691+10*Math.log10(Math.max(ms,1e-12));
-  const nB=nHops-3;
-  if(nB<1){ let tot=0; for(let h=0;h<nHops;h++)tot+=hopSq[h]; return L(tot/n); }
-  const blen=hop*4, blockMs=new Float64Array(nB);
-  for(let j=0;j<nB;j++) blockMs[j]=(hopSq[j]+hopSq[j+1]+hopSq[j+2]+hopSq[j+3])/blen;
-  let sum=0,cnt=0; for(let j=0;j<nB;j++){ if(L(blockMs[j])>-70){ sum+=blockMs[j]; cnt++; } }
-  if(!cnt) return -70;
-  const rel=L(sum/cnt)-10;
-  let s2=0,c2=0; for(let j=0;j<nB;j++){ const lj=L(blockMs[j]); if(lj>-70&&lj>rel){ s2+=blockMs[j]; c2++; } }
-  return c2?L(s2/c2):L(sum/cnt);
-}
-/* True Peak推定: 4x補間（12タップ窓付きsinc×3位相）— サンプルピーク近傍のみ評価 */
-let tpKernels=null;
-function makeTpKernels(){ if(tpKernels) return tpKernels;
-  tpKernels=[0.25,0.5,0.75].map(f=>{ const T=12, c=new Float32Array(T); let sum=0;
-    for(let k=0;k<T;k++){ const t=k-5-f, x=Math.PI*t, sinc=Math.abs(t)<1e-9?1:Math.sin(x)/x;
-      const w=0.5-0.5*Math.cos(2*Math.PI*(k+0.5)/T); c[k]=sinc*w; sum+=c[k]; }
-    for(let k=0;k<T;k++) c[k]/=sum; return c; });
-  return tpKernels; }
-function truePeak(buf){
-  const ks=makeTpKernels(), n=buf.length; let tp=0;
-  for(let c=0;c<buf.numberOfChannels;c++){ const d=buf.getChannelData(c);
-    for(let i=0;i<n;i++){ const a=d[i]<0?-d[i]:d[i]; if(a>tp)tp=a; } }
-  const thr=Math.max(0.3, tp*0.7);
-  for(let c=0;c<buf.numberOfChannels;c++){ const d=buf.getChannelData(c);
-    for(let i=0;i<n-1;i++){ const a=d[i]<0?-d[i]:d[i], b=d[i+1]<0?-d[i+1]:d[i+1]; if(a<thr&&b<thr) continue;
-      for(let p=0;p<3;p++){ const k=ks[p]; let v=0;
-        for(let t=0;t<12;t++){ let idx=i-5+t; if(idx<0)idx=0; else if(idx>=n)idx=n-1; v+=k[t]*d[idx]; }
-        const av=v<0?-v:v; if(av>tp)tp=av; } } }
-  return tp;
-}
-function applyGain(buf,gv){ if(Math.abs(gv-1)<1e-6) return;
-  for(let c=0;c<buf.numberOfChannels;c++){ const d=buf.getChannelData(c); for(let i=0;i<d.length;i++) d[i]*=gv; } }
-/*LUFS-END*/
-function brickwall(buf, ceilingDb, opt){
-  const sr=buf.sampleRate, ceil=dbToGain(ceilingDb), n=buf.length, nCh=buf.numberOfChannels; if(n===0) return;
-  const chs=[]; for(let c=0;c<nCh;c++) chs.push(buf.getChannelData(c));
-  const la=Math.max(1, Math.round((opt.lookaheadMs||3)/1000*sr));
-  const atk=Math.exp(-1/Math.max(1,(opt.attackMs||1)/1000*sr)), rel=Math.exp(-1/Math.max(1,(opt.releaseMs||90)/1000*sr));
-  const red=new Float32Array(n);
-  for(let i=0;i<n;i++){ let pk=0; for(let c=0;c<nCh;c++){ const a=Math.abs(chs[c][i]); if(a>pk)pk=a; } red[i]= pk>ceil ? ceil/pk : 1; }
-  const m=new Float32Array(n); const dq=new Int32Array(n); let h=0,t=0;
-  for(let j=0;j<n;j++){ while(t>h && red[dq[t-1]]>=red[j]) t--; dq[t++]=j; while(dq[h] < j-la) h++; m[j]=red[dq[h]]; }
-  let gv=1; const env=new Float32Array(n);
-  for(let i=0;i<n;i++){ const tt=m[Math.min(n-1,i+la)]; gv = (tt<gv)? tt+(gv-tt)*atk : tt+(gv-tt)*rel; env[i]=gv; }
-  for(let c=0;c<nCh;c++){ const d=chs[c]; for(let i=0;i<n;i++){ let v=d[i]*env[i]; if(v>ceil)v=ceil; else if(v<-ceil)v=-ceil; d[i]=v; } }
-}
-function masterDynamics(buf, P){
-  /* targetRmsDb はLUFS目標として解釈（プリセットの数値は配信基準のLUFS想定） */
-  const pre=lufsIntegrated(buf);
-  applyGain(buf, dbToGain(clamp(P.targetRmsDb-pre, -18, 18)));
-  brickwall(buf, P.ceilingDb, P.limiter);
-  const ceil=dbToGain(P.ceilingDb); let tp=truePeak(buf);
-  if(tp>ceil){ applyGain(buf, ceil/tp); tp=ceil; }
-  return { lufs:lufsIntegrated(buf), tpDb:gainToDb(tp) };
-}
+/* ── 計算係とのやりとり。Worker が使えない環境では、同じ計算を画面側で少しずつ進める ── */
+const engine={
+  worker:null, jobs:new Map(), n:0, active:null,
+  init(){ try{ const w=new Worker('worker.js?v='+ASSET_V); w.onmessage=e=>this.onMessage(e.data);
+      w.onerror=e=>{ e.preventDefault&&e.preventDefault(); console.error('worker',e.message); this.worker=null; try{w.terminate();}catch(_){} for(const [id,j] of this.jobs){ this.jobs.delete(id); this.runHere(id,j); } };
+      this.worker=w; }catch(e){ this.worker=null; } },
+  read(j,s,n){ const c=Math.min(2,j.src.numberOfChannels), out=[]; for(let i=0;i<c;i++) out.push(j.src.getChannelData(i).slice(s,s+n)); if(c===1) out.push(out[0].slice()); return out; },
+  write(j,s,chs){ chs.forEach((c,i)=>j.out.copyToChannel(c,i,s)); },
+  onMessage(m){ const j=this.jobs.get(m.job); if(!j) return;
+    if(m.type==='read'){ const chs=this.read(j,m.start,m.length); this.worker.postMessage({type:'chunk',job:m.job,start:m.start,chs},chs.map(c=>c.buffer)); }
+    else if(m.type==='write') this.write(j,m.start,m.chs);
+    else if(m.type==='progress') j.onProgress(m.p);
+    else { this.jobs.delete(m.job); if(m.type==='done') j.ok(m.result); else j.ng(m.type==='cancelled'?new MASTER_DSP.Cancelled():new Error(m.message)); } },
+  run(type,args,src,out,onProgress){ this.cancel(); const id=++this.n; this.active=id;
+    return new Promise((ok,ng)=>{ const j={type,args,src,out,onProgress,ok,ng}; if(!this.worker) return this.runHere(id,j); this.jobs.set(id,j); this.worker.postMessage({type,job:id,args}); }); },
+  runHere(id,j){ const io={cancelled:()=>this.active!==id, tick:nextTurn, progress:j.onProgress, read:async(s,n)=>this.read(j,s,n), write:async(s,c)=>this.write(j,s,c)};
+    MASTER_DSP[j.type](io,j.args).then(j.ok,j.ng); },
+  cancel(){ this.active=null; for(const [id,j] of this.jobs){ this.jobs.delete(id); j.ng(new MASTER_DSP.Cancelled()); } if(this.worker) this.worker.postMessage({type:'cancel'}); },
+};
+
+/* ── 処理中の表示。処理が終わるまで、保存と切り替えは押せない ── */
+function setBusy(kind,text){ busy=kind; $('proc').classList.toggle('show',!!kind); if(kind){ $('procText').textContent=text; $('procText').dataset.base=text; $('procBar').style.transform='scaleX(0)'; $('stale').classList.remove('show'); }
+  $('playerCard').classList.toggle('rendering',!!kind); syncButtons(); }
+function setProgress(p){ $('procBar').style.transform='scaleX('+clamp(p,0,1).toFixed(3)+')'; $('procText').textContent=$('procText').dataset.base+' '+Math.round(p*100)+'%'; }
+function syncButtons(){ const ok=!!masteredBuf&&!busy; $('dlBtn').disabled=!ok; $('abBtn').disabled=!ok; $('outRate').disabled=!originalBuf||busy==='load'; $('playerInner').classList.toggle('player-disabled',!originalBuf); $('playerPlaceholder').style.display=originalBuf?'none':''; setPresetsEnabled(!!originalBuf&&busy!=='load'); }
+function settingsKey(){ return JSON.stringify([selectedId, intensity, selectedId==='desizzle'?cleanLevel:'', eqGains]); }
+/* 画面の設定と「マスター後」の音が食い違うときは、必ずそう伝える */
+function showStale(){ const same=masteredMeta&&masteredMeta.key===settingsKey(); const on=!!originalBuf&&!busy&&!same; $('stale').classList.toggle('show',on);
+  if(on) $('staleText').textContent=masteredMeta?`途中でやめました。いま聴ける「マスター後」は、前の設定（${masteredMeta.styleName}）の音です。`:'まだ仕上げていません。いまは原音だけ聴けます。'; }
+
 async function renderMaster(){
-  if(!originalBuf) return; const myToken=++renderToken; const P=effective(presetById(selectedId), intensity);
-  $('playerCard').classList.add('rendering');
+  if(!originalBuf||busy==='load') return; const myToken=++renderToken, src=originalBuf, P=currentP(), preset=presetById(selectedId);
+  const meta={key:settingsKey(), styleId:preset.id, styleName:preset.name, song:songName};
+  setBusy('render','仕上げています…');
   try{
-    const off=new OfflineAudioContext(2, originalBuf.length, originalBuf.sampleRate); const src=off.createBufferSource(); src.buffer=originalBuf;
-    buildChain(off, src, P).connect(off.destination); src.start();
-    const rendered=await off.startRendering(); if(myToken!==renderToken) return;
-    const stats=masterDynamics(rendered, P); if(myToken!==renderToken) return;
-    masteredBuf=rendered; masteredLufs=stats.lufs;
-    player.replaceBuffer(abMode==='master'?masteredBuf:originalBuf); applyAbGain();
-    drawWave(abMode==='master'?masteredBuf:originalBuf);
-    $('stMaster').innerHTML=stats.lufs.toFixed(1)+'<small>LUFS</small>';
-    $('stPeak').innerHTML=stats.tpDb.toFixed(1)+'<small>dBTP</small>';
-    const tgt=P.targetRmsDb, delta=Math.round((stats.lufs-tgt)*10)/10, okd=Math.abs(delta)<=0.5;
-    $('stTarget').innerHTML=tgt.toFixed(1)+'<small>LUFS</small>';
-    $('stTargetK').innerHTML='目標との差 <b style="color:'+(okd?'var(--ok)':'var(--amber)')+'">'+(delta===0?'±0.0':(delta>0?'+':'')+delta.toFixed(1))+'</b>';
-  }finally{
-    if(myToken===renderToken) $('playerCard').classList.remove('rendering');
-  }
+    const out=new AudioBuffer({length:src.length,numberOfChannels:2,sampleRate:src.sampleRate});
+    const eq=BANDS.map((b,i)=>({type:b.type,f:b.f,q:b.q,gain:eqGains[i]}));
+    const r=await engine.run('master',{length:src.length,fs:src.sampleRate,P,eq,srcLufs:origStats.silent?-70:origStats.lufs,engine:MASTER_TUNING.ENGINE},src,out,p=>{ if(myToken===renderToken) setProgress(p); });
+    if(myToken!==renderToken) return;
+    masteredBuf=out; masteredMeta={...meta, stats:r}; setBusy(null);
+    showBuffer(); showStats();
+  }catch(e){ if(myToken!==renderToken) return; setBusy(null);
+    if(e&&e.name==='Cancelled'){ showBuffer(); showStale(); return; }
+    console.error(e); showBuffer(); showStale(); toast('仕上げに失敗しました。ほかのアプリやタブを閉じて、もう一度お試しください'); }
 }
+function showBuffer(){ if(!masteredBuf) abMode='original'; const b=abMode==='master'?masteredBuf:originalBuf; setAbUI(); player.replaceBuffer(b); applyAbGain(); drawWave(b); drawPlayhead(player.duration?player.currentOffset()/player.duration:0); }
+function lufsHtml(v){ return v>-69.9?v.toFixed(1)+'<small>LUFS</small>':'無音'; }
+function showStats(){ const s=masteredMeta&&masteredMeta.stats; $('stOrig').innerHTML=origStats?lufsHtml(origStats.lufs):'—'; const li=[];
+  if(!s){ $('stMaster').textContent=$('stPeak').textContent=$('stTarget').textContent='—'; $('stTargetK').textContent='スタイル目標'; }
+  else if(s.silent){ $('stMaster').textContent='無音'; $('stPeak').textContent='—'; $('stTarget').textContent='—'; $('stTargetK').textContent='スタイル目標'; li.push(['warn','音が入っていないようです。別のファイルを選んでください。']); }
+  else{ $('stMaster').innerHTML=lufsHtml(s.lufs); $('stPeak').innerHTML=(Math.ceil(s.tpDb*10-1e-6)/10).toFixed(1)+'<small>dBTP</small>'; $('stTarget').innerHTML=s.target.toFixed(1)+'<small>LUFS</small>';
+    const d=Math.round((s.lufs-s.target)*10)/10; $('stTargetK').innerHTML='目標との差 <b style="color:'+(s.reached?'var(--ok)':'var(--amber)')+'">'+(d===0?'±0.0':(d>0?'+':'')+d.toFixed(1))+'</b>';
+    if(!s.reached) li.push(['warn',`この曲は瞬間的な山が高いので、目標より ${Math.abs(d).toFixed(1)} 小さい所で止めました。これ以上大きくすると、音がつぶれて聞こえやすくなります。`]);
+    const mud=s.tame.find(t=>t.key==='mud'), hi=s.tame.filter(t=>t.key!=='mud');
+    if(hi.length){ const t=hi.reduce((a,b)=>b.maxDb*b.share>a.maxDb*a.share?b:a), sh=Math.round(t.share*100); li.push(['',sh<1?'高い音の刺さりは、ほとんど見つかりませんでした（抑えていません）。':`高い音が目立つ所だけ、最大 ${t.maxDb.toFixed(1)}dB 抑えました（曲の約${sh}%）。`]); }
+    if(mud&&mud.share>=.01) li.push(['',`低い音がこもった所を、最大 ${mud.maxDb.toFixed(1)}dB 抑えました（曲の約${Math.round(mud.share*100)}%）。`]);
+    if(s.limitMaxDb>=.5) li.push(['',`音割れを防ぐため、いちばん高い山を ${s.limitMaxDb.toFixed(1)}dB 下げました。`]); }
+  const ul=$('resultNote'); ul.textContent=''; for(const [c,t] of li){ const e=document.createElement('li'); e.className=c; e.textContent=t; ul.appendChild(e); } }
 
 let abMode='master';
 class Player{
   constructor(){ this.ctx=null;this.src=null;this.buf=null;this.startTime=0;this.offset=0;this.playing=false;this.raf=null;this._swapping=false; }
   ensureCtx(){ if(this.ctx) return; this.ctx=new (window.AudioContext||window.webkitAudioContext)();
-    this.outGain=this.ctx.createGain(); this.outGain.connect(this.ctx.destination);
+    this.outGain=this.ctx.createGain(); this.outGain.channelCount=2; this.outGain.channelCountMode='explicit'; /* モノラルでも左右のメーターが動くように */ this.outGain.connect(this.ctx.destination);
     const sp=this.ctx.createChannelSplitter(2); this.aL=this.ctx.createAnalyser(); this.aR=this.ctx.createAnalyser(); this.aL.fftSize=1024; this.aR.fftSize=1024;
     this.bL=new Float32Array(this.aL.fftSize); this.bR=new Float32Array(this.aR.fftSize);
     this.meterIn=this.ctx.createGain(); this.outGain.connect(this.meterIn); this.meterIn.connect(sp); sp.connect(this.aL,0); sp.connect(this.aR,1);
@@ -517,19 +423,18 @@ class Player{
   _meterLoop(){ const tick=()=>{ if(!this.playing) return; this.aL.getFloatTimeDomainData(this.bL); this.aR.getFloatTimeDomainData(this.bR);
       const lv=peakOf(this.bL), rv=peakOf(this.bR); peakHoldL=Math.max(peakHoldL-0.013, lv); peakHoldR=Math.max(peakHoldR-0.013, rv);
       paintMeter('vuL', lv, peakHoldL); paintMeter('vuR', rv, peakHoldR);
-      if(lv>=0.985 && !clipL){ clipL=true; setClip('L',true); } if(rv>=0.985 && !clipR){ clipR=true; setClip('R',true); }
+      if(lv>=0.999 && !clipL){ clipL=true; setClip('L',true); } if(rv>=0.999 && !clipR){ clipR=true; setClip('R',true); }
       if(this.spec&&specBuf){ this.spec.getFloatFrequencyData(specBuf); specLive=true; drawEqCurve(); }
       const off=this.currentOffset(); drawPlayhead(this.duration?off/this.duration:0); $('curTime').textContent=fmtTime(off);
       if(!seeking) $('seek').value=this.duration?Math.round(off/this.duration*1000):0; this.raf=requestAnimationFrame(tick); };
     this.raf=requestAnimationFrame(tick); }
 }
-function peakOf(a){ let p=0; for(let i=0;i<a.length;i++){ const v=a[i]<0?-a[i]:a[i]; if(v>p)p=v; } return Math.min(1,p*1.06); }
+function peakOf(a){ let p=0; for(let i=0;i<a.length;i++){ const v=a[i]<0?-a[i]:a[i]; if(v>p)p=v; } return Math.min(1,p); }
 const player=new Player();
 let specBuf=null, specLive=false;
-/* 音量合わせA/B: ONの時マスター後を原音ラウドネスまで下げて再生（比較用・書き出しには影響しない） */
+/* 音量合わせA/B: 大きい方を小さい方まで下げて、同じ音量で比べる（書き出しには影響しない） */
 function applyAbGain(){ if(!player.ctx||!player.outGain) return; let db=0;
-  const lm=$('lmatch');
-  if(lm&&lm.checked&&abMode==='master'&&origLufs!=null&&masteredLufs!=null) db=clamp(origLufs-masteredLufs,-24,0);
+  if($('lmatch').checked&&origStats&&masteredMeta&&masteredMeta.stats){ const m=MASTER_DSP.matchGainsDb(origStats.lufs,masteredMeta.stats.lufs); db=abMode==='master'?m.master:m.original; }
   player.outGain.gain.setTargetAtTime(dbToGain(db), player.ctx.currentTime, 0.03); }
 
 /* L/R セグメントメーター＋CLIP */
@@ -544,12 +449,14 @@ function buildMeters(){
     row.appendChild(tr);
     const clip=document.createElement('span'); clip.className='clip'; clip.id='clip'+ch; clip.textContent='CLIP'; clip.title='音割れ検知（クリックでリセット）'; clip.addEventListener('click',resetClip); row.appendChild(clip);
     vu.appendChild(row); });
-  const sc=document.createElement('div'); sc.className='vu-scale'; sc.innerHTML='<span>-∞</span><span>-12</span><span>-6</span><span>0</span>'; vu.appendChild(sc);
+  const sc=document.createElement('div'); sc.className='vu-scale'; sc.innerHTML='<span>-36</span><span>-24</span><span>-12</span><span>0dB</span>'; vu.appendChild(sc);
   host.appendChild(vu);
 }
-function paintMeter(id, level, peak){ const tr=$(id); if(!tr) return; const segs=tr.children, n=segs.length, lit=Math.round(level*n);
+/* 目盛りは dB。いちばん左が -36dB、右端が 0dB（1つの明かりが 1.5dB） */
+const meterPos=v=>clamp(1+gainToDb(v)/36,0,1);
+function paintMeter(id, level, peak){ const tr=$(id); if(!tr) return; const segs=tr.children, n=segs.length, lit=Math.floor(meterPos(level)*n+1e-6);
   for(let i=0;i<n;i++){ const seg=segs[i]; const on=i<lit; if(seg._on!==on){ seg.classList.toggle('on',on); seg._on=on; } if(seg._pk){ seg.classList.remove('peak'); seg._pk=false; } }
-  const pk=Math.round(peak*n); if(pk>0){ const idx=Math.min(n-1,pk-1); segs[idx].classList.add('peak'); segs[idx]._pk=true; } }
+  const pk=Math.floor(meterPos(peak)*n+1e-6); if(pk>0){ const idx=Math.min(n-1,pk-1); segs[idx].classList.add('peak'); segs[idx]._pk=true; } }
 function resetMeters(){ peakHoldL=peakHoldR=0; ['vuL','vuR'].forEach(id=>{ const e=$(id); if(!e)return; for(const s of e.children){ s.classList.remove('on','peak'); s._on=false; s._pk=false; } }); }
 function setClip(ch,on){ const e=$('clip'+ch); if(e) e.classList.toggle('hot',on); }
 function resetClip(){ clipL=clipR=false; setClip('L',false); setClip('R',false); }
@@ -572,16 +479,8 @@ let vizCtx=null, vizNodes=null, eqFreqs=null, eqMag=null, eqPhase=null, styleVie
 function ensureViz(){ if(vizCtx) return; vizCtx=new OfflineAudioContext(1,1,48000); vizNodes=BANDS.map(b=>biq(vizCtx,b.type,b.f,b.q,0));
   const N=240; eqFreqs=new Float32Array(N); eqMag=new Float32Array(N); eqPhase=new Float32Array(N); for(let i=0;i<N;i++) eqFreqs[i]=20*Math.pow(1000,i/(N-1)); }
 const fToX=(f,W)=> (Math.log(f/20)/Math.log(20000/20))*W;
-function computeStyleDb(P){ ensureViz(); const N=eqFreqs.length, out=new Float32Array(N); const nodes=[];
-  if(P.highpass) nodes.push(biq(vizCtx,'highpass',P.highpass.f,0.707,null));
-  nodes.push(biq(vizCtx,'lowshelf',P.lowShelf.f,null,P.lowShelf.gain));
-  nodes.push(biq(vizCtx,'peaking',P.lowMid.f,P.lowMid.q,P.lowMid.gain));
-  nodes.push(biq(vizCtx,'peaking',P.presence.f,P.presence.q,P.presence.gain));
-  nodes.push(biq(vizCtx,'highshelf',P.air.f,null,P.air.gain));
-  if(P.lowpass) nodes.push(biq(vizCtx,'lowpass',P.lowpass.f,P.lowpass.q,null));
-  for(const nd of nodes){ nd.getFrequencyResponse(eqFreqs,eqMag,eqPhase); for(let i=0;i<N;i++) out[i]+=20*Math.log10(Math.max(eqMag[i],1e-7)); }
-  return out; }
-function updateStyleCurve(animate){ const P=effective(presetById(selectedId), intensity); const tgt=computeStyleDb(P);
+function computeStyleDb(P){ ensureViz(); return MASTER_DSP.styleResponseDb(P,eqFreqs,48000); }
+function updateStyleCurve(animate){ const P=currentP(); const tgt=computeStyleDb(P);
   if(!styleView || !animate){ styleView=tgt.slice(); styleTarget=tgt; drawEqCurve(); return; }
   const from=styleView.slice(); styleTarget=tgt; const t0=performance.now(), dur=320; if(styleAnim) cancelAnimationFrame(styleAnim);
   const step=()=>{ const t=Math.min(1,(performance.now()-t0)/dur), e=1-Math.pow(1-t,3); for(let i=0;i<styleView.length;i++) styleView[i]=from[i]+(styleTarget[i]-from[i])*e; drawEqCurve(); if(t<1) styleAnim=requestAnimationFrame(step); };
@@ -624,8 +523,8 @@ function buildEqBands(){
   BANDS.forEach((b,i)=>{ const sl=$('eq'+i); sl.addEventListener('input',()=>{ eqGains[i]=parseFloat(sl.value); $('gv'+i).textContent=(eqGains[i]>0?'+':'')+eqGains[i]; manDirty=true; drawEqCurve(); scheduleEqRender(); saveSettings(); }); });
 }
 let eqTimer=null;
-function scheduleEqRender(){ if(!originalBuf) return; clearTimeout(eqTimer); eqTimer=setTimeout(()=>renderMaster().catch(()=>{}),140); }
-function resetEq(){ eqGains=BANDS.map(()=>0); BANDS.forEach((b,i)=>{ $('eq'+i).value=0; $('gv'+i).textContent='0'; }); manDirty=true; drawEqCurve(); saveSettings(); if(originalBuf) renderMaster().catch(()=>{}); }
+function scheduleEqRender(){ if(!originalBuf) return; clearTimeout(eqTimer); eqTimer=setTimeout(()=>renderMaster(),140); }
+function resetEq(){ eqGains=BANDS.map(()=>0); BANDS.forEach((b,i)=>{ $('eq'+i).value=0; $('gv'+i).textContent='0'; }); manDirty=true; drawEqCurve(); saveSettings(); if(originalBuf) renderMaster(); }
 
 function fmtTime(s){ s=Math.max(0,s|0); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 let toastTimer=null; function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2200); }
@@ -633,14 +532,14 @@ function updateTransport(){ const b=$('playBtn'); b.textContent=player.playing?'
 
 /* 設定の自動保存・復元 */
 const LS_KEY='masteringStudioV6';
-function saveSettings(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({v:1, style:selectedId, intensity:Math.round(intensity*100), eq:eqGains})); }catch(e){} }
+function saveSettings(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({v:1, style:selectedId, intensity:Math.round(intensity*100), eq:eqGains, clean:cleanLevel})); }catch(e){} }
 function loadSettings(){ try{ const o=JSON.parse(localStorage.getItem(LS_KEY)||'null'); if(!o||o.v!==1) return;
-    if(presetById(o.style)) selectedId=o.style;
+    if(presetById(o.style)) selectedId=o.style; if(Object.hasOwn(CLEAN_LEVELS,o.clean)) cleanLevel=o.clean;
     if(Number.isFinite(o.intensity)) intensity=clamp(o.intensity,0,100)/100;
     if(Array.isArray(o.eq)&&o.eq.length===BANDS.length) eqGains=o.eq.map(x=>clamp(parseFloat(x)||0,-12,12));
   }catch(e){} }
 
-function setStyleNote(p, processing){ $('styleNote').innerHTML='<b style="color:var(--green)">'+p.emoji+' '+p.name+'</b> — '+p.note+(processing?'<span class="spinner"></span>':''); }
+function setStyleNote(p){ $('styleNote').innerHTML='<b style="color:var(--green)">'+p.emoji+' '+p.name+'</b> — '+p.note; }
 function buildPresetCards(){ const grid=$('presetGrid'); grid.innerHTML='';
   for(const p of PRESETS){ const el=document.createElement('button'); el.className='preset'+(p.special?' special':'')+(p.id===selectedId?' active':''); el.dataset.id=p.id; el.type='button'; el.disabled=true;
     el.innerHTML=`<span class="ptag">${p.tag}</span><span class="pemoji">${p.emoji}</span><span class="pname">${p.name}</span>`;
@@ -649,46 +548,65 @@ function buildPresetCards(){ const grid=$('presetGrid'); grid.innerHTML='';
     grid.appendChild(el); } }
 function setPresetsEnabled(on){ document.querySelectorAll('.preset').forEach(e=>e.disabled=!on); }
 async function selectPreset(id){ selectedId=id; document.querySelectorAll('.preset').forEach(e=>e.classList.toggle('active', e.dataset.id===id));
-  const p=presetById(id); setStyleNote(p, !!originalBuf); updateStyleCurve(true); saveSettings();
-  try{ await renderMaster(); setStyleNote(p,false); }catch(e){ console.error(e); toast('処理に失敗しました'); setStyleNote(p,false); } }
+  const p=presetById(id); setStyleNote(p); showCleanRow(); updateStyleCurve(true); saveSettings(); await renderMaster(); }
+function showCleanRow(){ $('cleanRow').classList.toggle('show',selectedId==='desizzle'); }
+function buildCleanSeg(){ const h=$('cleanSeg'); for(const [k,v] of Object.entries(CLEAN_LEVELS)){ const b=document.createElement('button'); b.type='button'; b.textContent=v.label; b.setAttribute('aria-pressed',String(k===cleanLevel)); b.dataset.level=k;
+    b.addEventListener('click',()=>{ cleanLevel=k; h.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.level===k))); updateStyleCurve(true); saveSettings(); renderMaster(); }); h.appendChild(b); } }
 
+/* 書き出しに使う kHz。元の値をファイルから読み、選び直せるようにする（端末の kHz に左右されない） */
+function targetRate(sel,native){ if(sel!=='source') return Number(sel); return native>=44100&&native<=192000?native:48000; }
+async function decodeAt(file,rate){ const ab=await file.arrayBuffer(); const native=MASTER_DSP.sniffSampleRate(new Uint8Array(ab)); const want=rate||targetRate($('outRate').value,native);
+  let ctx, used=want; try{ ctx=new OfflineAudioContext(2,1,want); }catch(e){ used=48000; ctx=new OfflineAudioContext(2,1,used); }
+  let b=await ctx.decodeAudioData(ab);
+  if(b.numberOfChannels>2){ const off=new OfflineAudioContext(2,b.length,b.sampleRate), s=off.createBufferSource(); s.buffer=b; s.connect(off.destination); s.start(); b=await off.startRendering(); }
+  return {buf:b,native,channels:b.numberOfChannels}; }
 async function handleFile(file){
   if(!file) return; if(file.size>250*1024*1024){ toast('ファイルが大きすぎます（250MBまで）'); return; }
+  await loadSong(file,true); }
+let stopLoad=null, rateSel='source';
+async function loadSong(file,isNew){
+  engine.cancel(); const myToken=++renderToken, before={f:$('fname').textContent,m:$('fmeta').textContent};
+  if(isNew) player.pause(); updateTransport(); setBusy('load',isNew?'読み込んでいます…':'kHz を変えています…');
   $('fname').style.display='block'; $('fmeta').style.display='block'; $('fname').textContent='⏳ '+file.name; $('fmeta').textContent='読み込み中…'; $('dropZone').classList.add('loaded');
-  try{ const ab=await file.arrayBuffer(); const dc=new (window.AudioContext||window.webkitAudioContext)(); const decoded=await dc.decodeAudioData(ab); await dc.close();
-    originalBuf=toStereo(decoded); origLufs=lufsIntegrated(originalBuf); masteredLufs=null; $('stOrig').innerHTML=origLufs.toFixed(1)+'<small>LUFS</small>';
-    $('fname').textContent='🎵 '+file.name; $('fmeta').textContent=`${fmtTime(originalBuf.duration)} · ${originalBuf.sampleRate/1000}kHz · ${decoded.numberOfChannels===1?'モノラル':'ステレオ'}`;
-    $('playerInner').classList.remove('player-disabled'); $('playerPlaceholder').style.display='none'; setPresetsEnabled(true); abMode='master'; setAbUI();
-    player.replaceBuffer(originalBuf); $('seek').max=1000; await selectPreset(selectedId); toast('読み込み完了 — スタイルとEQで仕上げられます');
-  }catch(e){ console.error(e); $('dropZone').classList.remove('loaded'); $('fname').textContent='⚠ 読み込めませんでした'; $('fmeta').textContent='対応形式: WAV / MP3 / M4A / FLAC / OGG'; toast('この音源は読み込めませんでした'); }
+  const stop=new Promise((_,ng)=>{ stopLoad=()=>ng(new MASTER_DSP.Cancelled()); }); stop.catch(()=>{});
+  try{ const d=await Promise.race([decodeAt(file),stop]); if(myToken!==renderToken) return;
+    const stats=await engine.run('analyze',{length:d.buf.length,fs:d.buf.sampleRate},d.buf,null,p=>{ if(myToken===renderToken) setProgress(p); }); if(myToken!==renderToken) return;
+    const wasAt=isNew?0:player.currentOffset(); if(!isNew) player.pause();
+    originalBuf=d.buf; origStats=stats; srcFile=file; srcRate=d.native; songName=file.name.replace(/\.[^.]+$/,'').trim()||'master'; masteredBuf=null; masteredMeta=null; player.offset=wasAt; rateSel=$('outRate').value;
+    const k=r=>(r/1000)+'kHz', out=originalBuf.sampleRate; $('fname').textContent='🎵 '+file.name;
+    $('fmeta').textContent=`${fmtTime(originalBuf.duration)} · ${srcRate?(srcRate===out?k(out):`元は${k(srcRate)} → ${k(out)}で仕上げ`):`${k(out)}で仕上げ（元の kHz は読み取れませんでした）`} · ${d.channels===1?'モノラル':'ステレオ'}`;
+    setBusy(null); showBuffer(); showStats(); abMode='master'; await renderMaster(); if(isNew&&masteredBuf&&myToken+1===renderToken) toast('読み込み完了 — スタイルとEQで仕上げられます');
+  }catch(e){ if(myToken!==renderToken) return; setBusy(null); const stopped=e&&e.name==='Cancelled'; if(!stopped) console.error(e); $('outRate').value=rateSel;
+    if(originalBuf){ $('fname').textContent=before.f; $('fmeta').textContent=before.m; showStale(); toast(stopped?'読み込みをやめました。前の曲のままです':'この音源は読み込めませんでした。前の曲のままです'); }
+    else{ $('dropZone').classList.remove('loaded'); $('fname').textContent=stopped?'読み込みをやめました':'⚠ 読み込めませんでした'; $('fmeta').textContent='対応形式: WAV / MP3 / M4A / FLAC / OGG'; toast(stopped?'読み込みをやめました':'この音源は読み込めませんでした'); } }
 }
-function toStereo(buf){ if(buf.numberOfChannels>=2) return buf; const ctx=new OfflineAudioContext(2, buf.length, buf.sampleRate); const out=ctx.createBuffer(2, buf.length, buf.sampleRate); const src=buf.getChannelData(0); out.copyToChannel(src,0); out.copyToChannel(src,1); return out; }
+function cancelWork(){ if(busy==='load'&&stopLoad) stopLoad(); engine.cancel(); }
 
 function setAbUI(){ const on=abMode==='master'; $('abBtn').innerHTML = on ? '<span class="on">マスター後</span>' : '原音'; $('abBtn').setAttribute('aria-pressed', String(on)); const flag=$('abFlag'); flag.textContent = on?'● MASTERED':'● ORIGINAL'; flag.className='ab-flag '+(on?'flag-master':'flag-original'); }
-function toggleAB(){ if(!originalBuf||!masteredBuf) return; abMode = abMode==='master'?'original':'master'; setAbUI(); player.replaceBuffer(abMode==='master'?masteredBuf:originalBuf); applyAbGain(); drawWave(abMode==='master'?masteredBuf:originalBuf); toast(abMode==='master'?'マスター後を再生':'原音を再生（CLIP点灯時は原音が音割れ）'); }
+function toggleAB(){ if(!originalBuf||!masteredBuf||busy) return; abMode = abMode==='master'?'original':'master'; showBuffer(); toast(abMode==='master'?'マスター後を再生':'原音を再生（CLIP点灯時は原音が音割れ）'); }
 
-function bufferToWav(buf, bitDepth=24){
-  const numCh=buf.numberOfChannels, sr=buf.sampleRate, len=buf.length; const bytesPer=bitDepth/8, blockAlign=numCh*bytesPer, dataLen=len*blockAlign;
-  const view=new DataView(new ArrayBuffer(44+dataLen)); let p=0; const ws=s=>{ for(let i=0;i<s.length;i++) view.setUint8(p++,s.charCodeAt(i)); }; const u32=v=>{ view.setUint32(p,v,true); p+=4; }; const u16=v=>{ view.setUint16(p,v,true); p+=2; };
-  ws('RIFF'); u32(36+dataLen); ws('WAVE'); ws('fmt '); u32(16); u16(1); u16(numCh); u32(sr); u32(sr*blockAlign); u16(blockAlign); u16(bitDepth); ws('data'); u32(dataLen);
-  const ch=[]; for(let c=0;c<numCh;c++) ch.push(buf.getChannelData(c));
-  for(let i=0;i<len;i++){ for(let c=0;c<numCh;c++){ const s=clamp(ch[c][i],-1,1);
-    if(bitDepth===24){ let v=Math.round(s<0? s*0x800000 : s*0x7FFFFF); v=clamp(v,-0x800000,0x7FFFFF); if(v<0)v+=0x1000000; view.setUint8(p++,v&0xFF); view.setUint8(p++,(v>>8)&0xFF); view.setUint8(p++,(v>>16)&0xFF); }
-    else{ const dith=(Math.random()+Math.random()-1); let v=Math.round(s*32767+dith); v=clamp(v,-32768,32767); view.setInt16(p,v,true); p+=2; } } }
-  return new Blob([view.buffer],{type:'audio/wav'});
-}
-function downloadMaster(){ if(!masteredBuf){ toast('先にスタイルを選んでください'); return; }
-  const bd=parseInt($('bitDepth').value,10)===16?16:24; const blob=bufferToWav(masteredBuf,bd);
-  const base=($('fname').textContent.replace(/^[^\w぀-ヿ一-鿿]+/,'').replace(/\.[^.]+$/,'').trim())||'master';
-  const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=`${base}_${presetById(selectedId).id}_mastered_${bd}bit.wav`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1500); toast(bd===16?'16bit WAV（TPDFディザ）を保存しました':'24bit WAVを保存しました'); }
+/* 少しずつ書き出して、長い曲でも画面を止めない */
+async function bufferToWav(buf, bits, onProgress){ const n=buf.length, parts=[MASTER_DSP.wavHeader(n,buf.sampleRate,bits)], dither=MASTER_DSP.makeDither(), L=buf.getChannelData(0), R=buf.getChannelData(1), S=1<<19;
+  for(let s=0;s<n;s+=S){ parts.push(MASTER_DSP.encodePcm(L.subarray(s,s+S),R.subarray(s,s+S),bits,dither)); onProgress(Math.min(1,(s+S)/n)); await nextTurn(); }
+  return new Blob(parts,{type:'audio/wav'}); }
+async function downloadMaster(){ if(busy) return; if(!masteredBuf){ toast('先にスタイルを選んでください'); return; }
+  const buf=masteredBuf, m=masteredMeta, bd=parseInt($('bitDepth').value,10)===16?16:24, btn=$('dlBtn'), label=btn.textContent; btn.disabled=true;
+  try{ const blob=await bufferToWav(buf,bd,p=>{ btn.textContent='準備中 '+Math.round(p*100)+'%'; });
+    const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=`${m.song}_${m.styleId}_mastered_${bd}bit.wav`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),120000); /* スマホは保存の確認画面が出るので、すぐに消さない */
+    toast(`「${m.styleName}」の ${buf.sampleRate/1000}kHz / ${bd}bit WAV を保存しました`);
+  }catch(e){ console.error(e); toast('保存の準備に失敗しました。ほかのアプリやタブを閉じて、もう一度お試しください'); }
+  finally{ btn.textContent=label; syncButtons(); } }
 
 let seeking=false;
 function wire(){
   loadSettings();
   $('intensity').value=Math.round(intensity*100); $('intensityVal').textContent=Math.round(intensity*100)+'%';
-  buildPresetCards(); buildEqBands(); buildMeters(); updateStyleCurve(false); setStyleNote(presetById(selectedId));
+  engine.init(); buildPresetCards(); buildCleanSeg(); showCleanRow(); buildEqBands(); buildMeters(); updateStyleCurve(false); setStyleNote(presetById(selectedId));
   const dz=$('dropZone'), fi=$('fileInput');
-  fi.addEventListener('change', e=>{ if(e.target.files[0]) handleFile(e.target.files[0]); });
+  fi.addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; /* 同じ曲をもう一度選べるように */ if(f) handleFile(f); });
+  $('procCancel').addEventListener('click',cancelWork); $('staleRun').addEventListener('click',()=>renderMaster());
+  $('outRate').addEventListener('change',()=>{ if(srcFile&&busy!=='load'&&targetRate($('outRate').value,srcRate)!==originalBuf.sampleRate) loadSong(srcFile,false); });
   ['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('drag-over');}));
   ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drag-over');}));
   dz.addEventListener('drop', e=>{ const f=e.dataTransfer.files[0]; if(f) handleFile(f); });
@@ -698,9 +616,9 @@ function wire(){
   $('waveCanvas').addEventListener('click',e=>{ if(!player.duration) return; const r=e.currentTarget.getBoundingClientRect(); const ratio=clamp((e.clientX-r.left)/r.width,0,1); player.seek(ratio*player.duration); $('seek').value=Math.round(ratio*1000); });
   const inten=$('intensity'); let intenTimer=null;
   inten.addEventListener('input',()=>{ intensity=inten.value/100; $('intensityVal').textContent=inten.value+'%'; updateStyleCurve(false); });
-  inten.addEventListener('change',()=>{ saveSettings(); if(!originalBuf) return; clearTimeout(intenTimer); intenTimer=setTimeout(()=>renderMaster().catch(()=>{}),60); });
-  $('lmatch').addEventListener('change',()=>{ applyAbGain(); toast($('lmatch').checked?'音量合わせON — マスター後を原音の音量で再生します':'音量合わせOFF'); });
-  document.addEventListener('keydown',e=>{ if(e.target.matches('input,textarea,select,button')) return;
+  inten.addEventListener('change',()=>{ saveSettings(); if(!originalBuf) return; clearTimeout(intenTimer); intenTimer=setTimeout(()=>renderMaster(),60); });
+  $('lmatch').addEventListener('change',()=>{ applyAbGain(); toast($('lmatch').checked?'音量合わせON — 原音とマスター後を同じ音量で聴き比べます':'音量合わせOFF'); });
+  document.addEventListener('keydown',e=>{ if(e.target.matches('input,textarea,select')) return;
     if(e.code==='Space'){ e.preventDefault(); if(player.buf) player.toggle(); }
     else if(e.key==='a'||e.key==='A'){ toggleAB(); }
     else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ if(!player.buf) return; e.preventDefault();
