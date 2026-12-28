@@ -104,7 +104,7 @@ test('WAV：長さが正しく、16bit は毎回同じ中身', () => {
 })
 test('画面の約束：版番号がそろい、注意書きと制作者証明が残り、CSP がゆるんでいない', () => {
   const h = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), v = /ASSET_V='([^']+)'/.exec(h)[1]
-  for (const f of ['tuning.js', 'dsp.js']) assert.ok(h.includes(`src="${f}?v=${v}"`), f)
+  for (const f of ['tuning.js', 'dsp.js', 'places.js', 'advice.js']) assert.ok(h.includes(`src="${f}?v=${v}"`), f)
   for (const t of ['※第三者への無断譲渡・公開はNGです', '© karasui1014', "connect-src 'self'", "default-src 'self'", '<h1', "LS_KEY='masteringStudioV6'"]) assert.ok(h.includes(t), t)
   assert.deepEqual(T.PRESETS.map(p => p.id), ['clean', 'cdmaster', 'youtube', 'desizzle', 'warm', 'vintage', 'acoustic', 'bassrich', 'vocal', 'bright', 'loud', 'wide'])
 })

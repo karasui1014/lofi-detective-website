@@ -142,6 +142,51 @@
     finish() { const z = new Float32Array(2 * TAPS); this.push(z, z, z.length); return this.tp; }
   }
 
+  /* ───────── 音のかたより・広がり（曲の診断と「好きな曲に近づける」に使う）───────── */
+  const FRAME = 4096;
+  /* 1/3オクターブごとの中心の高さ（Hz）。bands はこの並びで返す */
+  const THIRDS = [25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000];
+  const FFT_COS = new Float64Array(FRAME / 2), FFT_SIN = new Float64Array(FRAME / 2), HANN = new Float64Array(FRAME), REV = new Uint16Array(FRAME);
+  for (let i = 0; i < FRAME / 2; i++) { FFT_COS[i] = Math.cos(2 * Math.PI * i / FRAME); FFT_SIN[i] = -Math.sin(2 * Math.PI * i / FRAME); }
+  for (let i = 0, bits = Math.log2(FRAME); i < FRAME; i++) { HANN[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / FRAME); let r = 0; for (let b = 0; b < bits; b++) if (i >> b & 1) r |= 1 << (bits - 1 - b); REV[i] = r; }
+  function fft(re, im) {
+    for (let size = 2; size <= FRAME; size *= 2) { const h = size / 2, st = FRAME / size;
+      for (let a = 0; a < FRAME; a += size) for (let k = 0; k < h; k++) { const c = FFT_COS[k * st], s = FFT_SIN[k * st], i = a + k, j = i + h, x = re[j] * c - im[j] * s, y = re[j] * s + im[j] * c; re[j] = re[i] - x; im[j] = im[i] - y; re[i] += x; im[i] += y; } }
+  }
+  class SpectrumMeter {
+    constructor(fs, length) {
+      this.fs = fs; this.pow = new Float64Array(FRAME / 2 + 1); this.l = new Float64Array(FRAME); this.r = new Float64Array(FRAME); this.held = 0; this.re = new Float64Array(FRAME); this.im = new Float64Array(FRAME);
+      this.ll = 0; this.rr = 0; this.lr = 0; this.per = Math.max(1, Math.round(fs / FRAME)); this.frames = 0; const n = Math.ceil(length / FRAME / this.per) + 1; this.hi = new Float64Array(n); this.mid = new Float64Array(n);
+      const bin = f => Math.min(FRAME / 2, Math.round(f / fs * FRAME)); this.h0 = bin(5000); this.h1 = bin(12000); this.m0 = bin(300); this.m1 = bin(3000);
+    }
+    push(L, R, n) {
+      let i = 0; while (i < n) { const k = Math.min(n - i, FRAME - this.held); for (let j = 0; j < k; j++) { this.l[this.held + j] = L[i + j]; this.r[this.held + j] = R[i + j]; } this.held += k; i += k; if (this.held === FRAME) this._frame(); }
+    }
+    _frame() {
+      const { l, r, re, im, pow } = this; let ll = 0, rr = 0, lr = 0;
+      for (let i = 0; i < FRAME; i++) { const a = l[i], b = r[i]; ll += a * a; rr += b * b; lr += a * b; const j = REV[i], w = HANN[i]; re[j] = a * w; im[j] = b * w; }
+      this.ll += ll; this.rr += rr; this.lr += lr; fft(re, im); let hi = 0, mid = 0; // 左を実部、右を虚部に入れて、1回で両方を調べる
+      for (let k = 1; k < FRAME / 2; k++) { const m = FRAME - k, p = re[k] * re[k] + im[k] * im[k] + re[m] * re[m] + im[m] * im[m]; pow[k] += p; if (k >= this.h0 && k < this.h1) hi += p; if (k >= this.m0 && k < this.m1) mid += p; }
+      const s = Math.floor(this.frames++ / this.per); this.hi[s] += hi; this.mid[s] += mid; this.held = 0;
+    }
+    result() {
+      if (this.held > FRAME / 4 || !this.frames) { this.l.fill(0, this.held); this.r.fill(0, this.held); this._frame(); }
+      const { pow, fs } = this, hz = fs / FRAME, dens = (a, b) => { const i = Math.max(1, Math.ceil(a / hz)), j = Math.min(FRAME / 2 - 1, Math.floor(b / hz)); let v = 0; for (let k = i; k <= j; k++) v += pow[k]; return j >= i ? v / (j - i + 1) : 0; };
+      const bands = THIRDS.map(f => { const a = f * Math.pow(2, -1 / 6), b = f * Math.pow(2, 1 / 6); if (b > fs * 0.5) return null; const i = a / hz, j = b / hz; let v = 0; // 端の区切りは、かかっている分だけ数える
+        for (let k = Math.max(1, Math.floor(i + 0.5)); k <= Math.min(FRAME / 2 - 1, Math.floor(j + 0.5)); k++) v += pow[k] * Math.max(0, Math.min(j, k + 0.5) - Math.max(i, k - 0.5)); return 10 * Math.log10(v + 1e-12); });
+      // 上の方が切り落とされているか（MP3 などでよく起きる）。1kHz の間に急に小さくなる所を探す
+      let cutHz = 0; const ref = dens(9000, 11000); if (ref > 1e-9) for (let f = 12000; f + 1500 < Math.min(fs / 2 - 300, 20500); f += 250) if (dens(f + 1000, f + 1500) < dens(f - 500, f) / 300 && dens(f + 1000, fs / 2 - 300) < ref / 1e4) { cutHz = f + 500; break; }
+      const m = (this.ll + this.rr + 2 * this.lr) / 4, sd = (this.ll + this.rr - 2 * this.lr) / 4, one = Math.min(this.ll, this.rr) < Math.max(this.ll, this.rr) * 1e-6;
+      // 高い音がまわりより目立つ瞬間（1秒ごと）。静かな所は数えない
+      const nS = Math.ceil(this.frames / this.per); let sh = 0, sm = 0; for (let i = 0; i < nS; i++) { sh += this.hi[i]; sm += this.mid[i]; }
+      let at = -1, best = 0; const avg = sh / (sm + 1e-12); for (let i = 0; i < nS; i++) { if (this.mid[i] + this.hi[i] < (sh + sm) / nS * 0.2) continue; const v = this.hi[i] / (this.mid[i] + sm / nS * 0.05 + 1e-12); if (v > best) { best = v; at = i; } }
+      return { bands, cutHz, sideDb: 10 * Math.log10((sd + 1e-12) / (m + 1e-12)), corr: this.lr / Math.sqrt(this.ll * this.rr + 1e-12), balanceDb: 10 * Math.log10((this.ll + 1e-12) / (this.rr + 1e-12)), oneSided: one,
+        mono: sd <= m * 1e-7, harshAt: at < 0 ? -1 : at * this.per * FRAME / fs, harshOverDb: at < 0 ? 0 : 10 * Math.log10((best + 1e-12) / (avg + 1e-12)) };
+    }
+  }
+  /* いちばん大きく聞こえる3秒間の始まり（サビから聴き比べるため） */
+  function loudestAt(lm) { let s = 0, best = -1, at = 0; for (let h = 0; h < lm.nHops; h++) { s += lm.hopSq[h] - (h >= 30 ? lm.hopSq[h - 30] : 0); if (s > best * 1.0005) { best = s; at = Math.max(0, h - 29); } } return at * 0.1; }
+
   /* ───────── フィルター ───────── */
   /* lowpass/highpass の q は普通の Q（0.7071 で平ら）。WebAudio の同じ名前の部品は dB で渡す決まりなので注意 */
   function biquadCoefs(type, f, fs, q, gainDb) {
@@ -328,16 +373,16 @@
 
   /** 曲を測るだけ（何も変えない） */
   async function analyze(io, { length, fs }) {
-    const lm = new LoudnessMeter(fs, length), tp = new TruePeakMeter(); let first = -1, last = -1; const quiet = dbToGain(-60);
+    const lm = new LoudnessMeter(fs, length), tp = new TruePeakMeter(), sp = new SpectrumMeter(fs, length); let first = -1, last = -1; const quiet = dbToGain(-60);
     for (let s = 0; s < length; s += CHUNK) {
       const n = Math.min(CHUNK, length - s); await step(io, s / length); const [L, R] = await io.read(s, n);
-      lm.push(L, R, n); tp.push(L, R, n);
+      lm.push(L, R, n); tp.push(L, R, n); sp.push(L, R, n);
       if (first < 0) for (let i = 0; i < n; i++) if (Math.abs(L[i]) > quiet || Math.abs(R[i]) > quiet) { first = s + i; break; }
       for (let i = n - 1; i >= 0; i--) if (Math.abs(L[i]) > quiet || Math.abs(R[i]) > quiet) { last = s + i; break; }
     }
     const peak = tp.finish(); if (io.progress) io.progress(1); const lufs = lm.lufs;
     return { lufs, lra: lm.lra, tpDb: gainToDb(peak), spDb: gainToDb(tp.sp), fullScale: tp.over, silent: lufs <= -69.9 || first < 0,
-      headSec: first < 0 ? length / fs : first / fs, tailSec: last < 0 ? length / fs : (length - 1 - last) / fs, seconds: length / fs };
+      headSec: first < 0 ? length / fs : first / fs, tailSec: last < 0 ? length / fs : (length - 1 - last) / fs, seconds: length / fs, ...sp.result(), loudAt: loudestAt(lm) };
   }
 
   /**
@@ -365,9 +410,9 @@
       for (const st of stages) st.run(L, R, n);
       for (let i = Math.max(0, lat - s); i < n; i++) { const o = s + i - lat; pre[0][o] = L[i]; pre[1][o] = R[i]; }
     }
-    const lm = new LoudnessMeter(fs, length);
+    const lm = new LoudnessMeter(fs, length), sp = new SpectrumMeter(fs, length);
     for (let s = 0; s < length; s += CHUNK) {
-      await step(io, 0.6 + s / length * 0.1); const n = Math.min(CHUNK, length - s), a = pre[0].subarray(s, s + n), b = pre[1].subarray(s, s + n); lm.push(a, b, n, energy);
+      await step(io, 0.6 + s / length * 0.1); const n = Math.min(CHUNK, length - s), a = pre[0].subarray(s, s + n), b = pre[1].subarray(s, s + n); lm.push(a, b, n, energy); sp.push(a, b, n);
       for (let i = 0; i < n; i++) { const x = Math.max(Math.abs(a[i]), Math.abs(b[i])), k = (s + i) / BLOCK | 0; if (x > peaks[k]) peaks[k] = x; }
     }
     const preLufs = lm.lufs; let targetNow = P.lufs, ceilDb = P.ceilingDb - E.tpMarginDb - 0.05;
@@ -413,7 +458,7 @@
     let deep = 1; for (let b = 0; b < nB; b++) if (gains[b] < deep) deep = gains[b];
     const sorted = Float32Array.from(gains).sort(), p95 = sorted[Math.floor(nB * 0.05)];
     if (io.progress) io.progress(1);
-    return { ...res, target: P.lufs, ceilingDb: P.ceilingDb, reached: Math.abs(res.lufs - P.lufs) <= 0.3, silent: false, passes,
+    return { ...res, target: P.lufs, ceilingDb: P.ceilingDb, reached: Math.abs(res.lufs - P.lufs) <= 0.3, silent: false, passes, bands: sp.result().bands,
       limitDb: -gainToDb(p95), limitMaxDb: -gainToDb(deep),
       tame: tamers.map(t => ({ key: t.t.key || 'harsh', f: t.t.f, maxDb: t.maxDb, share: t.blocks ? t.active / t.blocks : 0 })) };
   }
@@ -469,7 +514,7 @@
     const t = Math.min(origLufs, masterLufs); return { original: t - origLufs, master: t - masterLufs };
   }
 
-  const api = { BLOCK, CHUNK, Cancelled, LoudnessMeter, TruePeakMeter, Tamer, Saturator, SAT_DELAY, biquadCoefs, responseDb, styleResponseDb, limiterGains, analyze, master, wavHeader, makeDither, encodePcm, sniffSampleRate, matchGainsDb, dbToGain, gainToDb };
+  const api = { BLOCK, CHUNK, THIRDS, SpectrumMeter, Cancelled, LoudnessMeter, TruePeakMeter, Tamer, Saturator, SAT_DELAY, biquadCoefs, responseDb, styleResponseDb, limiterGains, analyze, master, wavHeader, makeDither, encodePcm, sniffSampleRate, matchGainsDb, dbToGain, gainToDb };
   root.MASTER_DSP = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
