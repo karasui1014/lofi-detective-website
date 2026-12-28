@@ -124,9 +124,10 @@
         tame: p.tame.map(t => ({ ...t, max: c[t.key] })),
         lowpass: c.lowpass ? { f: c.lowpass } : null };
     }
+    /* 0% は、音色の部品を1つも通さない（低音を真ん中にまとめる処理も、かかり具合に合わせて弱める） */
     return { ...p,
-      highpass: p.highpass ? { f: lerp(20, p.highpass.f, k) } : null,
-      lowpass: p.lowpass ? { f: lerp(20000, p.lowpass.f, k) } : null,
+      highpass: k && p.highpass ? { f: lerp(20, p.highpass.f, k) } : null,
+      lowpass: k && p.lowpass ? { f: lerp(20000, p.lowpass.f, k) } : null,
       lowShelf: { ...p.lowShelf, gain: p.lowShelf.gain * k },
       lowMid: { ...p.lowMid, gain: p.lowMid.gain * k },
       presence: { ...p.presence, gain: p.presence.gain * k },
@@ -135,6 +136,7 @@
       drive: p.drive * k,
       comp: { ...p.comp, ratio: lerp(1, p.comp.ratio, k) },
       width: 1 + (p.width - 1) * k,
+      bassMonoHz: k && p.bassMonoHz ? lerp(20, p.bassMonoHz, k) : 0,
       lufs: lerp(ENGINE.neutralLufs, p.lufs, k),
       releaseMs: p.releaseMs || ENGINE.releaseMs,
       limitMaxDb: p.limitMaxDb || ENGINE.limitMaxDb };

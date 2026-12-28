@@ -12,6 +12,7 @@ const bands = (add = () => 0) => D.THIRDS.map(f => 40 + guide(f) + add(f))
 const song = (o = {}) => ({ lufs: -12, lra: 6, tpDb: -0.5, spDb: -0.6, fullScale: 0, silent: false, headSec: 0.1, tailSec: 1, seconds: 200, bands: bands(), cutHz: 0, sideDb: -9, corr: 0.7, balanceDb: 0.1, oneSided: false, mono: false, harshAt: 60, harshOverDb: 5, loudAt: 90, ...o })
 const item = (s, k, place = yt, more = {}) => A.diagnose(s, { place, fileName: 'a.wav', srcRate: 48000, ...more }).items.find(i => i.key === k)
 
+const KNOBS = [['lowshelf', 80, 0.7], ['peaking', 250, 1], ['peaking', 500, 1], ['peaking', 1000, 1], ['peaking', 2000, 1.4], ['peaking', 3000, 1.6], ['peaking', 4000, 1.6], ['peaking', 8000, 1.1], ['highshelf', 12000, 0.7]].map(([type, f, q]) => ({ type, f, q }))
 test('診断：ふつうの曲では「気になる」を出さない', () => {
   const g = A.diagnose(song(), { place: yt, fileName: 'a.wav', srcRate: 48000 }); assert.equal(g.items.filter(i => i.state === 'care').length, 0); assert.match(g.headline, /見つかりませんでした/); assert.equal(A.recommend(song()).id, 'clean')
 })
@@ -38,9 +39,9 @@ test('診断の文に、こわれた値や英語の内部名が出ない', () =>
     assert.doesNotMatch(all, /undefined|NaN|null|Infinity|desizzle|--|の の| の。/); assert.ok(T.PRESETS.some(p => p.id === r.id))
   }
 })
-test('出す場所：公式の数字は Spotify だけ。ほかは「公式の目標値は出ていません」か、目安と書く', () => {
+test('出す場所：公式の数字は Spotify だけ。ほかは「公式の目標値は見つかっていません」か、目安と書く', () => {
   assert.deepEqual(P.PLACES.filter(p => p.official).map(p => p.id), ['spotify'])
-  for (const id of ['youtube', 'apple']) assert.match(P.byId(id).lead, /公式の目標値は出ていません.*目安/)
+  for (const id of ['youtube', 'apple']) assert.match(P.byId(id).lead, /公式の目標値は見つかっていません.*目安/)
   assert.equal(P.byId('youtube').rate, 48000); assert.equal(P.byId('mv').rate, 48000); assert.match(P.checkedAt, /^\d{4}-\d\d-\d\d$/)
   for (const p of P.PLACES) { assert.ok(p.id === 'style' || p.id === 'self' || p.sources.length, p.id); assert.ok(p.id === 'style' || p.use); for (const x of p.sources) assert.match(x.u, /^https:\/\//); if (p.lufs > -14 && p.id === 'spotify') assert.ok(p.ceilingDb <= -2) }
 })
@@ -57,10 +58,47 @@ test('仕上がりの確認：届かない・kHz が違う・長すぎるを、�
   assert.equal(c({ rate: 44100 }).state, 'care'); assert.match(c({ rate: 44100 }).verdict, /kHzが、おすすめと違います/)
   assert.equal(c({ place: P.byId('distro'), seconds: 700 }).state, 'care'); assert.equal(c({ place: P.byId('spotify'), rate: 44100 }).state, 'ok')
 })
-test('仕上げたあとも高い音が多いときは、次に試すことを1つ言う', () => {
-  const r = { bands: bands(f => (f >= 5000 && f <= 10000 ? 9 : 0)) }
-  assert.match(A.nextStep(r, { styleId: 'clean' }), /「AI曲クリーン」も/); assert.match(A.nextStep(r, { styleId: 'desizzle', cleanLevel: 'soft' }), /「ふつう」/); assert.match(A.nextStep(r, { styleId: 'desizzle', cleanLevel: 'normal' }), /「強め」/); assert.match(A.nextStep(r, { styleId: 'desizzle', cleanLevel: 'strong' }), /8k/)
-  assert.equal(A.nextStep({ bands: bands() }, { styleId: 'clean' }), ''); assert.equal(A.nextStep({ silent: true }, {}), '')
+test('仕上げたあとも多いときは、試すと1dB以上変わるものだけを、1つ言う', () => {
+  const hiB = d => bands(f => (f >= 5000 && f <= 10000 ? d : 0)), mudB = d => bands(f => (f >= 160 && f < 400 ? d : 0)), n = (r, o, orig) => A.nextStep({ bands: r }, o, orig), des = (cleanLevel, more = {}) => ({ styleId: 'desizzle', cleanLevel, ...more })
+  assert.match(n(hiB(10), { styleId: 'clean' }, hiB(9)), /まだ目安より.*「AI曲クリーン」も/)
+  assert.match(n(hiB(8), des('soft'), hiB(10)), /「ふつう」/); assert.match(n(hiB(9.5), des('soft'), hiB(10)), /8k.*下げて/) // 弱めが効いていない曲は、段階を上げてもほとんど変わらない
+  for (const lv of ['normal', 'strong']) assert.match(n(hiB(8), des(lv), hiB(12)), /8k/)
+  assert.match(n(hiB(10), des('soft', { amount: 30 }), hiB(10)), /「かかり具合」/)
+  for (const o of [{ styleId: 'clean' }, des('soft'), des('normal'), des('strong')]) { const t = n(mudB(7), o, mudB(8)); assert.match(t, /250（厚み・こもり）を、2〜3dB 下げて/); assert.doesNotMatch(t, /強め|ふつう/) } // こもりは、段階を上げても0.2dBしか変わらない
+  assert.match(n(mudB(7), des('soft', { eq: [{ label: '250', gain: -3 }] }), mudB(8)), /もう 3dB 下げてあります/) // 同じ助言をくり返さない
+  const up = n(hiB(9), { styleId: 'clean', eq: [{ label: '8k', gain: 4 }] }, bands()); assert.match(up, /4dB 上げている分/); assert.doesNotMatch(up, /まだ/) // 自分で上げた分を「まだ多い」と言わない
+  assert.equal(n(bands(), { styleId: 'clean' }, bands()), ''); assert.equal(A.nextStep({ silent: true }, {}, bands()), '')
+})
+test('仕上がりのかたより：元の曲と同じ物差しで比べる（多く減らしたほうが、必ず多く減って見える）', () => {
+  // ほかの帯域も一緒に動いて、基準（中央値）が入れかわる例。別々に決めると順番が逆になっていた
+  const orig = bands(f => (f <= 125 ? -4 : f >= 160 && f < 400 ? 4 : f >= 2500 && f <= 4000 ? -3 : 0)), A1 = orig.map((v, i) => v - (D.THIRDS[i] >= 160 && D.THIRDS[i] < 400 ? 0.3 : 0)), B1 = orig.map((v, i) => v - (D.THIRDS[i] >= 160 && D.THIRDS[i] < 400 ? 1 : 0) + (D.THIRDS[i] >= 5000 && D.THIRDS[i] <= 10000 ? -2 : 0))
+  const mud = b => A.balance(b, orig).find(z => z.key === 'mud').dev, o = A.balance(orig).find(z => z.key === 'mud').dev
+  assert.ok(Math.abs(mud(A1) - (o - 0.3)) < 0.1 && Math.abs(mud(B1) - (o - 1)) < 0.1, `${o} ${mud(A1)} ${mud(B1)}`); assert.ok(Math.abs(A.changeOf('mud', orig, B1) + 1) < 0.1)
+  assert.equal(A.changeOf('mud', orig, orig.map(() => null)), null)
+})
+test('診断の見出し：「整えた・抑えた」は、測った結果を見てからだけ言う', () => {
+  const mudO = bands(f => (f >= 160 && f < 400 ? 7 : 0)), less = d => mudO.map((v, i) => v - (D.THIRDS[i] >= 160 && D.THIRDS[i] < 400 ? d : 0)), s = song({ bands: mudO, tpDb: 0.4 })
+  const g = (d, styleId, styleName, o = {}) => A.diagnose(s, { place: yt, fileName: 'a.wav', srcRate: 48000, done: d === null ? null : { r: res({ bands: less(d), ...o }), styleId, styleName } })
+  assert.match(g(null).headline, /仕上がるとここに出ます/); assert.doesNotMatch(g(null).headline, /整えます|整えました|抑え/)
+  const flat = g(0.2, 'clean', 'クリーン'); assert.match(flat.headline, /音の山は、仕上げで整えました。低い音は、いまのスタイル（クリーン）では、ほとんど減っていません。おすすめの「AI曲クリーン」/); assert.match(flat.items.find(i => i.key === 'low').after, /ほとんど変わっていません/)
+  const cut = g(1.2, 'desizzle', 'AI曲クリーン（弱め）'); assert.match(cut.headline, /低い音は、仕上げで少し抑えました/); assert.match(cut.items.find(i => i.key === 'low').after, /1\.2dB 減っています/)
+  assert.match(g(-1, 'desizzle', 'AI曲クリーン（弱め）').headline, /ほとんど減っていません。$/); assert.match(g(-1, 'clean', 'クリーン').items.find(i => i.key === 'low').after, /増えています/)
+  const loud = A.diagnose(song({ lufs: -30, tpDb: -3 }), { place: yt, done: { r: res({ bands: bands(), reached: false }), styleId: 'clean', styleName: 'クリーン' } }); assert.doesNotMatch(loud.headline, /音量は、仕上げで整えました/)
+})
+test('次の曲へ：お手本に合わせた調整は外し、手で動かした分は残して知らせる', () => {
+  const z = KNOBS.map(() => 0), hand = [2, 0, 0, 0, 0, 0, 0, -1.5, 0], ref = [1, -4, -1, 0.5, 1, 0, 4, 4, 4], knobs = ['LOW', '250', '500', '1k', '2k', '3k', '4k', '8k', 'HIGH'].map(label => ({ label }))
+  const a = A.carryEq({ gains: ref, before: z, knobs }); assert.deepEqual(a.gains, z); assert.deepEqual(a.dropped, ref); assert.equal(a.kept, false); assert.match(a.text, /お手本に合わせた調整は、外しました/)
+  const b = A.carryEq({ gains: ref, before: hand, knobs }); assert.deepEqual(b.gains, hand); assert.match(b.text, /外しました.*残っていて、この曲にも効いています（LOW \+2dB、8k -1\.5dB）/)
+  const c = A.carryEq({ gains: hand, before: null, knobs }); assert.deepEqual(c.gains, hand); assert.equal(c.dropped, null); assert.match(c.text, /残っていて/)
+  assert.equal(A.carryEq({ gains: z, before: null, knobs }).text, ''); assert.equal(A.carryEq({ gains: z, before: z, knobs }).text, '')
+})
+test('bit：配信代行は 16bit が既定。24bit のまま「すべて収まりました」と言わない', () => {
+  const p = P.byId('distro'), c = bit => A.checkResult({ place: p, r: res(), rate: 48000, bit, seconds: 200 }); assert.equal(p.bit, 16); assert.equal(c(16).state, 'ok')
+  assert.equal(c(24).state, 'care'); assert.doesNotMatch(c(24).verdict, /すべて収まりました/); const row = c(24).rows.find(r => r.label === 'bit'); assert.equal(row.fixBit, 16); assert.match(row.note, /ハイレゾ/)
+  for (const id of ['spotify', 'apple']) assert.match(A.checkResult({ place: P.byId(id), r: res(), rate: 48000, bit: 24, seconds: 200 }).rows.find(r => r.label === 'bit').note, /16bit/)
+})
+test('無音のメモには、意味のない数字を書かない', () => {
+  const m = A.memo({ song: 'x', date: 'd', place: yt, styleName: 'クリーン', amount: 100, eq: [], orig: song({ silent: true, lufs: -70, tpDb: -180 }), r: res({ silent: true, lufs: -70, tpDb: -180 }), rate: 48000, bit: 24, seconds: 10, file: 'x.wav' }); assert.doesNotMatch(m, /-70|-180/); assert.match(m, /音が入っていない/)
 })
 test('前後の無音を短くする範囲', () => {
   assert.deepEqual(A.trimRange({ headSec: 0.2, tailSec: 2 }, FS * 60, FS), { start: 0, end: FS * 60 })
@@ -75,7 +113,6 @@ test('仕上がりメモ：元 → 仕上がり・スタイル・出す場所・
   const m = A.memo({ song: '灯り', date: '2026年12月28日', place: yt, styleName: 'AI曲クリーン', cleanLabel: '弱め', amount: 80, eq: [{ label: '8k', gain: -2 }, { label: '1k', gain: 0 }], orig: song(), r: res(), rate: 48000, bit: 24, seconds: 200, file: 'a.wav', trimmed: false })
   for (const t of ['曲：灯り', '出す場所：YouTube', 'AI曲クリーン（弱め）・かかり具合 80%', '8k -2dB', '-12.0 → -14.0 LUFS', '-0.5 → -1.2 dBTP', '48kHz・24bit', '申告は、別に必要']) assert.ok(m.includes(t), t); assert.ok(!m.includes('1k 0'))
 })
-const KNOBS = [['lowshelf', 80, 0.7], ['peaking', 250, 1], ['peaking', 500, 1], ['peaking', 1000, 1], ['peaking', 2000, 1.4], ['peaking', 3000, 1.6], ['peaking', 4000, 1.6], ['peaking', 8000, 1.1], ['highshelf', 12000, 0.7]].map(([type, f, q]) => ({ type, f, q }))
 test('好きな曲に近づける：差が縮まり、±4dB を超えず、同じ曲なら動かない', () => {
   const cur = bands(), bright = bands(f => (f > 4000 ? 6 : 0)), m = A.matchEq({ ref: bright, cur, knobs: KNOBS })
   assert.ok(m.gains.every(v => Math.abs(v) <= 4)); assert.ok(m.gains[7] > 1.5 && Math.abs(m.gains[1]) <= 1, String(m.gains)); assert.ok(m.after < m.before * 0.7)

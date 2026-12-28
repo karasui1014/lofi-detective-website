@@ -89,6 +89,12 @@ test('かかり具合0%は -14 LUFS の素通しに近い', async () => {
   const P = T.resolve(T.PRESETS.find(p => p.id === 'loud'), 0, 'soft'); assert.equal(P.lufs, -14); assert.equal(P.width, 1); assert.equal(P.drive, 0)
   assert.ok(D.styleResponseDb(P, [100, 1000, 10000]).every(v => Math.abs(v) < 0.05))
 })
+test('かかり具合0%は、どのスタイルでも低音の左右の広がりまで変えない。100%では真ん中にまとめる', async () => {
+  // 左右で逆向きの 70Hz（左右の差だけの音）と、真ん中の 440Hz
+  const s = make(6, t => { const a = 0.1 * Math.sin(2 * Math.PI * 70 * t), b = 0.1 * Math.sin(2 * Math.PI * 440 * t); return [b + a, b - a] }), wide = o => { const d = o.L.map((v, i) => (v - o.R[i]) / 2), m = o.L.map((v, i) => (v + o.R[i]) / 2); return tone(d, 70, FS, FS, FS * 5) - tone(m, 440, FS, FS, FS * 5) }
+  for (const p of T.PRESETS) for (const clean of p.id === 'desizzle' ? ['soft', 'strong'] : ['soft']) { const z = (await master(s, p.id, { amt: 0, clean })).out; assert.ok(Math.abs(wide(z) - wide(s)) < 0.1, `${p.id} ${wide(z)}`); assert.deepEqual([...D.styleResponseDb(T.resolve(p, 0, clean), [30, 100, 1000, 16000, 19000])], [0, 0, 0, 0, 0]) }
+  const c = T.PRESETS.find(p => p.id === 'clean'); assert.equal(T.resolve(c, 1, 'soft').bassMonoHz, c.bassMonoHz); assert.ok(wide((await master(s, 'clean')).out) < wide(s) - 5)
+})
 test('音量合わせ：大きい方を小さい方へ。上げることはない', () => {
   assert.deepEqual(D.matchGainsDb(-11.5, -14), { original: -2.5, master: 0 }); assert.deepEqual(D.matchGainsDb(-20, -14), { original: 0, master: -6 }); assert.deepEqual(D.matchGainsDb(-70, -14), { original: 0, master: 0 })
 })
@@ -106,5 +112,7 @@ test('画面の約束：版番号がそろい、注意書きと制作者証明�
   const h = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), v = /ASSET_V='([^']+)'/.exec(h)[1]
   for (const f of ['tuning.js', 'dsp.js', 'places.js', 'advice.js']) assert.ok(h.includes(`src="${f}?v=${v}"`), f)
   for (const t of ['※第三者への無断譲渡・公開はNGです', '© karasui1014', "connect-src 'self'", "default-src 'self'", '<h1', "LS_KEY='masteringStudioV6'"]) assert.ok(h.includes(t), t)
+  // 新しい曲・開き直したあとに、お手本の調整が黙って残らないこと。保存の用意中に bit を変えられないこと
+  assert.match(h, /if\(isNew\)\{[^\n]*carryToNewSong\(\)/); assert.match(h, /eq:eqBefore\|\|eqGains/); assert.match(h, /\$\('bitDepth'\)\.disabled=saving/)
   assert.deepEqual(T.PRESETS.map(p => p.id), ['clean', 'cdmaster', 'youtube', 'desizzle', 'warm', 'vintage', 'acoustic', 'bassrich', 'vocal', 'bright', 'loud', 'wide'])
 })

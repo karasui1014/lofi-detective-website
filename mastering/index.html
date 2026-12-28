@@ -292,7 +292,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible,.sel:focus-visible,.c
 .verdict.ok{border-color:rgba(80,250,155,.5);} .verdict.care{border-color:rgba(255,194,77,.55);}
 .checks{list-style:none;margin-top:.5rem;font-size:.83rem;color:var(--text2);}
 .checks li{display:grid;grid-template-columns:1.4rem 4.2rem minmax(0,1fr);gap:.3rem;padding:.3rem 0;line-height:1.6;}
-.checks .y{color:var(--green);font-weight:700;} .checks .n{color:var(--amber);font-weight:700;} .checks b{color:var(--text);font-family:var(--mono);margin-right:.4rem;}
+.checks .btn{grid-column:3;justify-self:start;} .checks .y{color:var(--green);font-weight:700;} .checks .n{color:var(--amber);font-weight:700;} .checks b{color:var(--text);font-family:var(--mono);margin-right:.4rem;}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;} .opts label{font-size:.8rem;color:var(--text2);} .opts .chk{grid-column:1/-1;}
 .fileline{font-size:.83rem;color:var(--text2);line-height:1.7;margin:.4rem 0 .6rem;word-break:break-all;} .fileline b{color:var(--text);}
 #dlBtn{width:100%;min-height:52px;font-size:.98rem;}
@@ -345,6 +345,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible,.sel:focus-visible,.c
   <!-- 曲の診断 -->
   <div class="card nb-cyan" id="diagCard" hidden>
     <div class="card-head"><h2 class="card-title">曲の診断</h2></div>
+    <div class="stale" id="carry" role="status"><span id="carryText"></span><button class="btn" id="carryMain" type="button"></button><button class="btn" id="carryKeep" type="button">このまま使う</button></div>
     <p class="diag-head" id="diagHead"></p>
     <div class="diag-grid" id="diagBody">
       <div><ul class="dlist" id="diagList"></ul><details id="diagMore"><summary id="diagMoreSum"></summary><ul class="dlist" id="diagOk"></ul></details></div>
@@ -460,10 +461,10 @@ button:focus-visible,summary:focus-visible,a:focus-visible,.sel:focus-visible,.c
 
 <!-- ?v= は、直したときに古いファイルと混ざらないための版番号。4つのファイル（と worker.js）を直したら、下の ASSET_V と一緒に上げる -->
 <script src="../shared/ai-facts.js"></script>
-<script src="tuning.js?v=20261228b"></script>
-<script src="dsp.js?v=20261228b"></script>
-<script src="places.js?v=20261228b"></script>
-<script src="advice.js?v=20261228b"></script>
+<script src="tuning.js?v=20261228c"></script>
+<script src="dsp.js?v=20261228c"></script>
+<script src="places.js?v=20261228c"></script>
+<script src="advice.js?v=20261228c"></script>
 <script>
 "use strict";
 /* ════ Mastering Studio v7 ════
@@ -473,7 +474,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible,.sel:focus-visible,.c
    - 音量（LUFS）を目標に合わせ、True Peak を天井以下に収めて書き出す
    - 音量合わせA/B（大きい方を小さい方に合わせて、公平に聴き比べ）
    - 24bit・16bit+ディザ WAV書き出し / L/R メーター＋CLIP表示 / 設定自動保存 */
-const ASSET_V='20261228b';
+const ASSET_V='20261228c';
 const $ = id => document.getElementById(id);
 const dbToGain = db => Math.pow(10, db/20);
 const gainToDb = g => 20*Math.log10(Math.max(g,1e-9));
@@ -496,7 +497,7 @@ let eqGains = BANDS.map(()=>0);
 const {PRESETS, CLEAN_LEVELS}=MASTER_TUNING, A=MASTER_ADVICE;
 /* 仕上げた音は、どの設定・どの曲で作ったかと必ず一緒に持つ（別の音を違う名前で保存しないため） */
 let originalBuf=null, masteredBuf=null, masteredMeta=null, selectedId='clean', cleanLevel=MASTER_TUNING.DEFAULT_CLEAN, intensity=1.0, origStats=null, renderToken=0;
-let srcFile=null, songName='', srcRate=0, busy=null, placeId='youtube', picked=false, recommended=null;
+let srcFile=null, songName='', srcRate=0, busy=null, saving=false, placeId='youtube', picked=false, recommended=null;
 const presetById = id => PRESETS.find(p=>p.id===id);
 const place = () => MASTER_PLACES.byId(placeId);
 /* 出す場所を選んでいるときは、音色はスタイル、音量と天井は出す場所の数字を使う */
@@ -532,8 +533,8 @@ function setBusy(kind,text){ busy=kind; const load=kind==='load', box=load?'load
   $('outCard').classList.toggle('rendering-out',!!kind); syncButtons(); setMini(); }
 let busyText='';
 function setProgress(p){ const load=busy==='load'; $(load?'loadBar':'procBar').style.transform='scaleX('+clamp(p,0,1).toFixed(3)+')'; $(load?'loadText':'procText').textContent=busyText+' '+Math.round(p*100)+'%'; setMini(Math.round(p*100)); }
-function syncButtons(){ const ok=!!masteredBuf&&!busy; $('dlBtn').disabled=!ok; document.querySelectorAll('[data-ab]').forEach(b=>b.disabled=!ok); $('memoCopy').disabled=$('memoSave').disabled=!ok; $('refBtn').disabled=!originalBuf||!!busy; $('refUndo').disabled=!!busy; $('outRate').disabled=busy==='load';
-  $('playerInner').classList.toggle('player-disabled',!originalBuf); $('playerInner').inert=!originalBuf; $('playerPlaceholder').style.display=originalBuf?'none':''; $('outBody').hidden=!originalBuf; $('outNeed').hidden=!!originalBuf; $('diagCard').hidden=!originalBuf; document.body.classList.toggle('has-song',!!originalBuf); }
+function syncButtons(){ const ok=!!masteredBuf&&!busy, quiet=!!origStats&&origStats.silent; $('dlBtn').disabled=!ok||saving; $('bitDepth').disabled=saving; /* 用意している途中で変えると、画面とファイルが食い違うため */ $('trim').disabled=saving||!canTrim(); document.querySelectorAll('#checks .btn,.trimbtn').forEach(b=>b.disabled=saving); document.querySelectorAll('[data-ab]').forEach(b=>b.disabled=!ok); $('memoCopy').disabled=$('memoSave').disabled=!ok; $('refBtn').disabled=!originalBuf||!!busy||quiet; $('refUndo').disabled=!!busy; $('outRate').disabled=busy==='load';
+  $('playerInner').classList.toggle('player-disabled',!originalBuf); $('playerInner').inert=!originalBuf; $('playerPlaceholder').style.display=originalBuf?'none':''; $('outBody').hidden=!originalBuf||quiet; $('outNeed').hidden=!!originalBuf&&!quiet; $('outNeed').textContent=quiet?'音が入っていないようなので、仕上がりの数字と保存は出していません。別のファイルを選んでください。':'曲を入れると、仕上がりの数字と保存ボタンがここに出ます。'; $('diagCard').hidden=!originalBuf; document.body.classList.toggle('has-song',!!originalBuf); }
 /* スマホの下の再生バー。聴き比べの本体が見えているときは、じゃまにならないように隠す */
 let transportSeen=false;
 function setMini(pct){ $('mini').classList.toggle('show',!!originalBuf&&!transportSeen);
@@ -566,11 +567,12 @@ function showStats(){ const s=masteredMeta&&masteredMeta.stats, o=origStats, lon
   $('stMaster').innerHTML=s?lufsHtml(s.lufs):'—'; $('stPeak').innerHTML=s&&!s.silent?unit(A.ceil1(s.tpDb),'dBTP'):'—'; $('stLra').innerHTML=s&&!s.silent&&long?unit(A.r1(s.lra),'LU'):'—';
   const ul=$('resultNote'), ck=$('checks'); ul.textContent=''; ck.textContent='';
   if(s){ const c=A.checkResult({place:MASTER_PLACES.byId(masteredMeta.placeId),r:s,rate:masteredBuf.sampleRate,bit:bitNow(),seconds:outSeconds(),styleName:masteredMeta.styleName}); $('verdict').textContent=c.verdict; $('verdict').className='verdict '+c.state;
-    for(const x of c.rows){ if(x.ok&&(x.label==='音量'||x.label==='音の山')) continue; /* 数字は上の表にある */ const li=document.createElement('li'); li.innerHTML=`<span class="${x.ok?'y':'n'}" aria-label="${x.ok?'合っています':'確かめてください'}">${x.ok?'✓':'△'}</span><span>${x.label}</span><span><b>${x.value}</b>${x.note}</span>`; ck.appendChild(li); }
+    for(const x of c.rows){ if(x.ok&&(x.label==='音量'||x.label==='音の山')) continue; /* 数字は上の表にある */ const li=document.createElement('li'); li.innerHTML=`<span class="${x.ok?'y':'n'}" aria-label="${x.ok?'合っています':'確かめてください'}">${x.ok?'✓':'△'}</span><span>${x.label}</span><span><b>${x.value}</b>${x.note}</span>`; if(x.fixBit){ const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent=x.fixBit+'bit にする'; b.disabled=saving; b.addEventListener('click',()=>{ $('bitDepth').value=String(x.fixBit); outChanged(); toast(x.fixBit+'bit にしました'); }); li.appendChild(b); } ck.appendChild(li); }
     for(const [cl,t] of A.resultNotes(s)){ if(cl==='warn') continue; /* 目標に届かない理由は、上の結論で言っている */ const e=document.createElement('li'); e.className=cl; e.textContent=t; ul.appendChild(e); }
-    const nx=A.nextStep(s,masteredMeta); if(nx){ const e=document.createElement('li'); e.className='warn'; e.textContent=nx; ul.appendChild(e); } }
+    const on=A.eqList(masteredMeta.eq.map(e=>e.gain),BANDS); if(on){ const e=document.createElement('li'); e.textContent=`「もっと細かく整える」の調整も入っています（${on}）。`; ul.appendChild(e); }
+    const nx=A.nextStep(s,masteredMeta,origStats.bands); if(nx){ const e=document.createElement('li'); e.className='warn'; e.textContent=nx; ul.appendChild(e); } }
   else{ $('verdict').textContent='まだ仕上げていません。'; $('verdict').className='verdict'; }
-  drawBalance(); showFile(); modeNote(); setMini(); }
+  showDiag(); showFile(); modeNote(); setMini(); }
 
 /* ── 保存するファイルの形 ── */
 const bitNow=()=>parseInt($('bitDepth').value,10)===16?16:24;
@@ -579,7 +581,7 @@ const outRange=()=>canTrim()&&$('trim').checked?A.trimRange(origStats,originalBu
 const outSeconds=()=>{ const x=outRange(); return originalBuf?(x.end-x.start)/originalBuf.sampleRate:0; };
 const outName=()=>A.fileName({song:masteredMeta.song,styleId:masteredMeta.styleId,placeId:masteredMeta.placeId,rate:masteredBuf.sampleRate,bit:bitNow()});
 const coarse=()=>window.matchMedia('(pointer:coarse)').matches;
-function showFile(){ const can=canTrim(), pl=place(); $('trim').disabled=!can; if(!can) $('trim').checked=false;
+function showFile(){ const can=canTrim(), pl=place(); $('trim').disabled=!can||saving; if(!can) $('trim').checked=false;
   $('trimText').textContent=!can?'前後の無音は短いので、切る所はありません':`前後の長い無音を短くする（${A.mmss(originalBuf.duration)} → ${A.mmss((()=>{const t=A.trimRange(origStats,originalBuf.length,originalBuf.sampleRate);return (t.end-t.start)/originalBuf.sampleRate;})())}）${pl.keepLength?'。MVの映像とはずれます':''}`;
   if(!masteredBuf||!masteredMeta||!masteredMeta.stats){ $('fileLine').textContent=''; $('memo').textContent=''; return; }
   const x=outRange(), bytes=A.wavBytes(x.end-x.start,bitNow()), big=coarse()&&bytes>8e7;
@@ -591,17 +593,20 @@ function memoText(){ const d=new Date(); return A.memo({song:masteredMeta.song,d
 const MARK={care:'気になる',info:'お知らせ',ok:'よい'};
 function diagRow(i){ const li=document.createElement('li'); li.innerHTML=`<span class="mk ${i.state}">${MARK[i.state]}</span><div class="tt"></div><div class="vv"></div>`; const tt=li.querySelector('.tt'), vv=li.querySelector('.vv'); tt.textContent=i.title; const sh=document.createElement('span'); sh.textContent=i.short; tt.appendChild(sh);
   if(i.value){ const v=document.createElement('span'); v.textContent=i.value; vv.appendChild(v); } if(i.term) vv.appendChild(termButton(i.term,i.title));
-  const p=document.createElement('p'); p.textContent=i.text; li.appendChild(p);
-  if(i.at!==undefined) li.appendChild(jumpButton(`いちばん目立つ所を聴く（${fmtTime(i.at)}〜）`,i.at));
-  if(i.trim&&!place().keepLength&&canTrim()){ const b=document.createElement('button'); b.type='button'; b.className='btn'; const set=()=>{ b.textContent=$('trim').checked?'短くして保存します（やめる）':'保存するときに短くする'; }; set(); b.addEventListener('click',()=>{ $('trim').checked=!$('trim').checked; set(); trimChanged(); }); li.appendChild(b); }
+  const p=document.createElement('p'); p.textContent=i.text+(i.after||''); li.appendChild(p);
+  if(i.at!==undefined) li.appendChild(jumpButton(`元の曲で、いちばん目立つ所を聴く（${fmtTime(i.at)}〜）`,i.at,true));
+  if(i.trim&&!place().keepLength&&canTrim()){ const b=document.createElement('button'); b.type='button'; b.className='btn trimbtn'; b.disabled=saving; const set=()=>{ b.textContent=$('trim').checked?'短くして保存します（やめる）':'保存するときに短くする'; }; set(); b.addEventListener('click',()=>{ $('trim').checked=!$('trim').checked; set(); trimChanged(); }); li.appendChild(b); }
   return li; }
-function jumpButton(text,sec){ const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent='▶ '+text; b.addEventListener('click',()=>{ goTo(Math.max(0,sec-1)); if(!player.playing){ player.play(); updateTransport(); } }); return b; }
-function showDiag(){ if(!origStats) return; const g=A.diagnose(origStats,{place:place(),fileName:srcFile?srcFile.name:'',srcRate}); $('diagHead').textContent=g.headline; $('diagBody').hidden=!!g.silent;
+function jumpButton(text,sec,orig){ const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent='▶ '+text; b.addEventListener('click',()=>{ if(orig&&abMode!=='original'){ abMode='original'; showBuffer(); } goTo(Math.max(0,sec-1)); if(!player.playing){ player.play(); updateTransport(); } if(orig) toast('原音を鳴らしています。「マスター後」に切り替えると比べられます'); }); return b; }
+function showDiag(){ if(!origStats) return; const m=masteredMeta, card=$('diagCard'), was=card.offsetHeight, g=A.diagnose(origStats,{place:place(),fileName:srcFile?srcFile.name:'',srcRate,done:m&&{r:m.stats,styleId:m.styleId,styleName:styleLabel(m)}}); $('diagHead').textContent=g.headline; $('diagBody').hidden=!!g.silent;
   const main=$('diagList'), ok=$('diagOk'); main.textContent=''; ok.textContent=''; const order={care:0,info:1,ok:2}; let n=0;
   for(const i of [...g.items].sort((a,b)=>order[a.state]-order[b.state])){ if(i.state==='care') main.appendChild(diagRow(i)); else{ ok.appendChild(diagRow(i)); n++; } } /* まず気になる所だけ。残りはたたむ（PC は広いので開いておく） */
   $('diagMore').hidden=!n; $('diagMoreSum').textContent=`${g.items.length>n?'ほかに':''}分かったことを見る（${n}）`; drawBalance();
-  const j=$('jumps'); j.textContent=''; if(!origStats.silent&&origStats.seconds>20) j.appendChild(jumpButton(`いちばん大きい所から（${fmtTime(origStats.loudAt)}〜）`,origStats.loudAt+1)); }
-function drawBalance(){ const h=$('balRows'); h.textContent=''; const a=origStats&&A.balance(origStats.bands), b=masteredMeta&&masteredMeta.stats&&!busy?A.balance(masteredMeta.stats.bands):null; $('balBox').hidden=!a; $('legAfter').hidden=!b; if(!a) return;
+  const j=$('jumps'); j.textContent=''; if(!origStats.silent&&origStats.seconds>20) j.appendChild(jumpButton(`いちばん大きい所から（${fmtTime(origStats.loudAt)}〜）`,origStats.loudAt+1));
+  /* Safari は、上の文が伸び縮みすると見ている所がずれるので、その分だけ戻す（Chrome は自分で直す） */
+  const d=card.offsetHeight-was; if(d&&was&&card.getBoundingClientRect().bottom<0&&!CSS.supports('overflow-anchor','auto')) window.scrollBy({top:d,behavior:'instant'}); }
+const styleLabel=m=>m.styleName+(m.cleanLabel?`（${m.cleanLabel}）`:'')+(m.amount<100?`・かかり具合 ${m.amount}%`:'');
+function drawBalance(){ const h=$('balRows'); h.textContent=''; const a=origStats&&A.balance(origStats.bands), b=masteredMeta&&masteredMeta.stats&&!busy?A.balance(masteredMeta.stats.bands,origStats.bands):null; $('balBox').hidden=!a; $('legAfter').hidden=!b; if(!a) return;
   const pos=v=>clamp(50+v/15*50,3,97); a.forEach((z,i)=>{ if(z.dev===null) return; const row=document.createElement('div'); row.className='bal-row'; const l=document.createElement('span'); l.textContent=z.name; const t=document.createElement('div'); t.className='bal-track'; t.setAttribute('role','img'); const say=v=>v>z.width?'目安より多め':v<-z.width?'目安より少なめ':'目安の幅'; t.setAttribute('aria-label',`元の曲は${say(z.dev)}${b&&b[i].dev!==null?`、仕上がりは${say(b[i].dev)}`:''}`);
     const zn=document.createElement('i'); zn.className='zone'; zn.style.left=pos(-z.width)+'%'; zn.style.right=(100-pos(z.width))+'%'; t.appendChild(zn); const dot=(v,c)=>{ const d=document.createElement('i'); d.className='dot'+c; d.style.left=pos(v)+'%'; t.appendChild(d); }; dot(z.dev,''); if(b&&b[i].dev!==null) dot(b[i].dev,' aft'); row.append(l,t); h.appendChild(row); }); }
 
@@ -762,12 +767,20 @@ function buildEqBands(){
   BANDS.forEach((b,i)=>{ const col=document.createElement('div'); col.className='eq-band'; col.style.setProperty('--c',b.color); col.style.borderColor=b.color+'44';
     col.innerHTML=`<span class="gv" id="gv${i}" style="color:${b.color}">${gvText(eqGains[i])}</span><span class="slot"><input type="range" class="eq-vert" id="eq${i}" min="-12" max="12" step="0.5" value="${eqGains[i]}" aria-label="${b.label}（${b.desc}）"></span><span class="fl" style="color:${b.color}">${b.label}</span><span class="fd">${b.desc}</span>`;
     wrap.appendChild(col); });
-  BANDS.forEach((b,i)=>{ const sl=$('eq'+i); sl.addEventListener('input',()=>{ eqGains[i]=parseFloat(sl.value); $('gv'+i).textContent=gvText(eqGains[i]); eqState(); manDirty=true; drawEqCurve(); scheduleEqRender(); saveSettings(); }); });
+  BANDS.forEach((b,i)=>{ const sl=$('eq'+i); sl.addEventListener('input',()=>{ hideCarry(); eqGains[i]=parseFloat(sl.value); $('gv'+i).textContent=gvText(eqGains[i]); eqState(); manDirty=true; drawEqCurve(); scheduleEqRender(); saveSettings(); }); });
 }
 let eqTimer=null;
 function scheduleEqRender(){ if(!originalBuf) return; clearTimeout(eqTimer); eqTimer=setTimeout(()=>renderMaster(),140); }
-function setEq(g){ eqGains=g.slice(); BANDS.forEach((b,i)=>{ $('eq'+i).value=eqGains[i]; $('gv'+i).textContent=gvText(eqGains[i]); }); eqState(); manDirty=true; drawEqCurve(); saveSettings(); }
-function resetEq(){ if(eqGains.every(v=>!v)){ toast('もう、すべて 0 です'); return; } clearTimeout(eqTimer); setEq(BANDS.map(()=>0)); if(originalBuf) renderMaster(); }
+function setEq(g){ hideCarry(); eqGains=g.slice(); BANDS.forEach((b,i)=>{ $('eq'+i).value=eqGains[i]; $('gv'+i).textContent=gvText(eqGains[i]); }); eqState(); manDirty=true; drawEqCurve(); saveSettings(); }
+function resetEq(){ if(eqGains.every(v=>!v)){ toast('もう、すべて 0 です'); return; } clearTimeout(eqTimer); eqBefore=null; $('refUndo').hidden=true; $('refNote').textContent=''; setEq(BANDS.map(()=>0)); if(originalBuf) renderMaster(); }
+
+/* 次の曲を入れたとき、前の曲の調整をどうしたかを、診断のいちばん上（保存より前）で知らせる。黙って別の曲の音を変えないため */
+let carried=null;
+function hideCarry(){ carried=null; $('carry').classList.remove('show'); }
+function carryToNewSong(){ clearTimeout(eqTimer); const c=A.carryEq({gains:eqGains,before:eqBefore,knobs:BANDS}); eqBefore=null; $('refUndo').hidden=true; $('refNote').textContent=''; setEq(c.gains); if(!c.text||origStats.silent) return;
+  carried=c; $('carryText').textContent=c.text; $('carryMain').textContent=c.dropped?'同じ調整をこの曲にも使う':'調整を 0 に戻す'; $('carryKeep').hidden=!c.kept; $('carry').classList.add('show'); }
+function carryMain(){ const c=carried; if(!c) return; if(!c.dropped){ resetEq(); toast('調整をすべて 0 に戻しました'); return; }
+  eqBefore=c.gains.slice(); setEq(c.dropped); $('refUndo').hidden=false; $('refNote').textContent='前の曲と同じ調整を使っています。この曲だけに効き、次の曲では外れます。'; toast('前の曲と同じ調整にしました'); renderMaster(); }
 
 /* 好きな曲のバランスに近づける。お手本は測るだけで、どこにも残さない */
 let eqBefore=null;
@@ -778,8 +791,8 @@ async function matchRef(file){ if(!originalBuf||busy) return; if(file.size>250*1
     const m=st.silent||st.seconds<5?null:A.matchEq({ref:st.bands,cur:origStats.bands,refCutHz:st.cutHz,styleDb:MASTER_DSP.styleResponseDb(currentP(),MASTER_DSP.THIRDS,48000),knobs:BANDS});
     if(!m){ note.textContent='お手本の曲が短すぎるか、音が入っていないため、比べられませんでした。イコライザーは変えていません。'; showStale(); return; }
     const moved=BANDS.map((b,i)=>[b,m.gains[i]]).filter(x=>x[1]); if(!moved.length){ note.textContent=`「${file.name}」と、もう近いバランスです。イコライザーは変えていません。`; showStale(); return; }
-    eqBefore=eqGains.slice(); setEq(m.gains); $('refUndo').hidden=false; const near=m.after<m.before*0.8?'':'編成がかなり違うようで、あまり近づきませんでした。';
-    note.textContent=`「${file.name}」に寄せました：${moved.map(([b,v])=>`${b.label}（${b.desc}）${gvText(v)}`).join('、')}。${near}差の7割ほどを、最大4dBまで動かしています。聴いて不自然なら、つまみを 0 に近づけてください。`; await renderMaster();
+    eqBefore=eqBefore||eqGains.slice(); /* 続けて別のお手本を選んでも、最初の値に戻せるように */ setEq(m.gains); $('refUndo').hidden=false; const near=m.after<m.before*0.8?'':'編成がかなり違うようで、あまり近づきませんでした。';
+    note.textContent=`「${file.name}」に寄せました：${moved.map(([b,v])=>`${b.label}（${b.desc}）${gvText(v)}`).join('、')}。${near}差の7割ほどを、最大4dBまで動かしています。聴いて不自然なら、つまみを 0 に近づけてください。この調整はこの曲だけのもので、次の曲では外れます。`; await renderMaster();
   }catch(e){ if(token!==renderToken){ note.textContent=''; return; } setBusy(null); const stopped=e&&e.name==='Cancelled'; if(!stopped) console.error(e); note.textContent=stopped?'お手本を調べるのをやめました。イコライザーは変えていません。':'このファイルは読み込めませんでした。イコライザーは変えていません。'; showStale(); } }
 
 function fmtTime(s){ s=Math.max(0,s|0); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
@@ -789,7 +802,7 @@ function goTo(sec){ player.seek(clamp(sec,0,Math.max(0,player.duration-0.05))); 
 
 /* 設定の自動保存・復元 */
 const LS_KEY='masteringStudioV6';
-function saveSettings(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({v:1, style:selectedId, intensity:Math.round(intensity*100), eq:eqGains, clean:cleanLevel, dest:placeId, picked, rate:$('outRate').value, bit:bitNow()})); }catch(e){} }
+function saveSettings(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({v:1, style:selectedId, intensity:Math.round(intensity*100), eq:eqBefore||eqGains, /* お手本に合わせた値はその曲だけのものなので、残さない */ clean:cleanLevel, dest:placeId, picked, rate:$('outRate').value, bit:bitNow()})); }catch(e){} }
 let savedRate=null, savedBit=null;
 function loadSettings(){ try{ const o=JSON.parse(localStorage.getItem(LS_KEY)||'null'); if(!o||o.v!==1) return;
     if(typeof o.style==='string'&&presetById(o.style)){ selectedId=o.style; picked=o.picked!==false; }
@@ -834,10 +847,10 @@ async function loadSong(file,isNew){
     const stats=await engine.run('analyze',{length:d.buf.length,fs:d.buf.sampleRate},d.buf,null,p=>{ if(myToken===renderToken) setProgress(p); }); if(myToken!==renderToken) return;
     const wasAt=isNew?0:player.currentOffset(); if(!isNew) player.pause();
     originalBuf=d.buf; origStats=stats; srcFile=file; srcRate=d.native; songName=file.name.replace(/\.[^.]+$/,'').trim()||'master'; masteredBuf=null; masteredMeta=null; player.offset=wasAt; rateSel=usedSel;
-    if(isNew){ $('trim').checked=false; eqBefore=null; $('refUndo').hidden=true; $('refNote').textContent=''; recommended=A.recommend(stats); /* まだ自分で選んでいない人には、おすすめで仕上げてみせる */ if(recommended&&!picked){ selectedId=recommended.id; if(recommended.clean) cleanLevel=recommended.clean; updateStyleCurve(false); } }
+    if(isNew){ $('trim').checked=false; carryToNewSong(); recommended=A.recommend(stats); /* まだ自分で選んでいない人には、おすすめで仕上げてみせる */ if(recommended&&!picked){ selectedId=recommended.id; if(recommended.clean) cleanLevel=recommended.clean; updateStyleCurve(false); } }
     const k=r=>(r/1000)+'kHz', out=originalBuf.sampleRate; $('fname').textContent='🎵 '+file.name;
     $('fmeta').textContent=`${fmtTime(originalBuf.duration+0.01)} · ${srcRate?(srcRate===out?k(out):`元は${k(srcRate)} → ${k(out)}で仕上げ`):`${k(out)}で仕上げ（元の kHz は読み取れませんでした）`} · ${d.channels===1?'モノラル':'ステレオ'}`;
-    setBusy(null); markStyle(); showDiag(); showBuffer(); showStats(); abMode='master'; if(isNew) reveal('diagCard');
+    setBusy(null); markStyle(); showBuffer(); showStats(); abMode='master'; if(isNew) reveal('diagCard');
     if($('outRate').value!==usedSel) return await loadSong(file,false); /* 読み込んでいる間に、出す場所を変えたとき */
     await renderMaster(); if(isNew&&masteredBuf&&myToken+1===renderToken) toast(masteredMeta.stats.silent?'音が入っていないようです':'仕上がりました。聴き比べてみてください');
   }catch(e){ if(myToken!==renderToken) return; setBusy(null); const stopped=e&&e.name==='Cancelled'; if(!stopped){ console.error(e); if(!isNew) $('outRate').value=rateSel; } /* やめただけなら選んだ kHz は残し、「この設定で仕上げる」で続きができるようにする */
@@ -868,10 +881,9 @@ function showReady(blob,name){ hideReady(); readyUrl=URL.createObjectURL(blob); 
   const row=document.createElement('div'); row.className='btnrow';
   if(touch&&file){ const b=document.createElement('button'); b.type='button'; b.className='btn btn-primary'; b.textContent='保存先を選ぶ'; b.addEventListener('click',async()=>{ try{ await navigator.share({files:[file],title:name}); toast('渡しました。保存先で開けるか確かめてください'); }catch(e){ if(e&&e.name==='AbortError') toast('保存をやめました。もう一度押せます'); else{ console.error(e); toast('この端末では渡せませんでした。「ダウンロード」を試してください'); } } }); row.appendChild(b); }
   const a=document.createElement('a'); a.className='btn'+(touch&&!file?' btn-primary':''); a.href=readyUrl; a.download=name; a.textContent=touch?'ダウンロード':'もう一度ダウンロード'; row.appendChild(a); h.append(p,row); h.classList.add('show'); if(!touch) a.click(); else h.scrollIntoView({block:'nearest'}); }
-let saving=false;
 async function downloadMaster(){ if(busy||saving) return; if(!masteredBuf||!masteredMeta){ toast('先に曲を入れてください'); return; }
-  const token=renderToken, btn=$('dlBtn'), name=outName(), range=outRange(); saving=true; btn.disabled=true;
-  try{ const blob=await bufferToWav(masteredBuf,bitNow(),range,p=>{ btn.textContent='用意しています… '+Math.round(p*100)+'%'; });
+  const token=renderToken, btn=$('dlBtn'), name=outName(), range=outRange(), bits=bitNow(); saving=true; syncButtons();
+  try{ const blob=await bufferToWav(masteredBuf,bits,range,p=>{ btn.textContent='用意しています… '+Math.round(p*100)+'%'; });
     if(token!==renderToken){ toast('設定が変わったので、保存をやめました。仕上がってから、もう一度押してください'); return; }
     showReady(blob,name);
   }catch(e){ console.error(e); toast('保存の用意に失敗しました。ほかのアプリやタブを閉じるか、16bit にして、もう一度お試しください'); }
@@ -879,7 +891,7 @@ async function downloadMaster(){ if(busy||saving) return; if(!masteredBuf||!mast
 async function copyMemo(){ const t=$('memo').textContent; let ok=false; try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){ const r=document.createRange(), sel=getSelection(); r.selectNodeContents($('memo')); sel.removeAllRanges(); sel.addRange(r); try{ ok=document.execCommand('copy'); }catch(_){} if(ok) sel.removeAllRanges(); } toast(ok?'メモをコピーしました':'コピーできませんでした。文字を選んで、手でコピーしてください'); }
 function saveMemo(){ const a=document.createElement('a'), u=URL.createObjectURL(new Blob(['\ufeff'+$('memo').textContent],{type:'text/plain;charset=utf-8'})); a.href=u; a.download=outName().replace(/\.wav$/,'_memo.txt'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),120000); toast('メモのダウンロードを始めました'); }
 function outChanged(){ hideReady(); saveSettings(); showStats(); }
-function trimChanged(){ hideReady(); showStats(); showDiag(); }
+function trimChanged(){ hideReady(); showStats(); }
 
 let seeking=false;
 function wire(){
@@ -893,11 +905,12 @@ function wire(){
   fi.addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; /* 同じ曲をもう一度選べるように */ if(f) handleFile(f); });
   $('procCancel').addEventListener('click',cancelWork); $('loadCancel').addEventListener('click',cancelWork); $('staleRun').addEventListener('click',()=>applyRate());
   $('outRate').addEventListener('change',()=>{ saveSettings(); if(!originalBuf||busy==='load') return; if(targetRate($('outRate').value,srcRate)!==originalBuf.sampleRate) loadSong(srcFile,false); else{ rateSel=$('outRate').value; outChanged(); } });
+  $('carryMain').addEventListener('click',carryMain); $('carryKeep').addEventListener('click',hideCarry);
   $('bitDepth').addEventListener('change',outChanged); $('trim').addEventListener('change',trimChanged);
   $('recBtn').addEventListener('click',()=>{ if(!recommended) return; picked=true; if(recommended.clean) cleanLevel=recommended.clean; selectPreset(recommended.id); });
   $('memoCopy').addEventListener('click',copyMemo); $('memoSave').addEventListener('click',saveMemo);
   $('refBtn').addEventListener('click',()=>$('refInput').click()); $('refInput').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) matchRef(f); });
-  $('refUndo').addEventListener('click',()=>{ if(!eqBefore) return; setEq(eqBefore); eqBefore=null; $('refUndo').hidden=true; $('refNote').textContent='近づける前のイコライザーに戻しました。'; renderMaster(); });
+  $('refUndo').addEventListener('click',()=>{ if(!eqBefore) return; clearTimeout(eqTimer); setEq(eqBefore); eqBefore=null; $('refUndo').hidden=true; $('refNote').textContent='近づける前のイコライザーに戻しました。'; renderMaster(); });
   document.addEventListener('click',e=>{ const t=e.target.closest('.term'); if(t){ e.preventDefault(); openTerm(t.dataset.term,t); } else if(!e.target.closest('#termBox')) $('termBox').hidden=true; }); $('termClose').addEventListener('click',closeTerm);
   document.querySelectorAll('[data-ab]').forEach(b=>b.addEventListener('click',()=>setAB(b.dataset.ab)));
   document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{ listen=b.dataset.mode; applyAbGain(); modeNote(); }));

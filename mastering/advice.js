@@ -25,25 +25,37 @@
     { key: 'air', name: 'いちばん上', lo: 12500, hi: 16000, guide: -14, width: 8 },
   ];
   function level(bands, lo, hi) { let s = 0, c = 0; D.THIRDS.forEach((f, i) => { if (f >= lo && f <= hi && Number.isFinite(bands[i])) { s += Math.pow(10, bands[i] / 10); c++; } }); return c ? 10 * Math.log10(s / c) : null; }
-  /** 目安からのずれ（dB）。プラスなら多め */
-  function balance(bands) {
-    if (!bands) return null; const mid = level(bands, 400, 2000); if (mid === null || mid < -100) return null;
-    const rough = ZONES.map(z => { const v = level(bands, z.lo, z.hi); return v === null ? null : v - mid - z.guide; });
+  function rough(bands) { const mid = bands ? level(bands, 400, 2000) : null; return mid === null || mid < -100 ? null : ZONES.map(z => { const v = level(bands, z.lo, z.hi); return v === null ? null : v - mid - z.guide; }); }
+  /**
+   * 目安からのずれ（dB）。プラスなら多め。
+   * 仕上がりを見るときは、base に元の曲の帯域を渡す。基準を別々に決めると、こもりを多く減らしたスタイルのほうが
+   * 「直っていない」と出ることがある（ほかの帯域が動いた分だけ、基準のほうがずれるため）。
+   */
+  function balance(bands, base = bands) {
+    const mine = rough(bands), ref = rough(base); if (!mine || !ref) return null;
     // 基準は「真ん中の高さ」ひとつに頼らず、5か所のずれの中央値にする。こもった曲では真ん中も一緒にふくらみ、ほかが全部「少ない」と出てしまうため
-    const base = [0, ...rough.slice(0, 4)].filter(v => v !== null).sort((a, b) => a - b), off = base[Math.floor(base.length / 2)];
-    return ZONES.map((z, i) => { const dev = rough[i] === null ? null : Math.max(-30, Math.min(30, rough[i] - off)); return { key: z.key, name: z.name, width: z.width, dev, out: dev === null ? 0 : dev > z.width ? 1 : dev < -z.width ? -1 : 0 }; });
+    const sorted = [0, ...ref.slice(0, 4)].filter(v => v !== null).sort((a, b) => a - b), off = sorted[Math.floor(sorted.length / 2)];
+    return ZONES.map((z, i) => { const dev = mine[i] === null ? null : Math.max(-30, Math.min(30, mine[i] - off)); return { key: z.key, name: z.name, width: z.width, dev, out: dev === null ? 0 : dev > z.width ? 1 : dev < -z.width ? -1 : 0 }; });
   }
   const zone = (b, k) => (b && b.find(z => z.key === k)) || { dev: 0, out: 0 };
+
+  /** 仕上げで、その帯域が元の曲から何dB変わったか（マイナスなら減った）。比べられないときは null */
+  function changeOf(key, before, after) { const a = balance(before), b = balance(after, before); if (!a || !b) return null; const x = zone(a, key).dev, y = zone(b, key).dev; return Number.isFinite(x) && Number.isFinite(y) ? y - x : null; }
+  const CLEAR = 0.5; // これより小さい変化は「ほとんど変わっていない」と言う
 
   const LOSSY = /\.(mp3|m4a|aac|ogg|opus)$/i;
   /**
    * 曲の診断。s は dsp.js の analyze() の結果。
-   * state … ok（問題なし）／ info（知っておくとよい）／ care（気になる）。 by … 'tool'（仕上げで整える）・'you'（自分で確かめる）
+   * state … ok（問題なし）／ info（知っておくとよい）／ care（気になる）。 by … 'tool'（仕上げで動く所）・'you'（自分で確かめる）
+   * done は仕上げたあとの { r: 結果, styleId, styleName }。「整えました」「抑えました」は、測った結果を見てからだけ言う
+   * （スタイルによっては、こもりや刺さりがまったく減らないため）。
    */
-  function diagnose(s, { place, fileName = '', srcRate = 0 }) {
+  function diagnose(s, { place, fileName = '', srcRate = 0, done = null }) {
     if (s.silent) return { silent: true, items: [], headline: '音が入っていないようです。別のファイルを選んでください。' };
     const items = [], add = (key, title, state, short, text, more = {}) => items.push({ key, title, state, short, text, ...more });
     const target = place.lufs === null ? null : place.lufs, T = target === null ? -14 : target, d = s.lufs - T, plr = s.tpDb - s.lufs, b = balance(s.bands), long = s.seconds >= 15;
+    const r = done && done.r && !done.r.silent ? done.r : null;
+    const moved = key => { const c = r ? changeOf(key, s.bands, r.bands) : null; return c === null ? {} : { change: c, after: Math.abs(c) < CLEAR ? 'いまの仕上がりでは、ほとんど変わっていません。' : `いまの仕上がりでは、${abs1(c)}dB ${c < 0 ? '減っています' : '増えています'}。` }; };
     const to = target === null ? 'スタイルの音量にそろえます' : `${place.use}の ${T} まで${d > 0 ? '下げます' : '上げます'}`;
 
     if (s.lufs > -8) add('loud', '音量', 'care', 'かなり大きい', `目安の ${T} より ${abs1(d)}dB 大きく、もう限界近くまで大きくしてある曲です。仕上げで、${to}。すでにつぶれた音は、元には戻せません。`, { term: 'lufs', by: 'tool' });
@@ -66,13 +78,13 @@
 
     if (b) {
       const bass = zone(b, 'bass'), mud = zone(b, 'mud'), high = zone(b, 'high'), air = zone(b, 'air'), pres = zone(b, 'pres'), sg = v => (v > 0 ? '+' : '') + Math.round(v) + 'dB';
-      if (mud.out > 0) add('low', '低い音', 'care', 'こもり気味', `200〜400Hz のあたりが、目安より ${Math.round(mud.dev)}dB 多めです。声や楽器がもわっとして聞こえることがあります。`, { term: 'balance', value: sg(mud.dev), by: 'tool' });
+      if (mud.out > 0) add('low', '低い音', 'care', 'こもり気味', `200〜400Hz のあたりが、目安より ${Math.round(mud.dev)}dB 多めです。声や楽器がもわっとして聞こえることがあります。`, { term: 'balance', value: sg(mud.dev), by: 'tool', ...moved('mud') });
       else if (bass.out > 0) add('low', '低い音', 'info', '多め', `低音が目安より ${Math.round(bass.dev)}dB 多めです。迫力は出ますが、スマホや小さいスピーカーでは割れて聞こえることがあります。`, { term: 'balance', value: sg(bass.dev), by: 'you' });
       else if (bass.out < 0) add('low', '低い音', 'info', '少なめ', `低音が目安より ${Math.round(-bass.dev)}dB 少なめです。弾き語りなどなら自然です。ドラムやベースのある曲なら、軽く聞こえるかもしれません。`, { term: 'balance', value: sg(bass.dev), by: 'you' });
       else add('low', '低い音', 'ok', '目安の幅', '低音もこもりやすい所も、目安の幅に入っています。', { term: 'balance', value: sg(bass.dev) });
       const jump = s.harshAt >= 0 && s.harshOverDb > 2 && s.seconds > 8 ? { at: s.harshAt } : {};
-      if (high.out > 0) add('high', '高い音', 'care', '多め', `5〜10kHz が目安より ${Math.round(high.dev)}dB 多めです。シンバルや「さ行」がシャリついたり、耳に刺さったりすることがあります。`, { term: 'balance', value: sg(high.dev), by: 'tool', ...jump });
-      else if (air.out > 0) add('high', '高い音', 'info', 'いちばん上が多め', `12kHz より上が目安より ${Math.round(air.dev)}dB 多めです。サーッというざらつきとして聞こえることがあります。`, { term: 'balance', value: sg(air.dev), by: 'tool', ...jump });
+      if (high.out > 0) add('high', '高い音', 'care', '多め', `5〜10kHz が目安より ${Math.round(high.dev)}dB 多めです。シンバルや「さ行」がシャリついたり、耳に刺さったりすることがあります。`, { term: 'balance', value: sg(high.dev), by: 'tool', ...moved('high'), ...jump });
+      else if (air.out > 0) add('high', '高い音', 'info', 'いちばん上が多め', `12kHz より上が目安より ${Math.round(air.dev)}dB 多めです。サーッというざらつきとして聞こえることがあります。`, { term: 'balance', value: sg(air.dev), by: 'tool', ...moved('air'), ...jump });
       else if (high.dev < -20) add('high', '高い音', 'info', 'ほとんどない', '5〜10kHz の音が、ほとんど入っていません。低い音だけの素材なら自然です。', { term: 'balance', value: sg(high.dev), by: 'you' });
       else if (high.out < 0) add('high', '高い音', 'info', '少なめ', `5〜10kHz が目安より ${Math.round(-high.dev)}dB 少なめです。落ち着いた音ですが、少しこもって聞こえるかもしれません。`, { term: 'balance', value: sg(high.dev), by: 'you' });
       else add('high', '高い音', 'ok', '目安の幅', '刺さりやすい所も、いちばん上も、目安の幅に入っています。', { term: 'balance', value: sg(high.dev) });
@@ -97,9 +109,21 @@
     else if (srcRate && srcRate < 44100) add('file', 'ファイル', 'info', srcRate / 1000 + 'kHz', '記録の細かさが低めのファイルです。もっと高い音質の元ファイルがあれば、そちらを入れてください。', { by: 'you' });
     else if (LOSSY.test(fileName)) add('file', 'ファイル', 'ok', '圧縮した形式', 'このままでも仕上げられます。同じ曲の WAV があれば、そちらのほうが音の傷みが少なくなります。', {});
 
-    const care = items.filter(i => i.state === 'care'), mine = care.filter(i => i.by === 'you').length;
-    const headline = !care.length ? '大きく気になる所は、見つかりませんでした。音量と山の高さを、出す場所に合わせて整えます。'
-      : `気になる所は ${care.length} つ：${care.map(i => i.title).join('・')}。${mine === 0 ? '仕上げで整えます。' : mine === care.length ? '仕上げだけでは直りにくいので、下の説明を読んで確かめてください。' : '仕上げで整える所と、自分で確かめる所があります。'}`;
+    const care = items.filter(i => i.state === 'care'), names = l => l.map(i => i.title).join('・'), about = (l, x = 'は、') => (care.length === 1 ? '' : names(l) + x); // 1つだけのときは、同じ言葉をくり返さない
+    let headline = `大きく気になる所は、見つかりませんでした。音量と山の高さを、${target === null ? 'スタイル' : '出す場所'}に合わせて整えます。`;
+    if (care.length) {
+      const mine = care.filter(i => i.by === 'you'), tool = care.filter(i => i.by === 'tool'), say = [`気になる所は ${care.length} つ：${names(care)}。`];
+      if (tool.length && !r) say.push(`${about(tool, 'が')}どこまで整ったかは、仕上がるとここに出ます。`);
+      if (tool.length && r) {
+        const isZone = i => i.key === 'low' || i.key === 'high', fine = tool.filter(i => !isZone(i) && (i.key !== 'loud' || r.reached)), short = tool.filter(i => i.key === 'loud' && !r.reached), less = tool.filter(i => isZone(i) && i.change <= -CLEAR), same = tool.filter(i => isZone(i) && !(i.change <= -CLEAR));
+        if (fine.length) say.push(`${about(fine)}仕上げで整えました。`);
+        if (less.length) say.push(`${about(less)}仕上げで少し抑えました。`);
+        if (short.length) say.push(`${about(short)}目標の手前で止めました。`);
+        if (same.length) say.push(`${about(same)}いまのスタイル（${done.styleName}）では、ほとんど減っていません。${done.styleId === 'desizzle' ? '' : same.some(i => i.key === 'high') ? 'おすすめの「AI曲クリーン」なら、少し抑えられます。' : 'おすすめの「AI曲クリーン」も試せます。'}`);
+      }
+      if (mine.length) say.push(`${mine.length === care.length ? '' : about(mine)}仕上げだけでは直りにくいので、下の説明を読んで確かめてください。`);
+      headline = say.join('');
+    }
     return { silent: false, items, headline, balance: b };
   }
 
@@ -109,9 +133,9 @@
     if (!b || s.seconds < 3) return { id: 'clean', why: '短い音なので、色を付けない「クリーン」が無難です。' };
     const strong = z('high').dev > z('high').width + 2.5 || z('mud').dev > z('mud').width + 3;
     const lvl = strong ? 'normal' : 'soft';
-    if (z('high').out > 0 && z('mud').out > 0) return { id: 'desizzle', clean: lvl, why: '高い音の刺さりと、低い音のこもりの両方が、目安より多めだからです。目立つ所だけを抑えます。' };
-    if (z('high').out > 0) return { id: 'desizzle', clean: lvl, why: `高い音（5〜10kHz）が、目安より ${n(z('high').dev)}dB 多めだからです。刺さる所だけを抑えます。` };
-    if (z('mud').out > 0) return { id: 'desizzle', clean: lvl, why: `こもりやすい所（200〜400Hz）が、目安より ${n(z('mud').dev)}dB 多めだからです。ふくらんだ所だけを抑えます。` };
+    if (z('high').out > 0 && z('mud').out > 0) return { id: 'desizzle', clean: lvl, why: '高い音の刺さりと、低い音のこもりの両方が、目安より多めだからです。目立つ所だけを、少し抑えます。' };
+    if (z('high').out > 0) return { id: 'desizzle', clean: lvl, why: `高い音（5〜10kHz）が、目安より ${n(z('high').dev)}dB 多めだからです。刺さる所だけを、少し抑えます。` };
+    if (z('mud').out > 0) return { id: 'desizzle', clean: lvl, why: `こもりやすい所（200〜400Hz）が、目安より ${n(z('mud').dev)}dB 多めだからです。ふくらんだ所だけを、少し抑えます。` };
     if (plr >= 16 && s.lra >= 8) return { id: 'acoustic', why: '静かな所と大きい所の差が大きい曲だからです。抑揚をできるだけ残します。' };
     if (z('air').out > 0) return { id: 'desizzle', clean: 'soft', why: 'いちばん上の高い音が、目安より多めだからです。ざらつきを少しだけ抑えます。' };
     if (b.some(x => x.dev !== null && x.dev < -20)) return { id: 'clean', why: '入っている音の高さがかたよっていて、ふつうの曲とは比べにくいからです。色を付けずに、音量と山の高さだけを整えます。' };
@@ -141,7 +165,8 @@
     add('音の山', r.tpDb <= r.ceilingDb, ceil1(r.tpDb) + ' dBTP', `天井 ${r1(r.ceilingDb)} の下に収まりました`);
     const wantRate = place.rate === 'source' ? null : place.rate;
     add('kHz', !wantRate || rate === wantRate, rate / 1000 + 'kHz', wantRate ? (rate === wantRate ? (place.id === 'self' ? 'CD と同じです' : '動画に合う形です') : `${place.use}には ${wantRate / 1000}kHz がおすすめです`) : '元の曲に合わせています');
-    add('bit', true, bit + 'bit', bit === 16 ? 'CD と同じ細かさです' : '編集や配信に向く細かさです');
+    const bitNote = (place.bitNotes || {})[bit]; // 出す先の決まりと合わない bit のまま「すべて収まりました」と言わない
+    rows.push({ label: 'bit', ok: !(bitNote && bitNote.fix), value: bit + 'bit', note: bitNote ? bitNote.t : bit === 16 ? 'CD と同じ細かさです' : '編集に向く細かさです', fixBit: bitNote && bitNote.fix });
     if (place.maxSeconds) add('長さ', seconds <= place.maxSeconds, mmss(seconds), seconds <= place.maxSeconds ? `${place.maxSeconds / 60}分以内です` : `${place.maxSeconds / 60}分を超えています`);
     const bad = rows.filter(x => !x.ok), forWhom = place.id === 'style' ? `「${styleName}」の数字` : `${place.use}の数字`;
     let verdict;
@@ -162,13 +187,34 @@
     return li;
   }
 
-  /** 仕上げたあとも高い音・こもりが目安より多いとき、次に試すことを1つだけ言う */
-  function nextStep(r, { styleId, cleanLevel }) {
-    const b = r.silent ? null : balance(r.bands); if (!b) return ''; const hi = zone(b, 'high'), mud = zone(b, 'mud'), z = hi.out > 0 ? hi : mud.out > 0 ? mud : null; if (!z) return '';
-    const what = `${z === hi ? '高い音' : '低い音のこもり'}は、まだ目安より ${Math.round(z.dev)}dB 多めです。聴いて気になるなら、`;
-    if (styleId !== 'desizzle') return what + '「AI曲クリーン」も試してみてください。';
-    if (cleanLevel !== 'strong') return what + `「AI曲クリーンの強さ」を「${cleanLevel === 'soft' ? 'ふつう' : '強め'}」に上げてみてください。`;
-    return what + `「もっと細かく整える」の ${z === hi ? '8k（刺さり・シャリ）' : '250（厚み・こもり）'}を、1〜2dB 下げてみてください。`;
+  /**
+   * 仕上げたあとも高い音・こもりが目安より多いとき、次に試すことを1つだけ言う。
+   * すすめるのは、試すと約1dB以上変わるものだけ（試験音12種で測って決めた）。
+   *   高い音 … 弱め→ふつう で 0.9〜1.4dB。ただし弱めが 1.5dB 効いていない曲では 0.3〜0.5dB しか変わらない。ふつう→強め は 0.1〜1.1dB。8k を 2dB 下げると 1.0〜1.5dB
+   *   こもり … 段階を上げても 0.1〜0.2dB。250 を 2dB 下げると 0.8〜1.2dB
+   */
+  function nextStep(r, { styleId, cleanLevel, amount = 100, eq = [] }, origBands) {
+    const b = r.silent ? null : balance(r.bands, origBands), a = b && balance(origBands); if (!a) return '';
+    const isHi = zone(b, 'high').out > 0, z = isHi ? zone(b, 'high') : zone(b, 'mud').out > 0 ? zone(b, 'mud') : null; if (!z) return '';
+    const key = isHi ? 'high' : 'mud', knob = isHi ? '8k（刺さり・シャリ）' : '250（厚み・こもり）', set = (eq.find(e => e.label === (isHi ? '8k' : '250')) || { gain: 0 }).gain;
+    const what = `${isHi ? '高い音' : '低い音のこもり'}は、${zone(a, key).out > 0 ? 'まだ' : ''}目安より ${Math.round(z.dev)}dB 多めです。`, if0 = '聴いて気になるなら、';
+    if (set > 0) return what + `「もっと細かく整える」で ${knob}を ${set}dB 上げている分もあります。${if0}0 に近づけてみてください。`;
+    if (set <= -3) return what + `${knob}は、もう ${-set}dB 下げてあります。これ以上は音が${isHi ? 'こもり' : '薄くなり'}やすいので、耳で確かめて決めてください。`;
+    if (isHi && styleId !== 'desizzle') return what + if0 + '「AI曲クリーン」も試してみてください。';
+    if (isHi && amount < 80) return what + if0 + '「かかり具合」を上げてみてください。';
+    if (isHi && cleanLevel === 'soft' && z.dev - zone(a, key).dev <= -1.5) return what + if0 + '「AI曲クリーンの強さ」を「ふつう」に上げてみてください。';
+    return what + if0 + `「もっと細かく整える」の ${knob}を、2〜3dB 下げてみてください。`;
+  }
+
+  /*
+   * つまみ（手動EQ）を次の曲へ持ちこすときの決まり。
+   * お手本の曲に合わせた値はその曲だけのものなので、次の曲では合わせる前（before）に戻す。手で動かした値は残すが、必ず知らせる。
+   */
+  const eqList = (gains, knobs) => knobs.map((b, i) => [b.label, gains[i]]).filter(x => x[1]).map(([l, v]) => `${l} ${v > 0 ? '+' : ''}${v}dB`).join('、');
+  function carryEq({ gains, before, knobs }) {
+    const now = (before || gains).slice(), kept = eqList(now, knobs), dropped = before && gains.some((v, i) => v !== before[i]) ? gains.slice() : null;
+    const text = (dropped ? '前の曲でお手本に合わせた調整は、外しました。' : '') + (kept ? `手で動かした調整が残っていて、この曲にも効いています（${kept}）。` : '');
+    return { gains: now, dropped, kept: !!kept, text };
   }
 
   /** 前後の無音を短くするときの範囲。頭は 0.1 秒、お尻は 1.5 秒残す */
@@ -186,6 +232,7 @@
 
   /** 仕上がりメモ（文字だけ） */
   function memo({ song, date, place, styleName, cleanLabel, amount, eq, orig, r, rate, bit, seconds, file, trimmed }) {
+    if (orig.silent || r.silent) return `【仕上がりメモ】\n曲：${song}\n音が入っていないようです。`; // 無音の -70 や -180 は、意味のない数字なので書かない
     const L = ['【仕上がりメモ】', `曲：${song}`, `日付：${date}`, `出す場所：${place.name}`, `スタイル：${styleName}${cleanLabel ? `（${cleanLabel}）` : ''}・かかり具合 ${amount}%`];
     const on = (eq || []).filter(e => e.gain); L.push('手動の調整：' + (on.length ? on.map(e => `${e.label} ${e.gain > 0 ? '+' : ''}${e.gain}dB`).join('、') : 'なし'));
     L.push('', '元の曲 → 仕上がり', `音量：${r1(orig.lufs)} → ${r1(r.lufs)} LUFS（目標 ${r1(r.target)}）`, `音の山：${ceil1(orig.tpDb)} → ${ceil1(r.tpDb)} dBTP（天井 ${r1(r.ceilingDb)}）`);
@@ -211,7 +258,7 @@
     return { gains: g.map(v => { const x = near ? 0 : Math.round(v * 2) / 2; return x === 0 ? 0 : x; }), before: Math.sqrt(mean(i => raw(i) ** 2, idx)), after: Math.sqrt(idx.reduce((s, i, k) => s + (raw(i) - g.reduce((t, v, b) => t + v * R[b][k], 0)) ** 2, 0) / idx.length) };
   }
 
-  const api = { ZONES, balance, diagnose, recommend, streamGainDb, streamText, checkResult, resultNotes, nextStep, trimRange, wavBytes, mb, fileName, memo, matchEq, mmss, r1, ceil1 };
+  const api = { ZONES, balance, changeOf, diagnose, recommend, streamGainDb, streamText, checkResult, resultNotes, nextStep, eqList, carryEq, trimRange, wavBytes, mb, fileName, memo, matchEq, mmss, r1, ceil1 };
   root.MASTER_ADVICE = api;
   if (node) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
