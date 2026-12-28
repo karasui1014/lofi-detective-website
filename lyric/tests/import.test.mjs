@@ -39,6 +39,34 @@ test('手元の歌詞に時刻だけ借りる：表記がちがっても当て�
   assert.equal(T.matchTimed(['ぜんぜんちがう', 'べつの曲です'], T.parseTimed(JSON.stringify(suno)), 30).matched, 0)
 })
 
+test('lyrics.json（行の文字＋1文字ごとの時刻）：英語のつづりが割れず、区切りと終わりも残る', () => {
+  const row = (text, start, end, section) => ({ start, end, text, section, chars: [...text].map((c, i) => ({ c, t: +(start + i * 0.1).toFixed(2) })) }), d = JSON.stringify({ lines: [row('夜の街を', 10, 11, 'Verse'), row('Hold on tight', 16, 18, 'サビ'), row('We are young', 22, 24, 'サビ')] }), r = T.parseTimed(d), o = T.timedToLyrics(r)
+  assert.equal(o.text, '[Verse]\n夜の街を\n\n[サビ]\nHold on tight\nWe are young'); assert.deepEqual(o.lines.filter(Boolean).map(l => [l.t, l.tEnd, l.endSure]), [[10, 11, true], [16, 18, true], [22, 24, true]]); assert.equal(o.lines[4].ct.length, 13)
+  const m = T.matchTimed(['夜の街を', 'Hold on tight', 'We are young'], r, 60).lines; assert.deepEqual(m.map(l => [l.t, l.conf]), [[10, 'ok'], [16, 'ok'], [22, 'ok']])
+})
+test('終わりの時刻がない行ごとの JSON：短い行がまじっても1行につながらない', () => {
+  const rows = [[12.5, '夜明けの色を覚えてる'], [16.2, '駅のホームに残した声'], [20, 'きみの手'], [22, '走れ'], [24, 'もう一度'], [26, 'さあ']], r = T.parseTimed(JSON.stringify(rows.map(([time, text]) => ({ time, text }))))
+  assert.deepEqual(pairs(r), rows.map(([t, x]) => [x, t])); assert.equal(r.unit, 'line'); assert.ok(r.lines.every(l => l.endSure === false), '終わりは分かっていない')
+  assert.deepEqual(pairs(T.parseTimed(JSON.stringify([{ startTimeMs: '10000', words: '夜の街を' }, { startTimeMs: '15500', words: '君を探す' }]))), [['夜の街を', 10], ['君を探す', 15.5]])
+})
+test('語ごとの JSON で切れ目がないときは、1行になったと伝えられる', () => {
+  const w = [...'夜の街を歩いて君を探してる'].map((c, i) => ({ text: c, start: 10 + i * 0.3, end: 10.3 + i * 0.3 })), r = T.parseTimed(JSON.stringify(w)); assert.equal(r.count, 1); assert.equal(r.joined, true); assert.equal(r.guessed, false)
+  assert.equal(T.parseTimed(JSON.stringify('Hold on tight'.split(' ').map((x, i) => ({ word: x, start: i, end: i + 0.8 })))).lines[0].text, 'Hold on tight')
+})
+test('YouTube の自動字幕の VTT：先頭の行の時刻が正しく、同じ文が2回入らない', () => {
+  const v = 'WEBVTT\nKind: captions\n\n00:00:01.000 --> 00:00:03.000 align:start\n\n夜の<00:00:01.500><c>街を</c>\n\n00:00:03.000 --> 00:00:03.010 align:start\n夜の街を\n \n\n00:00:03.010 --> 00:00:05.000 align:start\n夜の街を\n夜の<00:00:03.500><c>街を</c>\n\n00:00:05.000 --> 00:00:05.010\n夜の街を\n \n\n00:00:05.010 --> 00:00:07.000\n夜の街を\n君を<00:00:05.500><c>探す</c>\n'
+  assert.deepEqual(pairs(T.parseTimed(v)), [['夜の街を', 1], ['夜の街を', 3.01], ['君を探す', 5.01]])   // 2回目の「夜の街を」は、本当にもう一度歌っている行
+})
+test('ふつうの字幕で同じ歌詞が続くときは、まとめない。空の字幕に次の番号を入れない', () => {
+  const c = (n, a, b, x) => `${n}\n00:00:0${a},000 --> 00:00:0${b},000\n${x}\n\n`
+  assert.deepEqual(pairs(T.parseTimed(c(1, 1, 3, '走れ') + c(2, 3, 5, '走れ') + c(3, 5, 7, '走れ'))), [['走れ', 1], ['走れ', 3], ['走れ', 5]]); assert.deepEqual(pairs(T.parseTimed('1\n00:00:01,000 --> 00:00:03,000\n\n' + c(2, 3, 5, '走れ') + c(3, 5, 7, '星'))), [['走れ', 3], ['星', 5]])
+})
+test('SRT の終わりは「画面から消える時刻」として持つ。1枚を2行に分けたら、前の行の終わりは推定', () => {
+  const s = '1\n00:00:10,000 --> 00:00:16,000\n夜の街を歩いて君を探してる\n\n2\n00:00:18,000 --> 00:00:20,000\n走れ走れ\n', m = T.matchTimed(['夜の街を歩いて', '君を探してる', '走れ走れ'], T.parseTimed(s), 60).lines
+  assert.deepEqual(m.map(l => !!l.cueEnd), [false, true, true]); assert.equal(m[1].tEnd, 16); assert.equal(m[2].tEnd, 20); assert.ok(T.timedToLyrics(T.parseTimed(s)).lines.every(l => l.cueEnd))
+})
+test('記号だけの行にも、前後から時刻を入れる', () => { const r = T.fillMissing(['夜の街', '♪♪♪', '君を探す'], [5, null, 15], 30); assert.ok(r[1].t > 5 && r[1].t < 15); assert.match(r[1].why, /記号/) })
+
 const M = (a, b) => T.matchLines(a.split('|'), b.split('|'))
 test('行を足す・消す・直す：ほかの行の時刻がずれない', () => {
   assert.deepEqual(M('a行|b行|c行', 'a行|新しい|b行|c行'), [0, -1, 1, 2]); assert.deepEqual(M('a行|b行|c行', 'a行|c行'), [0, 2])
@@ -47,6 +75,7 @@ test('行を足す・消す・直す：ほかの行の時刻がずれない', ()
 test('くり返しのサビがあっても、順番どおりに対応を取る', () => {
   assert.deepEqual(M('サビ|A|サビ|B|サビ', 'サビ|A|サビ|B|追加|サビ'), [0, 1, 2, 3, -1, 4]); assert.deepEqual(M('サビ|A|サビ|B', 'サビ|A|B'), [0, 1, 3])
 })
+test('並べ替えた行を「書き直した行」と取り違えない', () => { const m = M('夜の街|君を探す|走れ|星が見える', '星が見える|君を探す|走れ|夜の街'); ['星が見える', '君を探す', '走れ', '夜の街'].forEach((t, i) => assert.ok(m[i] < 0 || ['夜の街', '君を探す', '走れ', '星が見える'][m[i]] === t)) })
 test('別の曲に替えたら、前の時刻は渡さない', () => { assert.deepEqual(M('夜の街を歩く|君を探す|朝が来る', 'まったく別の歌|ちがう言葉です|これは三行目'), [-1, -1, -1]) })
 
 test('[Verse] などのタグは字幕にしない', () => {

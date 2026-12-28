@@ -270,12 +270,12 @@ function afterBreath(env, t, te) {
 function phraseHeads(A) { const o = []; for (let i = 0; i < A.length; i++) if (A[i].phrase && !A[i].bad) { let j = i + 1, m = A[i].m; while (j < A.length && !A[j].phrase) m += A[j++].m; if (m >= 3) o.push(A[i].t); } return o; }
 function buildHeard(chunks, opt) {
   const words = []; let text = ''; if (!opt.exact) chunks = dropSlips(dropLoops(chunks || []));
-  for (const c of chunks || []) {
+  let ix = -1; for (const c of chunks || []) { ix++;
     const ts = c.timestamp || [c.start, c.end]; let s = ts[0], e = ts[1]; if (typeof s !== 'number' || !isFinite(s)) continue;
     if (typeof e !== 'number' || !isFinite(e) || e < s) e = s;
     const t = String(c.text || ''); if (!t) continue;
     if (opt.duration && s > opt.duration + 0.05) continue;   // 曲が終わったあとの時刻は AI の見失い
-    words.push({ s: s, e: e, a: text.length, b: text.length + t.length, m: 0, bad: !!c.bad, line: !!c.line, edge: !!c.edge }); text += t;
+    words.push({ ix: ix, s: s, e: e, a: text.length, b: text.length + t.length, m: 0, bad: !!c.bad, line: !!c.line, edge: !!c.edge }); text += t;
   }
   const units = toUnits(text), out = [];
   let wi = 0; const own = units.map(u => { while (wi < words.length - 1 && words[wi].b <= u.i) wi++; return wi; });
@@ -288,7 +288,7 @@ function buildHeard(chunks, opt) {
   const seen = {};
   units.forEach((u, k) => {
     const w = words[own[k]], done = seen[own[k]] || 0, tot = w.m || 1, sp = w.e - w.s;
-    out.push(Object.assign({}, u, { t: w.s + sp * done / tot, te: w.s + sp * Math.min(1, (done + u.m) / tot), head: done === 0, word: own[k], bad: w.bad, line: w.line, edge: w.edge && done === 0 }));
+    out.push(Object.assign({}, u, { t: w.s + sp * done / tot, te: w.s + sp * Math.min(1, (done + u.m) / tot), head: done === 0, word: own[k], ix: w.ix, bad: w.bad, line: w.line, edge: w.edge && done === 0 }));
     seen[own[k]] = done + u.m;
   });
   for (let k = 0; k < out.length; k++) {   // 句の頭（前に間がある）か
@@ -346,6 +346,7 @@ const WHY = {
   repeat: '同じ言葉のくり返しなので、間隔をそろえて置きました',
   bad: '時刻データの中で、時刻があやしい所です',
   fill: '前後の行から推定した時刻です',
+  mark: '記号だけの行なので、前後の行から時刻を置きました',
 };
 
 /**
@@ -476,7 +477,7 @@ function alignLines(lines, chunks, opt) {
     if (t < pv + 0.12) { if (!q.locked) t = pv + 0.12; if (!exact && q.conf === 'ok' && pv - q.t > 0.4) { q.conf = 'check'; q.why = 'pace'; } }
     pv = t; const d = t - q.t; q.t = t;
     const nx = L[k + 1] ? L[k + 1].t : dur; q.end = Math.max(t + 0.2, Math.min(q.end, isFinite(nx) ? Math.max(nx, t + 0.2) : q.end));
-    res[idx[k]] = { t: +t.toFixed(3), tEnd: +q.end.toFixed(3), conf: q.conf, why: q.why ? WHY[q.why] : null, code: q.why, guess: !!q.guess, locked: !!q.locked, ratio: q.ratio == null ? 0 : +q.ratio.toFixed(2), ct: q.pr ? charTimes(lines[idx[k]], U[k], q.pr, A, t, q.end, d) : null };
+    res[idx[k]] = { t: +t.toFixed(3), tEnd: +q.end.toFixed(3), conf: q.conf, why: q.why ? WHY[q.why] : null, code: q.why, guess: !!q.guess, locked: !!q.locked, span: exact && q.pr ? [A[q.pr[0][1]].ix, A[q.pr[q.pr.length - 1][1]].ix] : undefined, ratio: q.ratio == null ? 0 : +q.ratio.toFixed(2), ct: q.pr ? charTimes(lines[idx[k]], U[k], q.pr, A, t, q.end, d) : null };
   }
   let ok = 0, heard = 0; res.forEach(r => { if (r) { if (r.conf === 'ok') ok++; if (!r.guess && !r.locked) heard++; } });
   const share = ok / N;
@@ -676,8 +677,9 @@ function finish(R, changed, lines, opt) {
 
 /** 時刻のない行だけ、前後の行から推定して埋める（行を足したときに使う） */
 function fillMissing(lines, times, dur) {
-  const lk = {}; let any = false; times.forEach((t, i) => { if (typeof t === 'number' && toUnits(lines[i]).length) { lk[i] = t; any = true; } }); if (!any) return null;
-  const r = alignLines(lines, [], { locked: lk, duration: dur }); r.lines.forEach(x => { if (x && !x.locked) { x.code = 'fill'; x.why = WHY.fill; } }); return r.lines;
+  const pad = lines.map(x => String(x).trim() && !toUnits(x).length ? 'ら' : x);   // 「♪♪♪」のような記号だけの行にも、短い1行ぶんの場所を取る
+  const lk = {}; let any = false; times.forEach((t, i) => { if (typeof t === 'number' && toUnits(pad[i]).length) { lk[i] = t; any = true; } }); if (!any) return null;
+  const r = alignLines(pad, [], { locked: lk, duration: dur }); r.lines.forEach((x, i) => { if (x && !x.locked) { x.code = pad[i] === lines[i] ? 'fill' : 'mark'; x.why = WHY[x.code]; x.ct = null; } }); return r.lines;
 }
 
 /* ════ 7. 歌詞を書きかえたとき、同じ行に時刻を付け替える ════ */
@@ -713,7 +715,9 @@ function matchLines(oldT, nowT) {
       for (let x = cntO - 1; x >= 0; x--) { sv[x] = []; for (let y = cntN - 1; y >= 0; y--) { const v = cntO * cntN < 40000 ? sm(x, y) : 0; sv[x][y] = v; G[x][y] = Math.max(G[x + 1][y], G[x][y + 1], v ? G[x + 1][y + 1] + v : 0); } }
       for (let x = 0, y = 0; x < cntO && y < cntN;) { if (sv[x][y] && Math.abs(G[x][y] - G[x + 1][y + 1] - sv[x][y]) < 1e-4) { map[j + y] = lo + x; x++; y++; } else if (G[x + 1][y] >= G[x][y + 1]) x++; else y++; }
       const same = cntO === cntN, few = cntN <= 2 && real >= 2 && real >= now * 0.5;
-      if (same && few) for (let y = 0; y < cntN; y++) if (map[j + y] < 0 && map.indexOf(lo + y) < 0) map[j + y] = lo + y;
+      // 並べ替えただけの行（同じ文面が、まだ結ばれずにほかの場所に残っている）を「書き直した行」と取り違えると、別の行の時刻が付く
+      const moved = (x, y) => b.some((t, q) => t && t === a[x] && map[q] < 0) || a.some((t, q) => t && t === b[y] && map.indexOf(q) < 0);
+      if (same && few) for (let y = 0; y < cntN; y++) if (map[j + y] < 0 && map.indexOf(lo + y) < 0 && !moved(lo + y, j + y)) map[j + y] = lo + y;
     }
     j = k;
   }
@@ -756,6 +760,11 @@ function findTimed(node, depth) {
       const items = v.map(readItem), good = items.filter(x => x && x.s != null).length;
       if (v.length && good >= Math.max(1, v.length * 0.5)) {
         const kids = v.map(o => { if (!o || typeof o !== 'object' || Array.isArray(o)) return null; for (const k of ['words', 'chars', 'tokens', 'syllables', 'children', 'segs']) if (Array.isArray(o[k]) && o[k].length) { const w = o[k].map(readItem); if (w.filter(x => x && x.s != null).length >= o[k].length * 0.5) return w.filter(Boolean); } return null; });
+        const owned = v.map((o, i) => items[i] && items[i].s != null && o && typeof o === 'object' && !Array.isArray(o) && toUnits(items[i].text).length > 0), charry = v.filter((o, i) => owned[i] && Array.isArray(o.chars) && o.chars.length).length, named = v.some((o, i) => owned[i] && isStr(o.section) && o.section.trim());
+        if (owned.filter(Boolean).length >= v.length * 0.8 && (charry >= Math.max(1, v.length * 0.3) || (named && !kids.some(Boolean) && rowish(items.filter(Boolean))))) {   // 行の文字と時刻が正。chars は1文字ごとの時刻としてだけ使う
+          const meta = []; v.forEach((o, i) => { if (!owned[i]) return; meta.push(Object.assign({}, items[i], { section: isStr(o.section) && o.section.trim() ? o.section.trim() : null, chars: Array.isArray(o.chars) ? o.chars.map(readItem) : null })); });
+          found.push({ words: meta, meta: true, rows: true, n: v.length + 2e4 }); return;
+        }
         if (kids.filter(Boolean).length >= v.length * 0.5) { const w = []; kids.forEach((ks, i) => { const l = ks || (items[i] ? [Object.assign({ whole: true }, items[i])] : []); l.forEach((x, z) => w.push(Object.assign({}, x, { nl: z === 0 }))); }); found.push({ words: w, rows: true, n: w.length + 1e4 }); }
         else found.push({ words: items.filter(Boolean), rows: false, n: good });
         return;
@@ -770,30 +779,56 @@ function findTimed(node, depth) {
   }
   return f;
 }
+/**
+ * 1項目が1行ぶんのデータか、1語ぶんのデータか。終わりの時刻がないデータでは、次の項目までの間を長さとみなす。
+ * 語ごとなら、1項目は1秒より短いか1語だけ。行ごとの短い行（「走れ」など）がまじっていても、全体として見れば見分けられる。
+ */
+function rowish(words, unit) {
+  const w = words.filter(x => x.s != null && toUnits(x.text).length); if (!w.length) return false; const len = x => toUnits(x.text).length;
+  if (w.filter(x => len(x) > 6 || (len(x) >= 4 && x.e != null && x.e - x.s >= 1.5)).length > w.length * 0.4) return true;
+  if (w.length < 2) return false; const k = unit || (w.some(x => x.ms) || w[w.length - 1].s > 3600 ? 1000 : 1), d = w.map((x, i) => ((x.e != null ? x.e : w[i + 1] ? w[i + 1].s : NaN) - x.s) / k).filter(v => v >= 0).sort((a, b) => a - b);
+  return d.length > 0 && d[d.length >> 1] >= 1 && w.filter(x => len(x) >= 2).length >= w.length * 0.5;
+}
 const latinEdge = (a, b) => /[A-Za-z0-9'’,.!?;:)]$/.test(a) && /^[A-Za-z0-9'’(]/.test(b);
 
 /** 語の並び → 行の並び [{text, start, end, words:[{text,start,end,bad}]}] */
 function groupWords(words, rows) {
   const lines = []; let cur = null, prev = null, guessed = false;
-  const breaks = rows || words.some(w => /\n/.test(w.text)), wordy = !breaks && words.filter(w => { const n = toUnits(w.text).length; return n > 6 || (n >= 4 && w.e != null && w.e - w.s >= 1.5); }).length > words.length * 0.4;
+  const breaks = rows || words.some(w => /\n/.test(w.text)), wordy = !breaks && rowish(words, 1);
+  const lat = words.filter(w => /[A-Za-z]/.test(w.text)), spell = lat.length > 3 && lat.filter(w => w.text.trim().length === 1).length > lat.length * 0.6;   // 1文字ずつの並びなら、つづりの間に空白を入れない
   const open = () => { cur = { text: '', words: [] }; lines.push(cur); };
   for (const w of words) {
     const parts = String(w.text).replace(/\r/g, '').split('\n');
     if (w.nl || !cur || wordy) open();
-    else if (!breaks && prev && w.s != null && prev.e != null) {   // 改行の印がないデータ：間が空いた所で行を分ける
-      const len = toUnits(cur.text).length; if (w.s - prev.e > 0.9 || (w.s - prev.e > 0.35 && len >= 10) || len >= 28) { open(); guessed = true; }
+    else if (!breaks && prev && w.s != null) {   // 改行の印がないデータ：間が空いた所で行を分ける
+      const len = toUnits(cur.text).length, gap = w.s - (prev.e != null ? prev.e : prev.s + Math.max(0.3, sumM(toUnits(prev.text)) * 0.3)); if (gap > 0.9 || (gap > 0.35 && len >= 10) || len >= 28) { open(); guessed = true; }
     }
     parts.forEach((p, i) => {
       if (i) open(); if (!p) return;
       const t = splitTag(p); if (t.tag != null && !t.text) { cur.tag = t.tag; open(); return; }
-      let s = t.text; if (cur.text && latinEdge(cur.text, s)) s = ' ' + s;
+      let s = t.text; if (cur.text && !spell && latinEdge(cur.text, s)) s = ' ' + s;
       const last = i === parts.length - 1; cur.text += s;
       if (s.trim()) cur.words.push({ text: s, start: last ? w.s : null, end: last ? w.e : null, bad: !!w.bad || !last, line: wordy || !!w.whole });
     });
     if (w.s != null) prev = w;
   }
   lines.forEach(l => { l.text = l.text.trim(); });
-  return { lines: lines.filter(l => l.text || l.tag), guessed: guessed || (!breaks && !wordy && lines.length === 1), unit: wordy ? 'line' : 'word' };
+  return { lines: lines.filter(l => l.text || l.tag), guessed: guessed, joined: !breaks && !wordy && !guessed && words.length > 1, unit: wordy ? 'line' : 'word' };
+}
+/** 行の文字を正とするデータ（lyrics.json など）→ 行の並び。英語のつづりは1語にまとめて、語の頭の時刻だけを使う */
+function metaLines(rows) {
+  const out = []; let sec = null, chars = false;
+  for (const r of rows) {
+    if (r.section && r.section !== sec) out.push({ text: '', tag: r.section, start: r.s }); if (r.section) sec = r.section;
+    const st = splitTag(r.text), text = st.text.trim(); if (!text) { if (st.tag != null) out.push({ text: '', tag: st.tag, start: r.s }); continue; }
+    const cs = (r.chars || []).filter(Boolean), good = cs.length > 0 && cs.every(c => c.s != null) && cs.map(c => c.text).join('') === r.text, l = { text: text, start: r.s, words: [] };
+    if (good) {
+      chars = true; cs.forEach((c, i) => { const p = l.words[l.words.length - 1]; if (p && (!c.text.trim() || (/[A-Za-z0-9'’]$/.test(p.text) && /^[A-Za-z0-9'’]/.test(c.text)))) p.text += c.text; else if (c.text.trim()) l.words.push({ text: c.text, start: c.s, end: null }); });
+      l.words.forEach((w, i) => { w.end = l.words[i + 1] ? l.words[i + 1].start : r.e; }); if (text === r.text) l.ct = [].concat.apply([], cs.map(c => [...c.text].map(() => c.s)));
+    } else l.words.push({ text: text, start: r.s, end: r.e, line: true });
+    out.push(l);
+  }
+  return { lines: out, unit: chars ? 'word' : 'line', guessed: false };
 }
 /** Suno の時刻データにたまに混じる「一瞬だけの、離れた語」と、時刻のない語を直して印を付ける */
 function repairWords(ws) {
@@ -826,7 +861,8 @@ function parseJson(text) {
   if (!f) return { error: 'この JSON の中に、文字と時刻（start / end など）の組が見つかりませんでした。' };
   const st = f.words.map(w => w.s).filter(v => v != null), mx = Math.max.apply(null, st), ms = f.words.some(w => w.ms) || (mx > 3600) || (st.length > 2 && st.every(v => Number.isInteger(v)) && mx / st.length > 60);
   const wd = f.words.map(w => Object.assign({}, w, { s: w.s == null ? null : ms ? w.s / 1000 : w.s, e: w.e == null ? null : ms ? w.e / 1000 : w.e }));
-  const g = groupWords(wd, f.rows); return { format: 'json', unit: g.unit, guessed: g.guessed, lines: g.lines };
+  if (f.meta && ms) wd.forEach(w => (w.chars || []).forEach(c => { if (c && c.s != null) c.s /= 1000; }));
+  const g = f.meta ? metaLines(wd) : groupWords(wd, f.rows); return { format: 'json', unit: g.unit, guessed: g.guessed, joined: !!g.joined && g.lines.filter(l => l.text).length === 1, lines: g.lines };
 }
 const RE_LRC = /[\[]\s*(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\s*[\]]/g, RE_LRCW = /[<＜]\s*(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\s*[>＞]/g;
 const lrcT = (m, s, f) => +m * 60 + +s + (f ? +('0.' + f) : 0);
@@ -850,18 +886,36 @@ function parseLrc(text) {
   });
   return { format: 'lrc', unit: words ? 'word' : 'line', lines: lines.filter(l => l.text || l.tag) };
 }
+/**
+ * YouTube の自動字幕は、前の行を上に残したまま次の行を足していくので、同じ文が何度も出てくる。
+ * 前の字幕の最後の行と同じ文が頭にあれば外す（早いほうの時刻が残る）。
+ * ふつうの字幕で同じ歌詞が続くのは本当にくり返して歌っている所なので、この形だと分かるデータにだけ行う。
+ */
+function unroll(raws) {
+  const plain = x => x.replace(/<[^>]*>/g, '').trim(), last = i => { for (let k = i - 1; k >= 0 && k >= i - 2; k--) if (raws[k].src.length) return raws[k]; return null; };
+  raws.forEach(c => { c.src = c.body.map(plain).filter(Boolean); });
+  const near = (c, p) => p && c.s - p.e < 0.06 && c.src.length > 0 && c.src[0] === p.src[p.src.length - 1], hit = raws.filter((c, i) => near(c, last(i))).length, inline = raws.some(c => c.body.some(x => /<\d{1,2}:\d/.test(x))), brief = raws.some((c, i) => c.e - c.s <= 0.05 && near(c, last(i)));
+  if (!(hit >= 1 && (brief || (hit >= raws.length * 0.4 && (inline || raws.filter((c, i) => c.src.length > 1 && near(c, last(i))).length >= raws.length * 0.3))))) return;
+  for (let i = raws.length - 1; i > 0; i--) if (near(raws[i], last(i))) { const k = raws[i].body.findIndex(x => plain(x)); raws[i].body.splice(0, k + 1); }
+}
 function parseCues(text, vtt) {
-  const T = '(?:(\\d+):)?(\\d{1,2}):(\\d{1,2})[.,](\\d{1,3})', re = new RegExp('^\\s*' + T + '\\s*-->\\s*' + T), rows = text.replace(/\r\n?/g, '\n').split('\n'), cues = [];
+  const T = '(?:(\\d+):)?(\\d{1,2}):(\\d{1,2})[.,](\\d{1,3})', re = new RegExp('^\\s*' + T + '\\s*-->\\s*' + T), rows = text.replace(/\r\n?/g, '\n').split('\n'), cues = [], raws = [];
   const tm = (h, m, s, f) => +(h || 0) * 3600 + +m * 60 + +s + +('0.' + f);
   for (let i = 0; i < rows.length; i++) {
     const m = rows[i].match(re); if (!m) continue; const s = tm(m[1], m[2], m[3], m[4]), e = tm(m[5], m[6], m[7], m[8]), body = []; let k = i + 1;
+    // YouTube の自動字幕は、時刻のすぐ下が空の行になることがある。その次が別の字幕（番号や時刻）でなければ、続きの文字とみなす
+    let q0 = k; while (q0 < rows.length && rows[q0].trim() === '') q0++; if (q0 > k && q0 - k <= 2 && q0 < rows.length && !re.test(rows[q0]) && !(rows[q0 + 1] != null && re.test(rows[q0 + 1])) && !/^(NOTE|STYLE|REGION)\b/.test(rows[q0])) k = q0;
     for (; k < rows.length && rows[k].trim() !== '' && !re.test(rows[k]); k++) body.push(rows[k]);
     if (k < rows.length && re.test(rows[k]) && body.length && /^\s*\d+\s*$/.test(body[body.length - 1])) body.pop();   // 空行のない SRT
-    i = k - 1; const raw = body.join('/').replace(/\{\\[^}]*\}/g, ''), words = [], wt = /<(?:(\d+):)?(\d{1,2}):(\d{1,2})[.,](\d{1,3})>/g; let p = 0, t = s, x;
+    i = k - 1; raws.push({ s: s, e: e, body: body.filter(x => x.trim()) });
+  }
+  unroll(raws);
+  for (const c of raws) {
+    const s = c.s, e = c.e, raw = c.body.join('/').replace(/\{\\[^}]*\}/g, ''), words = [], wt = /<(?:(\d+):)?(\d{1,2}):(\d{1,2})[.,](\d{1,3})>/g; let p = 0, t = s, x;
     const cl = z => z.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
     while ((x = wt.exec(raw))) { const q = cl(raw.slice(p, x.index)); if (q) words.push({ text: q, start: t }); t = tm(x[1], x[2], x[3], x[4]); p = wt.lastIndex; }
     const q = cl(raw.slice(p)); if (q) words.push({ text: q, start: t }); words.forEach((w, z) => { w.end = z + 1 < words.length ? words[z + 1].start : e; w.line = words.length === 1; });
-    const st = splitTag(words.map(w => w.text).join('')); if (st.text.trim()) cues.push({ text: st.text.trim(), words: words.map(w => Object.assign(w, { text: w.text.replace(RE_BRACKETS, '') })) }); else if (st.tag) cues.push({ text: '', tag: st.tag, start: s });
+    const st = splitTag(words.map(w => w.text).join('')); if (st.text.trim()) cues.push({ text: st.text.trim(), cueEnd: e, words: words.map(w => Object.assign(w, { text: w.text.replace(RE_BRACKETS, '') })) }); else if (st.tag) cues.push({ text: '', tag: st.tag, start: s });
   }
   return cues.length ? { format: vtt ? 'vtt' : 'srt', unit: cues.some(c => c.words && c.words.length > 1) ? 'word' : 'line', lines: cues } : null;
 }
@@ -878,14 +932,21 @@ function parseTimed(input) {
   else if (/[{\[]/.test(text) && /"(?:start|begin|word|time)[^"]*"\s*:/i.test(text)) r = parseJson(text);   // AI の返事ごと、前後の説明文つきで貼られたもの
   if (!r || r.error) return r;
   const ws = []; r.lines.forEach(l => (l.words || []).forEach((w, i) => { w.lineHead = i === 0; ws.push(w); })); repairWords(ws);
-  r.lines.forEach(l => { if (l.words && l.words.length) { l.start = l.words[0].start; l.end = l.words[l.words.length - 1].end; } });
+  ws.forEach((w, i) => { if (w.end != null) return; const nx = ws.slice(i + 1, i + 40).find(z => z.start > w.start + 0.01); w.end = Math.min(nx ? nx.start : Infinity, w.start + Math.max(0.3, sumM(toUnits(w.text)) * 0.34)); w.open = true; });
+  r.lines.forEach(l => { if (l.words && l.words.length) { const z = l.words[l.words.length - 1]; l.start = l.words[0].start; l.end = z.end; l.endSure = !z.open && !z.bad; } });
   r.count = r.lines.filter(l => l.text).length; r.repaired = ws.filter(w => w.bad).length;
   if (!r.count) return { error: '時刻は読めましたが、歌詞の文字が入っていませんでした。' }; return r;
 }
 /** 読んだ時刻データを、手元の歌詞の行に当てる（文字は手元の歌詞のまま） */
 function matchTimed(lines, data, dur) {
-  const ch = []; data.lines.forEach(l => (l.words || []).forEach((w, i) => ch.push({ text: (i === 0 && ch.length ? '\n' : '') + w.text, timestamp: [w.start, w.end == null ? w.start : w.end], bad: w.bad, line: w.line })));
-  const r = alignLines(lines, ch, { exact: true, wordLevel: true, duration: dur }); let m = 0; r.lines.forEach(x => { if (x && !x.guess) m++; });
+  const ch = [], own = []; data.lines.forEach((l, li) => (l.words || []).forEach((w, i) => { if (!String(w.text || '')) return; own.push(li); ch.push({ text: (i === 0 && ch.length ? '\n' : '') + w.text, timestamp: [w.start, w.end == null ? w.start : w.end], bad: w.bad, line: w.line }); }));
+  const r = alignLines(lines, ch, { exact: true, wordLevel: true, duration: dur }); let m = 0;
+  const last = r.lines.map(x => x && !x.guess && x.span ? own[x.span[1]] : -1);
+  r.lines.forEach((x, i) => {
+    if (!x) return; if (x.guess) { x.endSure = false; return; } m++; const l = data.lines[last[i]]; x.endSure = data.unit === 'word'; if (l && l.words.every(w => w.line)) x.ct = null;   // 1行ごとの時刻しかない行に、1文字ごとの時刻を作らない
+    // 行の最後まで使った行は、終わりの時刻もデータのまま。字幕ファイルなら「画面から消える時刻」
+    if (l && last.indexOf(last[i], i + 1) < 0) { const end = l.cueEnd != null ? l.cueEnd : l.endSure ? l.end : null; if (end != null && end > x.t) { x.tEnd = +end.toFixed(3); x.endSure = true; x.cueEnd = l.cueEnd != null; } else if (l.endSure === false) x.endSure = false; }
+  });
   r.matched = m; r.rate = m / Math.max(1, r.total); return r;
 }
 /** 手元に歌詞がないとき：データの文字をそのまま歌詞の欄に入れる形にする */
@@ -894,7 +955,8 @@ function timedToLyrics(data) {
   data.lines.forEach((l, i) => {
     if (l.tag) { if (text.length && text[text.length - 1] !== '') { text.push(''); lines.push(null); } text.push('[' + l.tag + ']'); lines.push(null); tagged = true; }
     if (l.text) { const p = data.lines[i - 1]; if (!tagged && !l.tag && p && p.end != null && l.start - p.end > 5) { text.push(''); lines.push(null); } text.push(l.text); const bad = l.words[0].bad;
-      const m = matchTimed([l.text], { lines: [l] }).lines[0]; lines.push({ t: +l.start.toFixed(3), tEnd: l.end != null ? +Math.max(l.end, l.start + 0.2).toFixed(3) : null, conf: bad ? 'check' : 'ok', why: bad ? WHY.bad : null, ct: m ? m.ct : null }); }
+      const own = l.ct && l.ct.length === [...l.text].length ? l.ct : null, m = own ? null : matchTimed([l.text], { lines: [l], unit: data.unit }).lines[0], end = l.cueEnd != null ? l.cueEnd : l.end;
+      lines.push({ t: +l.start.toFixed(3), tEnd: end != null ? +Math.max(end, l.start + (l.cueEnd != null ? 0.05 : 0.2)).toFixed(3) : null, conf: bad ? 'check' : 'ok', why: bad ? WHY.bad : null, endSure: l.cueEnd != null || !!l.endSure, cueEnd: l.cueEnd != null, ct: own || (m && !l.words.every(w => w.line) ? m.ct : null) }); }
   });
   return { text: text.join('\n'), lines: lines };
 }
