@@ -191,8 +191,8 @@ test('時刻表：行の数、コマの時刻、カンマや = で始まる歌�
   assert.equal(D.timecode(61.5, 24), '00:01:01:12'); assert.equal(D.timecode(3600, 30), '01:00:00:00')
 })
 
-test('比率：5つとも、文・下絵の枠・Suno の比率が合う。最初は 2.39:1', () => {
-  assert.deepEqual(E.RATIOS, ['2.39:1', '16:9', '9:16', '1:1', '4:5'])
+test('比率：5つとも、文・下絵の枠・Suno の比率が合う。最初は 16:9', () => {
+  assert.deepEqual(E.RATIOS, ['16:9', '2.39:1', '9:16', '1:1', '4:5'])
   for (const ratio of E.RATIOS) {
     const b = make(12, 60, Object.assign({}, OPT, { ratio }))
     assert.ok(b.cuts.every((c) => E.imagePrompt(c).ja.includes('横縦比 ' + ratio)))
@@ -200,7 +200,7 @@ test('比率：5つとも、文・下絵の枠・Suno の比率が合う。最�
     assert.ok(Math.abs(w / h - a / z) < 0.02, ratio)
     assert.match(S.build(b.cuts, { dest: 'suno', ratio }).blocks[0].en, new RegExp('aspect: ' + ({ '2.39:1': '16:9', '4:5': '9:16' }[ratio] || ratio) + '\n'))
   }
-  assert.equal(E.design(T.layout({ lyrics: LYRICS, duration: 60, count: 8 }).cuts, {}).cuts[0].ratio, '2.39:1')
+  assert.equal(E.design(T.layout({ lyrics: LYRICS, duration: 60, count: 8 }).cuts, {}).cuts[0].ratio, '16:9')
 })
 
 test('画面：ボタンが呼ぶ関数と、動きが探す場所が、どれもある', () => {
