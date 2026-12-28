@@ -175,6 +175,7 @@
     }));
     // 「静かに始まって」「ピアノで終わる」は、場所の言葉が後ろに来る
     each(/([^、。\n]{1,14}?)(?:に|く|から|で)(始ま|終わ)(?:って|っていく|り|る)/g, (m, a, b) => {
+      if (m[2] === "終わ" && /(?:急|唐突)$/.test(m[1])) return; // 「急に終わる」は、終わり方の話（LOCAL で読む）
       if (places.some(p => p.start >= a - 12 && p.start < b) || !free(a + m[0].length - 2, b)) return;
       const at = low.indexOf(m[2], a + m[1].length), first = m[2] === "始ま"; take(at, b);
       places.push({ start: a, end: b, from: a, to: at, secs: first ? ["intro", "verse"] : ["last"], label: first ? "最初のほう" : "最後のほう", word: src.slice(at, b), ending: !first, behind: true });
@@ -369,10 +370,11 @@
       const p = placeAt(a);
       if (l.fx === "acapella" && /[声歌ル](?:だけ|のみ)/.test(m[0]) && /と$/.test(low.slice(0, a))) return; // 「アコギと声だけで」
       if (l.fx === "acapella" && !p) return push(a, b, [{ k: "free", v: "a cappella with vocals only" }], { label: l.label });
-      if (!p && !(l.fx === "keyup" || l.fx === "acapella" || l.loc === "fade out" || l.stop)) return;
+      if (!p && !(l.fx === "keyup" || l.fx === "acapella" || l.loc === "fade out" || l.stop || l.abrupt)) return;
       if (l.ending) { if (p) p.ending = true; take(a, b); return; }
       const no = S.negationVerb(low, a, b); if (no.kind) return deny(a, b + no.len);
       if (l.stop && !p) return push(a, b, [{ k: "free", v: "sudden stops and brief silences" }], { label: l.label });
+      if (l.abrupt) { if (!p) return push(a, b, [{ k: "free", v: "abrupt ending" }], { label: l.label }); p.ending = true; }
       take(a, b); locals.push({ start: a, place: p, word: src.slice(a, b), en: l.stop && p && /^(?:Bメロ|最後のサビの前)$/.test(p.label) ? "brief silence right before the chorus" : l.loc || "", fx: l.fx || "", label: l.label, boom: l.boom, rise: l.rise });
     }));
 
@@ -475,7 +477,7 @@
     const STOP = /^(?:お?願|曲|歌|音楽|音|楽曲|作品|感じ|感|系|風|調|的|雰囲気|気分|気持|聴|聞|流|作|書|欲|入|使|主体|主役|主|中心|全体|全部|少|多|強|弱|高|低|大き|小さ|良|好|思|出|合|似|参考|お願|用|私|僕|俺|自分|人|方|時|日|中|前|後|上|下|今|何|時間|一番|一曲|仕上|印象|世界観|響|鳴|効|混|言葉|声|歌声|年代|生|最初|最後|途中|番|一緒|目指|意識|展開|構成|的な|程度|可能|必要|以上|以下|ような|様|待|贈|捧|届|叩|食べ|飲|照ら|会|始ま|終わ|歌わ|踊|包|溢|込|持|見|知|行|来|帰|歩|走|乗|話|語|伝|寄|添|似合|過|頃|事|物|誰|何度|君|昼|僕ら|私達|締|変|進|飛|超|抱|触|続|選|決|直|付|着|取|増|減|弾|吹|打|鳴ら|奏|目立|使っ|混ぜ|走|掛|届|届け|回|本|的|風|気|別|他|色|形|具合|場合|場面|部分|名前|冒頭|主人公|雰|囲|加|消|置|広|閉|開|始|含|取り入|受|感じられ|感じさせ|向|用|刻|叩|好)[ぁ-ん]{0,8}$|^(?:in|of|to|a|an|is|it|on|at|i|my|me|be|or|as|so|no)$/;
     const NOPE = /^(?:苦手|嫌|避け|勘弁|控)/;
     const rest = low.split("").map((c, i) => (used[i] ? "\u0000" : c)).join("");
-    leftovers(rest, (a, b) => { const w = src.slice(a, b); if (!STOP.test(lower(w)) && !(NOPE.test(w) && unread.some(u => u.why && u.end <= a && a - u.end < 8))) { const no = S.negation(low, a, b); unread.push({ start: a, end: b, word: w, why: no.kind === "no" ? "「入れたくない」と読みましたが、知らない言葉なので、除外には入れていません" : "" }); } }, w => STOP.test(w));
+    leftovers(rest, (a, b) => { const w = src.slice(a, b); if (!STOP.test(lower(w)) && !/^(?:[っゃゅょぁぃぅぇぉん][ぁ-ん]*|[ぁ-ん]{1,2}よう)$/.test(w) && !(NOPE.test(w) && unread.some(u => u.why && u.end <= a && a - u.end < 8))) { const no = S.negation(low, a, b); unread.push({ start: a, end: b, word: w, why: no.kind === "no" ? "「入れたくない」と読みましたが、知らない言葉なので、除外には入れていません" : "" }); } }, w => STOP.test(w));
     // もう読めた言葉の一部は出さない（「男女の掛け合い」を読めているのに「男女」を出す、など）
     for (let i = unread.length - 1; i >= 0; i--) if (!unread[i].why && hits.some(h => !h.neg && h.word !== unread[i].word && h.word.includes(unread[i].word))) unread.splice(i, 1);
     unread.sort((x, y) => x.start - y.start);

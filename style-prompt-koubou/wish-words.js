@@ -184,7 +184,7 @@
     ["free:spoken_word", "語り/セリフ/台詞/ポエトリーリーディング/spoken word", "loc:spoken_word"],
     ["free:crowd_sing-along", "シンガロング/みんなで歌う/みんなで歌え/みんなで歌/大合唱/観客が歌", "loc:crowd_sing-along"],
     ["free:autotuned_vocals", "オートチューン/autotune"],
-    ["free:vocoder", "ボコーダー/ロボットボイス/ロボットみたいな声/ロボットっぽい声/機械っぽい声/機械みたいな声/機械的な声/機械の声/vocoder"],
+    ["free:vocoder", "ボコーダー/ロボットボイス/ロボットみたいな声/ロボットっぽい声/機械っぽい声/声は機械っぽく/声を機械っぽく/声が機械っぽい/声は機械みたいに/声をロボットみたいに/声はロボットみたいに/機械みたいな声/機械的な声/機械の声/vocoder"],
 
     /* ---------- 速さ ---------- */
     ["tempo:veryslow e:-.8", "とてもゆっくり/すごくゆっくり/かなりゆっくり/very slow"],
@@ -223,7 +223,7 @@
     ["inst:shamisen inst:koto inst:taiko", "和楽器"],
     ["inst:vinyl", "レコードノイズ/レコードの音/レコードの針/針の音/レコード/vinyl"],
     ["inst:glock", "グロッケン/鉄琴/ベルの音/glockenspiel"], ["inst:marimba", "マリンバ/木琴/marimba"], ["inst:steel", "スチールドラム/スティールパン/スチールパン"],
-    ["inst:whistle", "口笛/whistling"], ["inst:harmonica", "ハーモニカ/ブルースハープ/harmonica"], ["inst:accordion", "アコーディオン/accordion"],
+    ["inst:whistle", "口笛/whistling"], ["free:sharp_whistle_blasts", "ホイッスル/サンバホイッスル"], ["inst:harmonica", "ハーモニカ/ブルースハープ/harmonica"], ["inst:accordion", "アコーディオン/accordion"],
     ["inst:bells", "スレイベル/鈴の音/鈴/sleigh bells"], ["inst:rain", "雨の音/雨音/rain sounds"], ["inst:wave", "波の音/波音/潮騒"],
     ["free:shinobue_bamboo_flute", "篠笛"], ["free:church_bells", "教会の鐘の音/教会の鐘/チャペルの鐘/ウェディングベル/ウエディングベル"], ["free:Japanese_temple_bell", "お寺の鐘の音/お寺の鐘/寺の鐘/除夜の鐘の音/除夜の鐘/梵鐘"], ["free:bells", "鐘の音/鐘"], ["free:banjo", "バンジョー"], ["free:sitar genre?:world", "シタール"], ["free:bagpipes genre?:celtic", "バグパイプ"],
     ["inst:perc", "ボンゴ/シェイカー/タンバリン"], ["free:acoustic_live_instruments genre?:acoustic", "生楽器/生音/生演奏"], ["free:toy_piano", "トイピアノ"], ["free:mandolin", "マンドリン"], ["free:theremin", "テルミン"], ["free:Hammond-style_organ_swells", "オルガンの響き"], ["free:hi-hats", "ハイハット"], ["free:filtered_old_radio_sound", "ラジオから/ラジオっぽ/ラジオみたい/電話越し/ラジオ"], ["free:erhu", "二胡/胡弓"], ["free:kalimba", "カリンバ"], ["free:handpan", "ハンドパン"], ["free:harpsichord", "チェンバロ/ハープシコード"], ["free:clarinet", "クラリネット"],
@@ -349,6 +349,7 @@
     { re: /(?:全員|全部の楽器|楽器が全部|みんな)(?:が|で)?(?:入って|入る|入り|加わ|揃|そろ)/g, loc: "full band comes in", label: "全員が入る" },
     { re: /(?:だんだん|徐々に|次第に|少しずつ)?(?:フェードアウト|消えていく|消えるよう)/g, loc: "fade out", label: "だんだん消える" },
     { re: /(?:一瞬だけ|一瞬|いったん|一旦|一度|急に|ピタッと|ぴたっと|ピタリと)?(?:音が|演奏が|全部|全員)?(?:止ま(?:る|って|り|れ)?|止め(?:る|て)?|無音(?:になる|に)?|ストップ(?:する)?)/g, loc: "sudden full stop, brief silence", stop: true, label: "一瞬止まる" },
+    { re: /(?:急に|突然|いきなり|唐突に|スパッと|すぱっと|ピタッと|ぴたっと|バシッと|ばしっと)終わ(?:る|って|り|らせ(?:る|て)?)/g, loc: "abrupt ending", abrupt: true, label: "急に終わる" },
     { re: /静まり|ブレイク/g, fx: "breakdown", label: "静かにする" },
     { re: /一人で歌|1人で歌/g, loc: "solo vocal", label: "ひとりで歌う" },
     { re: /速く|早く/g, fx: "doubletime", label: "ノリを速くする" },

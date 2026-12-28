@@ -106,3 +106,12 @@ test('声の高さは、画面の形でも残り、「高め」と「低め」�
   assert.deepEqual(wish('歌なしで、低い声').p.sel.tones, [])
   for (const t of W.TONES) assert.equal(W.TONES.find(x => x.id === t.clash).clash, t.id)
 })
+
+test('急に終わる・機械っぽい声・ホイッスルが読める。断ったら入れない', () => {
+  assert.match(wish('アニメのオープニングみたいに、最後は急に終わる').lyrics, /\[Outro: abrupt ending\]/)
+  assert.match(wish('急に終わるパンク').tags, /abrupt ending/)
+  assert.doesNotMatch(wish('急に終わらない、静かなジャズ').tags, /abrupt/)
+  assert.match(wish('声は機械っぽく、早口で').tags, /vocoder/)
+  assert.match(wish('ホイッスルと手拍子が入った元気な曲').tags, /whistle blasts/)
+  assert.deepEqual([...wish('失恋したばっかりの男が歌うブルース').p.unread].map(x => x.word), [], '言葉の切れ端を出さない')
+})
