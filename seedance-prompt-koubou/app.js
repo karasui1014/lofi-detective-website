@@ -278,6 +278,7 @@ function initFolds() {
     if (!b) return;
     folded[b.dataset.fold] = !folded[b.dataset.fold];
     renderFolds();
+    renderBar();
   });
 }
 function foldNow(id) {
@@ -331,6 +332,12 @@ function renderBar() {
   const checking = state.ui === "check";
   steps.push({ el: $(checking ? "checked-title" : "made-title"), no: "", name: checking ? "点検の結果" : "できたプロンプト", last: true });
   $("step-list").innerHTML = steps.map((x, i) => '<button type="button" data-step="' + i + '"><span class="step-num">' + (x.last ? "✓" : esc(x.no) || "・") + "</span>" + esc(x.name) + "</button>").join("");
+  /* 段の多い「こだわり」だけ、まとめて畳む・開く */
+  const pro = state.ui === "pro", shown = Array.from(document.querySelectorAll(".panel[data-pro]:not([hidden])"));
+  const every = shown.length > 0 && shown.every(p => folded[p.id]);
+  $("btn-fold-all").hidden = !pro;
+  $("btn-fold-all").dataset.open = every ? "1" : "0";
+  $("btn-fold-all").textContent = every ? "段を全部開く" : "段を全部畳む";
   markStep();
 }
 function markStep() {
@@ -366,6 +373,7 @@ function goTo(el) {
   el.scrollIntoView({ behavior: calm(), block: "start" });
 }
 function sheet(open) {
+  if (open) $("toast").hidden = true;   /* 知らせが一覧に重なって、押せない所ができるため */
   $("step-sheet").hidden = !open;
   $("bar-now").setAttribute("aria-expanded", String(open));
 }
@@ -379,6 +387,12 @@ function bindBar() {
   WIDE.addEventListener("change", () => { sheet(false); markStep(); });
   $("bar-now").addEventListener("click", () => sheet($("step-sheet").hidden));
   on("step-list", "click", "[data-step]", b => { sheet(false); goTo(steps[Number(b.dataset.step)].el); });
+  $("btn-fold-all").addEventListener("click", () => {
+    const open = $("btn-fold-all").dataset.open === "1";
+    document.querySelectorAll(".panel[data-pro]").forEach(p => { folded[p.id] = !open; });
+    renderFolds();
+    renderBar();
+  });
   $("bar-next").addEventListener("click", () => {
     sheet(false);
     if (steps[stepAt].last) window.scrollTo({ top: 0, behavior: calm() });
@@ -1768,7 +1782,7 @@ function bindProjects() {
       let obj = null;
       try { obj = JSON.parse(String(fr.result).replace(/^\ufeff/, "")); } catch (err) { obj = null; }
       if (!looksLikeProject(obj)) {
-        notice("このファイルは読み込めませんでした。この工房の「JSON書出」で作ったファイルを選んでください。いまの内容は変わっていません。");
+        notice("このファイルは読み込めませんでした。この工房の「ファイルに控える」で作ったファイルを選んでください。いまの内容は変わっていません。");
         return;
       }
       remember("ファイルを読み込む前");
@@ -1799,7 +1813,7 @@ function saveProject() {
   const ok = st.saveProject(name, state);
   if (!ok) {
     state.savedName = before;
-    notice("「" + name + "」を保存できませんでした。端末の空き容量が足りないか、保存が止められています。「JSON書出」で控えを書き出すか、使わない作品・参考の絵を消してから、もう一度保存してください。");
+    notice("「" + name + "」を保存できませんでした。端末の空き容量が足りないか、保存が止められています。「ファイルに控える」で控えを書き出すか、使わない作品・参考の絵を消してから、もう一度保存してください。");
     toast("保存できませんでした");
     refreshProjectList(before);
     return;

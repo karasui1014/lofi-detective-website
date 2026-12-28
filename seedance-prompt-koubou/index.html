@@ -57,8 +57,8 @@
     <button type="button" id="btn-undo" class="mini undo-btn" hidden></button>
     <button type="button" id="btn-redo" class="mini" hidden>やり直す</button>
     <button type="button" id="btn-new" class="mini">新規</button>
-    <button type="button" id="btn-export" class="mini pm">JSON書出</button>
-    <button type="button" id="btn-import" class="mini pm">JSON読込</button>
+    <button type="button" id="btn-export" class="mini pm" title="いまの作品を、JSONファイルに書き出します">ファイルに控える</button>
+    <button type="button" id="btn-import" class="mini pm" title="書き出したJSONファイルを読み込みます">ファイルから戻す</button>
     <button type="button" id="btn-pm" class="mini pm-toggle" aria-expanded="false" aria-controls="projectbar">作品を開く・控え</button>
     <input type="file" id="file-import" accept="application/json,.json" hidden>
   </div>
@@ -66,7 +66,7 @@
 
 <div class="notice notice--alert" id="save-alert" role="alert" hidden>
   <p id="save-alert-text"></p>
-  <button type="button" class="mini" id="btn-alert-export">JSONで控えを書き出す</button>
+  <button type="button" class="mini" id="btn-alert-export">ファイルに控える</button>
 </div>
 <div class="notice" id="notice" role="status" hidden>
   <p id="notice-text"></p>
@@ -630,6 +630,7 @@
 <div class="step-sheet" id="step-sheet" hidden>
   <p class="step-sheet-head">行きたい所を押してください</p>
   <div id="step-list"></div>
+  <button type="button" class="mini" id="btn-fold-all" hidden></button>
 </div>
 <nav class="bar" id="bar" aria-label="手順とコピー">
   <button type="button" class="bar-now" id="bar-now" aria-expanded="false" aria-controls="step-sheet">
