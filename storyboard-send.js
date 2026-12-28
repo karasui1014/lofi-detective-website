@@ -102,6 +102,9 @@ function soundOf(c) {
   return (hit ? hit[1] : 'しずかな部屋の音|quiet room tone').split('|');
 }
 
+/** 画面にその比率が無いときに選ぶもの。よくある設定は 21:9・16:9・4:3・1:1・3:4・9:16 */
+const NEAR_RATIO = { '2.39:1': '2.39:1 が無ければ 21:9 を選びます（ほとんど同じ形です）。', '4:5': '4:5 が無ければ 3:4 を選び、上下を編集で少し切ります。' };
+
 /* ════ Seedance ════ */
 /** 参照画像の割り当て。mode 'people'＝人物と場所だけ / 'stills'＝カットの絵を1枚ずつ */
 function refsOf(gen, mode) {
@@ -184,7 +187,7 @@ const lyricOf = (c) => (c.lines.length ? c.lines.join('／') + (c.parts > 1 ? '�
  * 返すもの：{ model, blocks:[{title, meta, prompt, ja, en, refs, imgs, notes}], steps:[文], warnings:[文], estimate, facts:{checkedAt} }
  */
 function build(cuts, o, facts) {
-  const opt = Object.assign({ dest: 'seedance', lang: 'en', refs: 'people', sound: 'none', goal: 15, takes: 2, ratio: (cuts[0] && cuts[0].ratio) || '16:9' }, o);
+  const opt = Object.assign({ dest: 'seedance', lang: 'en', refs: 'people', sound: 'none', goal: 15, takes: 2, ratio: (cuts[0] && cuts[0].ratio) || E.RATIOS[0] }, o);
   const list = modelsFor(facts, opt.dest);
   const model = list.find((m) => m.id === opt.model) || list[0] || null;
   opt.model = model ? model.id : '';
@@ -219,7 +222,7 @@ function build(cuts, o, facts) {
     if (model && model.refs && most > model.refs) warnings.push(`参照画像が1回${model.refs}枚までのところ、${most}枚になる動画があります。1本の長さを短くしてください。`);
     steps = [
       opt.refs === 'none' ? '参照画像は使いません。人物の顔は、動画ごとに少し変わります。' : opt.refs === 'stills' ? '先に、各カットの「画像プロンプト」で絵を作り、「入れる画像」の順に入れます。' : '人物と場所の絵を1枚ずつ用意して、「入れる画像」の順に入れます。',
-      `長さと比率（${opt.ratio}）は、文ではなく画面の設定で選びます。`,
+      `長さと比率（${opt.ratio}）は、文ではなく画面の設定で選びます。${NEAR_RATIO[opt.ratio] || ''}`,
       '秒は、曲で使う長さより少し長めにしてあります。動きが自然な所を切って、書いてある曲の時刻に置きます。',
     ];
     if (opt.refs !== 'none') warnings.push('実在の人の顔の写真は、参照画像に使えません。');
@@ -272,8 +275,8 @@ function sunoSequence(cuts, opt, model, range, facts, warnings) {
   const places = uniqBy(cuts, (c) => c.placeId).sort((a, b) => count[b.placeId] - count[a.placeId]).slice(0, 6).map((c, i) => ({ id: 'L' + (i + 1), key: c.placeId, ja: c.place.ja, en: c.place.en, prompt: E.backgroundPrompt(c).en }));
   const main = cuts[0];
   const sings = cuts.filter((c) => c.sing);
-  const aspect = /^(1:1|9:16|16:9)$/.test(opt.ratio) ? opt.ratio : '16:9';
-  if (aspect !== opt.ratio) warnings.push('Suno の Sequence で選べる比率は 16:9・9:16・1:1 なので、16:9 にしました。');
+  const aspect = /^(1:1|9:16|16:9)$/.test(opt.ratio) ? opt.ratio : opt.ratio === '4:5' ? '9:16' : '16:9';
+  if (aspect !== opt.ratio) warnings.push(`Suno の Sequence で選べる比率は 16:9・9:16・1:1 なので、いちばん近い ${aspect} にしました。上下は編集で切って、${opt.ratio} にそろえます。大事な物は、上下のはしに置かないようにします。`);
   const ref = (c) => [`${no(c)}`, near1(c.end - c.start) + '秒', c.human ? 'characters: ' + people.find((p) => p.ja === c.who.ja).id : 'characters: なし', (places.find((p) => p.key === c.placeId) ? 'set: ' + places.find((p) => p.key === c.placeId).id : 'set: なし'), sequenceNote(c)].join('｜');
   const intro = (part, i) => [
     `Suno の Visuals（Sequence）で、曲${titleOf(opt)}のMVの下書きを組んでください。下の計画の順番と秒数を守ってください。${parts.length > 1 ? `（カットが多いので、${parts.length}回に分けます。これは${i + 1}回目です）` : ''}`,

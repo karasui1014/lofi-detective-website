@@ -182,7 +182,7 @@ function draw(c, o) {
   let scene = skyOf(c, kind, h) + (PLACES[kind] || PLACES.road)(h);
   if (c.comp === 'high' || c.comp === 'top') scene = `<g transform="translate(0 ${c.comp === 'top' ? -20 : 6}) skewX(-6)">${scene}</g>`;
   if (close) scene = `<g opacity=".38" transform="translate(-48 -34) scale(1.3)">${scene}</g>`;
-  const id = 'sk' + c.i;
+  const id = ((o && o.id) || 'sk') + c.i;
   const rough = `<filter id="${id}" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="${c.i + 2}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>`;
   let subject = '';
   if (c.human && c.creature) subject = `<g transform="translate(160 104) scale(1.3)">${((THINGS.find(([re]) => re.test(c.who.ja)) || THINGS.find(([re]) => re.test('猫')))[1])()}</g>`;
@@ -197,9 +197,15 @@ function draw(c, o) {
   }
   if (!c.human && /影/.test(c.ja)) subject += `<g opacity=".45" transform="translate(196 ${h + 16}) skewX(24) scale(1 -.8)">${person(0, 0, 70, 'walk', INK)}</g>`;
   const gap = c.comp === 'gap' ? P(`M0 0H70Q42 90 58 ${H}H0ZM320 0H258Q282 80 264 ${H}H320Z`, 1.6, 0.55, '#8d7a5f') : '';
-  const frame = o && o.ratio === '9:16' ? P(`M109 4V${H - 4}M211 4V${H - 4}`, 1.4, 0.55) + `<rect x="0" y="0" width="109" height="${H}" fill="#f7f0e2" opacity=".62"/><rect x="211" y="0" width="109" height="${H}" fill="#f7f0e2" opacity=".62"/>` : o && o.ratio === '1:1' ? P(`M70 4V${H - 4}M250 4V${H - 4}`, 1.4, 0.55) : '';
-  return { defs: rough, body: `<g filter="url(#${id})">${scene}${subject}${gap}${INSIDE[kind] && kind !== 'window' ? '' : weatherOf(c)}</g>${frame}` };
+  // 映画の横長（2.39:1）では上下が切れるので、全身の人物は少し小さくして、頭と足を枠に入れる
+  if (c.human && o && o.ratio === '2.39:1' && /^(full|low|up|side|shadow|high)$/.test(c.comp)) subject = `<g transform="translate(160 90) scale(.74) translate(-160 -90)">${subject}</g>`;
+  const inner = `${scene}${subject}${gap}${INSIDE[kind] && kind !== 'window' ? '' : weatherOf(c)}`;
+  // 一覧の小さい絵では、手描きのゆらぎ（重い処理）を省く
+  return o && o.plain ? { defs: '', body: `<g>${inner}</g>` } : { defs: rough, body: `<g filter="url(#${id})">${inner}</g>` };
 }
+/** 比率に合わせて、320×180 の下絵のどこを見せるか（左・上・幅・高さ） */
+const BOX = { '2.39:1': [0, 23, 320, 134], '16:9': [0, 0, 320, 180], '9:16': [109.4, 0, 101.2, 180], '1:1': [70, 0, 180, 180], '4:5': [88, 0, 144, 180] };
+const boxOf = (ratio) => BOX[ratio] || BOX['16:9'];
 const SHOT = { wide: 'EWS', side: 'WS', low: 'WS', high: 'EWS', gap: 'WS', up: 'WS', front: 'CU', macro: 'ECU', top: 'CU', tiny: 'EWS', full: 'WS', behind: 'MS', waist: 'MS', bust: 'CU', face: 'ECU', profile: 'CU', hands: 'ECU', shadow: 'WS' };
 const shotOf = (c) => SHOT[c.comp] || 'MS';
 
@@ -228,5 +234,5 @@ function figure(c) {
   }
 }
 
-return { draw, shotOf, W, H };
+return { draw, shotOf, boxOf, W, H };
 });

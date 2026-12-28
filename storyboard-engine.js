@@ -111,7 +111,8 @@ const LOOKS = {
   mono: { name: '白黒', ja: '白黒の写真。グレーの階調を残す', en: 'black-and-white photograph with a full range of grays' },
   none: { name: '指定しない', ja: '', en: '' },
 };
-const RATIOS = ['16:9', '9:16', '1:1', '4:3', '21:9'];
+/** 画面の比率。最初の 2.39:1 は、このツールが前から使ってきた比率 */
+const RATIOS = ['2.39:1', '16:9', '9:16', '1:1', '4:5'];
 
 /* ════ 3. 構図・レンズ・カメラ ════ */
 /** shot は下絵の寄り引き（EWS=とても広い … ECU=大写し） */
@@ -441,7 +442,7 @@ function readSong(cuts, o) {
   const partner = people.find((w) => w.m.partner || /^(you|couple|friend)$/.test(w.m.id));
   const avoid = req.parts.flatMap((p) => p.avoid.map((a) => ({ scope: p.scope, id: a.m.id, word: a.m.ja, raw: a.word })));
   const look = whole.map((p) => p.look).find(Boolean) || o.look || 'anime';
-  return { req, style, styleKey: o.style || 'story', lineInfo, place, guessedPlace, time, season, mood, hero, partner, avoid, look, ratio: o.ratio || '16:9', refColor: o.refColor || null, seed: (o.seed || 0) >>> 0, all, duration: cuts.length ? cuts[cuts.length - 1].end : 0, noPeople: whole.some((p) => p.noPeople) };
+  return { req, style, styleKey: o.style || 'story', lineInfo, place, guessedPlace, time, season, mood, hero, partner, avoid, look, ratio: RATIOS.includes(o.ratio) ? o.ratio : RATIOS[0], refColor: o.refColor || null, seed: (o.seed || 0) >>> 0, all, duration: cuts.length ? cuts[cuts.length - 1].end : 0, noPeople: whole.some((p) => p.noPeople) };
 }
 
 /** 歌詞から場所・時刻・天気を順に受けつぐ。「ホーム」と歌った次の行も、次の場所が出るまでホームにいる */
@@ -838,5 +839,5 @@ function requestReport(song, cuts) {
   return { used: song.req.used, tips };
 }
 
-return { design, retake, outline, readRequest, requestReport, imagePrompt, backgroundPrompt, motionPrompt, findWords, COMPS, CAMS, LENS, LOOKS, RATIOS, STYLES, RETAKES, TIME_NAME, CAUTIONS };
+return { design, retake, outline, readRequest, requestReport, imagePrompt, backgroundPrompt, motionPrompt, findWords, COMPS, CAMS, LENS, LOOKS, RATIOS, STYLES, RETAKES, TREATS, TIME_NAME, CAUTIONS };
 });
