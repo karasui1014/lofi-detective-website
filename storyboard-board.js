@@ -227,7 +227,7 @@ function toPanel(c, keep) {
 const refColor = () => { const r = referencePromptHints(); return r.ja ? { ja: r.tempJa + '、' + r.satJa, en: r.tempEn + ', ' + r.satEn } : null; };
 
 function designOptions(seed) {
-  return { style: selectedStyle, request: $id('genre-input').value.trim(), look: $id('look-select').value, ratio: $id('ratio-select').value, seed, refColor: refColor() };
+  return { style: selectedStyle, request: $id('genre-input').value.trim(), title: $id('artist-input').value.trim(), look: $id('look-select').value, ratio: $id('ratio-select').value, seed, refColor: refColor() };
 }
 
 /** いまの絵コンテを取っておく。作り直しは、いつでも1つ前に戻せるようにする */
@@ -315,7 +315,7 @@ function renderNotes() {
     : L.source === 'sound' ? '歌詞の量と、音の大きさの変わり目から割りつけました。時刻は推定なので、曲を流して確かめてください。'
     : '歌詞の量から割りつけました。時刻は推定なので、曲を流して確かめてください。';
   rows.push(how + (L.source !== 'timed' && L.snapped && !board.cuts[0].stamped ? '切れ目は拍に寄せてあります。' : '') + (L.source !== 'timed' ? ' 歌詞の時刻データ（SRT・LRC・Suno の JSON）を入れると、ぴったり合います。' : ''));
-  if (rep.used.length) rows.push('要望欄から使った言葉：' + rep.used.map((u) => '「' + u + '」').join(''));
+  if (rep.used.length) rows.push('要望欄から使った言葉：' + rep.used.map((u) => '「' + u.text + '」（' + (u.n === board.cuts.length ? '全部のカット' : board.cuts.length + 'カット中' + u.n + 'カット') + '）').join('、'));
   $id('sb-notes').innerHTML = rows.concat(L.tips, rep.tips).map((t) => '<li>' + escapeHtml(t) + '</li>').join('');
 }
 
@@ -327,7 +327,7 @@ function regenerateScenario() {
   const seed = (savedState.seed || 0) + 1;
   rememberBoard('全部を別の案に');
   const kept = startWork(false);
-  const o = Object.assign(designOptions(seed), { style: savedState.styleKey, request: savedState.genre });
+  const o = Object.assign(designOptions(seed), { style: savedState.styleKey, request: savedState.genre, title: savedState.artist });
   // カット割りとメモは、自分で直したものをそのまま使う
   board = SB_ENGINE.design(SB_EDIT.bare(board.cuts), o);
   savedState = Object.assign({}, savedState, { seed, options: o });

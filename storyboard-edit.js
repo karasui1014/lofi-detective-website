@@ -266,7 +266,7 @@ function unpack(data) {
   if (cuts.some((c) => !(c.end > c.start))) return { error: 'カットの時刻の順番がこわれているので、読めませんでした。' };
   cuts[0].start = 0;
   const op = b.options && typeof b.options === 'object' ? b.options : {};
-  const options = { style: known(E.STYLES, op.style, 'story'), request: str(op.request, 4000), look: known(E.LOOKS, op.look, 'none'), ratio: cuts[0].ratio, seed: Math.max(0, Math.round(num(op.seed, 0))), refColor: words(op.refColor, null) };
+  const options = { style: known(E.STYLES, op.style, 'story'), request: str(op.request, 4000), title: str(op.title, 300), look: known(E.LOOKS, op.look, 'none'), ratio: cuts[0].ratio, seed: Math.max(0, Math.round(num(op.seed, 0))), refColor: words(op.refColor, null) };
   const ready = renumber(cuts); const again = E.design(bare(ready), options);
   out.board = {
     cuts: ready.map((c, i) => Object.assign({}, c, { i, count: ready.length })), song: again.song, scenes: again.scenes, options, lyrics: str(b.lyrics, 40000), title: str(b.title, 300), seconds: cuts[cuts.length - 1].end, audioName: str(b.audioName, 300), edited: !!b.edited,
