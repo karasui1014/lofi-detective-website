@@ -92,8 +92,9 @@ function swapSelection(part, label) {
 
 /* ---------- 1つ前に戻す ---------- */
 function offerUndo(before, text) {
-  if (isEmpty(before)) { hideUndo(); toast(text.split("。")[0]); return; } // 戻す中身が無い
-  start.undo = before;
+  const same = before.lyrics === $("#lyrics-input").value && before.text === $("#wish-input").value;
+  if (isEmpty(before) || (!hasPicks(before) && same)) { hideUndo(); toast(text.split("。")[0]); return; } // 戻す中身が無い
+  start.undo = before; start.undoLyrics = before.lyrics !== $("#lyrics-input").value; // 歌詞まで入れ替えたときだけ、歌詞も戻す
   $("#undo-text").textContent = text;
   $("#undo-btn").textContent = "↩ 前の選択に戻す";
   $("#undo-bar").hidden = false;
@@ -101,7 +102,10 @@ function offerUndo(before, text) {
 function hideUndo() { start.undo = null; $("#undo-bar").hidden = true; }
 function doUndo() {
   if (!start.undo) return;
-  const now = snapshot(), back = start.undo;
+  const now = snapshot();
+  // 「選択」の入れ替えなら、そのあとに書いた歌詞は消さない
+  const back = start.undoLyrics || now.lyrics === start.undo.lyrics ? start.undo
+    : { ...start.undo, lyrics: now.lyrics, styled: now.styled, state: { ...start.undo.state, lyricEdits: now.state.lyricEdits } };
   restore(back);
   start.undo = now;
   $("#undo-text").textContent = "入れ替えました。";
@@ -126,7 +130,7 @@ function runWish(text, genre) {
     start.wish = { text: t, plan }; start.genre = null; renderWish(); saveSoon();
   } else {
     const { free, ...rest } = plan.sel;
-    swapSelection({ ...rest, free }, "書いた内容で作り直しました。");
+    swapSelection({ ...rest, free }, "書いた内容で作りました。");
     start.wish = { text: t, plan }; start.genre = genre || null;
     renderWish(); saveNow();
   }
@@ -369,7 +373,7 @@ function runCompare() {
    ============================================================ */
 function onRender() {
   if (!start.ready) return;
-  if (start.wish && !start.wish.plan.empty) renderWish();
+  if (!start.wish || !start.wish.plan.empty) renderWish(); // レシピなどに変えたときは、前の読み取りを片づける
   if (!$("#share-box").hidden) $("#share-box").hidden = true; // 選び直したら、前のリンクは古い
   const bar = $("#generate-bar"); bar.hidden = !view.generated;
   $("#generate-btn").textContent = start.seen ? "📋 スタイルをコピー" : "✨ できた一式を見る";
@@ -401,6 +405,8 @@ function initStart() {
   // 下のボタン：結果が見えているときは、そのままコピーできるようにする
   const old = $("#generate-btn"), fresh = old.cloneNode(true); old.replaceWith(fresh);
   fresh.addEventListener("click", () => (start.seen ? $("#copy-style").click() : generate()));
+  // コピーのボタンそのものが見えているときは、同じボタンが2つ並ぶので、下のほうを引っこめる
+  if ("IntersectionObserver" in window) new IntersectionObserver(l => $("#generate-bar").classList.toggle("off", l[l.length - 1].isIntersecting), { rootMargin: "0px 0px -90px 0px" }).observe($("#copy-style"));
   if ("IntersectionObserver" in window) new IntersectionObserver(l => { start.seen = l[l.length - 1].isIntersecting; $("#generate-btn").textContent = start.seen ? "📋 スタイルをコピー" : "✨ できた一式を見る"; }, { rootMargin: "-30% 0px -20% 0px" }).observe($("#output-panel"));
 
   if (FACTS) $("#facts-line").textContent = `Suno ${FACTS.suno.models.latest} に対応（${checkedText().split("。")[0]}）。`;

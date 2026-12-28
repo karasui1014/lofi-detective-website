@@ -25,7 +25,7 @@
   /** a / an。綴りではなく音で決まるものだけ、例外にする */
   const article = w => (/^(eu|uni|one\b)/i.test(w) ? "a" : /^(edm|r&b|fm|lp|8|11|18)/i.test(w) || /^[aeiou]/i.test(w) ? "an" : "a");
   /** 文章版で楽器を並べるときの冠詞。「grand piano」のような楽器名には付けず、数えられるものだけに付ける */
-  const counted = t => (/\b(trio|sequence|bassline|melody|section|beat|machine|kick|choir|skank|lead)$/i.test(t) ? `${article(t)} ${t}` : t);
+  const counted = t => (/\b(trio|sequence|bassline|melody|section|beat|machine|kick|choir|skank|lead|box)$/i.test(t) ? `${article(t)} ${t}` : t);
   /** カンマで分ける。ただし、かっこの中のカンマでは分けない */
   function splitPieces(text) {
     const out = []; let depth = 0, cur = "";

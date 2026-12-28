@@ -149,7 +149,7 @@ main {
   color: #ffe4b8;
   box-shadow: 0 0 0 1px rgba(237,166,59,.35);
 }
-.chip.on small { color: #f4d49a; opacity: .85; }
+.chip.on small { color: #f4d49a; }
 .chip.main-genre {
   box-shadow: 0 0 0 2px var(--pink), 0 0 14px rgba(237,166,59,.35);
 }
@@ -576,7 +576,6 @@ label { display: block; margin: 12px 0 6px; font-size: .85rem; color: var(--text
 .tech-cat-chip small {
   display: inline-block;
   margin-left: 6px;
-  opacity: .6;
   font-size: .72rem;
 }
 
@@ -773,7 +772,7 @@ label { display: block; margin: 12px 0 6px; font-size: .85rem; color: var(--text
 /* ---------- スマホ ---------- */
 @media (max-width: 560px) {
   .tab-bar { gap: 4px; }
-  .tab-btn { flex: 1 1 auto; padding: 8px 5px; font-size: .8rem; }
+  .tab-btn { flex: 1 1 auto; min-width: 34px; padding: 8px 5px; font-size: .8rem; }
   .tech-inst-grid { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 7px; }
   .tech-card-grid { grid-template-columns: 1fr; }
   .tech-search-row { flex-direction: column; }
@@ -788,7 +787,6 @@ label { display: block; margin: 12px 0 6px; font-size: .85rem; color: var(--text
 .tech-cat-chip small {
   display: block;
   margin-top: 1px;
-  opacity: .6;
   font-size: .68rem;
   font-weight: 500;
 }
@@ -1000,7 +998,9 @@ select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px
    はじめ方（書く・レシピ・質問）と、読み取りの結果
    ============================================================ */
 .chip { min-height: 44px; justify-content: center; }
-.btn { min-height: 44px; }
+.btn, input[type="text"], input[type="number"] { min-height: 44px; }
+.generate-bar { transition: opacity .2s; }
+.generate-bar.off { opacity: 0; visibility: hidden; }
 .wide-btn { width: 100%; margin-top: 10px; }
 .start-panel { border: 1px solid transparent; background: linear-gradient(var(--bg-panel), var(--bg-panel)) padding-box, var(--grad) border-box; }
 .start-modes { flex-wrap: nowrap; gap: 6px; }

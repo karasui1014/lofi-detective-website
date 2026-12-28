@@ -34,7 +34,7 @@ test('A：似ているだけの言葉を、取り違えない', () => {
 /* ---------- B. 声 ---------- */
 test('B：歌う人と、贈る相手や物語の人を分ける', () => {
   const singer = { '彼女に贈る歌を、男の声で': 'male', '少女漫画みたいな恋の歌': null, '男の子に向けた応援歌': null, '女性ボーカルではなく男性': 'male', '女性より男性がいい': 'male', '男女どちらでも': null, 'ささやくような女性の声': 'female',
-    '低い声の男性が歌う演歌': 'male', '女の子がかわいく歌うポップ': 'girl', '女性の声でも男性の声でもいい': null, '男女で歌うラブソング': 'duet', '女性ボーカルと男性ラップの掛け合い': 'duet', 'ボーカルは男性で、ロック': 'male', '美女と野獣みたいな曲': null, '歌なしのジャズ': 'inst', '長女に贈る歌': null }
+    '低い声の男性が歌う演歌': 'male', '女の子がかわいく歌うポップ': 'girl', '女性の声でも男性の声でもいい': null, '男女で歌うラブソング': 'duet', '男女デュエットのシティポップ': 'duet', '女性デュエットのポップ': 'female', '女性ボーカルと男性ラップの掛け合い': 'duet', 'ボーカルは男性で、ロック': 'male', '美女と野獣みたいな曲': null, '歌なしのジャズ': 'inst', '長女に贈る歌': null }
   for (const [t, v] of Object.entries(singer)) assert.equal(wish(t).p.sel.singer, v, t)
   assert.equal(wish('ささやくような女性の声').p.sel.quality, 'breathy')
   assert.match(wish('シャウトする').tags, /shouted vocals/)

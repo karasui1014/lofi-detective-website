@@ -106,7 +106,7 @@
     ["mood?:uplifting mood?:hopeful e:.6 genre?:jpop genre?:jrock", "応援/応援歌/応援ソング"],
     ["mood:energetic e:.5", "エネルギッシュ/激し/はげし/ノリノリ/ノリのいい/ノリのよい/ノリの良い/ノリがいい/ノリが良い/ノリが良く/熱い/アツい/勢いのある/勢い/躍動感/躍動/ハイテンション/ガンガン/アゲアゲ/アガる/テンションの上がる/テンションが上がる/盛り上がる曲/energetic", "loc:high_energy"],
     ["mood:energetic tempo?:fast e:.5", "疾走感/疾走/スピード感/駆け抜け", "loc:fast_and_driving"],
-    ["mood?:energetic e:.3", "かっこい/かっこよ/カッコい/カッコよ/格好い/格好よ/クール/cool"],
+    ["mood?:energetic e:.3 genre?:jrock genre?:edm genre?:hiphop", "かっこい/かっこよ/カッコい/カッコよ/格好い/格好よ/クール/cool"],
     ["mood:energetic q:powerful e:-1", "パワフル/力強/迫力/powerful", "loc:powerful"],
     ["mood:energetic extra:groove-focused,_tight_rhythm_section e:.8", "踊れる/踊りたくな/踊り出したくな/ダンサブル/体が動/体を揺ら/danceable"],
     ["mood:dreamy", "夢見心地/夢見る/夢のよう/夢みたい/ドリーミー/幻想的/幻想/浮遊感/浮遊/ふわふわ/ファンタジック/アンニュイ/dreamy/ethereal", "loc:dreamy"],
@@ -155,7 +155,7 @@
     ["free:children's_choir", "子どもの合唱/子供の合唱/こどもの合唱/児童合唱/子どもの声/子供の声"],
     ["free:stacked_vocal_harmonies", "ハモり/ハモリ/ハーモニー/コーラスワーク/コーラス/harmonies", "loc:stacked_harmonies"],
     ["free:spoken_word", "語り/セリフ/台詞/ポエトリーリーディング/spoken word", "loc:spoken_word"],
-    ["free:crowd_sing-along", "シンガロング/みんなで歌/大合唱/観客が歌", "loc:crowd_sing-along"],
+    ["free:crowd_sing-along", "シンガロング/みんなで歌う/みんなで歌え/みんなで歌/大合唱/観客が歌", "loc:crowd_sing-along"],
     ["free:autotuned_vocals", "オートチューン/autotune"],
     ["free:vocoder", "ボコーダー/ロボットボイス/ロボットみたいな声/vocoder"],
 
