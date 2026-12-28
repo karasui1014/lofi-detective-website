@@ -92,6 +92,20 @@ function optionsFrom(dict, selected, blankLabel) {
   });
   return h;
 }
+/* ボタンの並びを描く。中身が同じなら作り直さない。
+   作り直すと、数字を打った直後に押したボタンが、押している途中で別物になって効かなくなる。
+   キーボードで動かしている人の位置も、同じ番目のボタンへ戻す */
+const drawn = {};
+function putButtons(id, html) {
+  const el = $(id);
+  if (drawn[id] === html) return;
+  const at = Array.from(el.querySelectorAll("button")).indexOf(document.activeElement);
+  drawn[id] = html;
+  el.innerHTML = html;
+  const next = at === -1 ? null : el.querySelectorAll("button")[at];
+  if (next) next.focus({ preventScroll: true });
+}
+
 let toastTimer = null;
 function toast(msg) {
   const el = $("toast");
@@ -123,6 +137,8 @@ function saveSoon() {
 function saveNow() {
   clearTimeout(saveTimer);
   const r = st.saveCurrent(state);
+  /* 帯は上にあるので、下の方で書いている人にも気づいてもらえるように、最初の1回だけ手元にも出す */
+  if (!r.ok && $("save-alert").hidden) toast("この端末に保存できていません。上の赤い枠を見てください");
   $("save-alert").hidden = r.ok;
   if (!r.ok) {
     $("save-alert-text").textContent = "いまの内容を、この端末に保存できませんでした（空き容量が足りないか、保存が止められています）。" +
@@ -230,17 +246,17 @@ function renderSetup() {
   const strict = state.ui === "pro" && state.frames.mode === "strict" && state.mode !== "edit" && state.mode !== "extend";
   const extend = state.ui === "pro" && state.mode === "extend";
 
-  $("model-grid").innerHTML = MODELS.map(m =>
+  putButtons("model-grid", MODELS.map(m =>
     '<button type="button" class="model-card' + (m.v === o.model.v ? " on" : "") + '" data-model="' + esc(m.v) + '" aria-pressed="' + (m.v === o.model.v) + '">' +
     '<span class="model-name">' + esc(m.l.replace("Seedance ", "")) + "</span>" +
     '<span class="model-tag">' + esc(m.tag) + "</span></button>"
-  ).join("");
+  ).join(""));
   $("model-note").textContent = o.model.l + "：" + o.model.desc + "。" + o.min + "〜" + o.max + "秒・" + o.model.res.join("／") +
     "・参照の素材は合計" + o.lim.total + "まで。" + (o.model.draft ? "" : "");
 
-  $("style-picks").innerHTML = STYLES.map(x =>
+  putButtons("style-picks", STYLES.map(x =>
     '<button type="button" class="pick' + (state.meta.style === x.v ? " on" : "") + '" data-style="' + esc(x.v) + '" title="' + esc(x.hint) +
-    '" aria-pressed="' + (state.meta.style === x.v) + '">' + esc(x.l) + "</button>").join("");
+    '" aria-pressed="' + (state.meta.style === x.v) + '">' + esc(x.l) + "</button>").join(""));
 
   $("duration-range").textContent = "（" + o.min + "〜" + o.max + "秒）";
   const dur = shownDuration(state);
@@ -248,8 +264,8 @@ function renderSetup() {
   box.min = o.min;
   box.max = o.max;
   if (document.activeElement !== box) box.value = String(dur);
-  $("quick-seconds").innerHTML = QUICK_SECONDS.map(n =>
-    '<button type="button" class="pick' + (n === dur ? " on" : "") + '" data-sec="' + n + '" aria-pressed="' + (n === dur) + '">' + n + "秒</button>").join("");
+  putButtons("quick-seconds", QUICK_SECONDS.map(n =>
+    '<button type="button" class="pick' + (n === dur ? " on" : "") + '" data-sec="' + n + '" aria-pressed="' + (n === dur) + '">' + n + "秒</button>").join(""));
 
   const cur = shownAspect(state);
   const list = o.aspects.map(a => ({ v: a, l: ASPECT_LABELS[a] }));
@@ -361,14 +377,14 @@ function renderSourceNote() {
 }
 
 function renderPurposes() {
-  $("purpose-grid").innerHTML = SIMPLE_PURPOSES.map(p =>
+  putButtons("purpose-grid", SIMPLE_PURPOSES.map(p =>
     '<button type="button" class="purpose-card' + (state.simple.purpose === p.id ? " on" : "") +
     '" data-purpose="' + p.id + '" aria-pressed="' + (state.simple.purpose === p.id) + '">' +
     '<span class="purpose-name">' + esc(p.name) + "</span>" +
     '<span class="purpose-desc">' + esc(p.desc) + "</span>" +
     '<span class="purpose-spec">' + p.duration + "秒・" + p.aspect + "</span>" +
     "</button>"
-  ).join("");
+  ).join(""));
 }
 
 /* 選ぶだけで埋まる質問（主役・場所・展開・固定） */
@@ -377,11 +393,11 @@ function renderSimplePicks() {
   const pick = (on, attr, v, label, title, cls) =>
     '<button type="button" class="pick' + (cls || "") + (on ? " on" : "") + '" data-' + attr + '="' + esc(v) + '"' +
     (title ? ' title="' + esc(title) + '"' : "") + ' aria-pressed="' + on + '">' + label + "</button>";
-  $("subject-kinds").innerHTML = SUBJECT_KINDS.map(k => pick(sp.subjectKind === k.v, "subject", k.v, esc(k.l), k.hint)).join("");
-  $("place-chips").innerHTML = PLACE_CHIPS.map(p => pick(sp.place === p, "place", p, esc(p))).join("");
-  $("flow-picks").innerHTML = FLOW_PATTERNS.map(f => pick(sp.flow === f.v, "flow", f.v,
-    '<span class="pick__name">' + esc(f.l) + '</span><span class="pick__desc">' + esc(f.desc) + "</span>", "", " pick--wide")).join("");
-  $("fix-picks").innerHTML = FIX_TARGETS.map(f => pick(sp.fixes.indexOf(f.v) !== -1, "fix", f.v, esc(f.l))).join("");
+  putButtons("subject-kinds", SUBJECT_KINDS.map(k => pick(sp.subjectKind === k.v, "subject", k.v, esc(k.l), k.hint)).join(""));
+  putButtons("place-chips", PLACE_CHIPS.map(p => pick(sp.place === p, "place", p, esc(p))).join(""));
+  putButtons("flow-picks", FLOW_PATTERNS.map(f => pick(sp.flow === f.v, "flow", f.v,
+    '<span class="pick__name">' + esc(f.l) + '</span><span class="pick__desc">' + esc(f.desc) + "</span>", "", " pick--wide")).join(""));
+  putButtons("fix-picks", FIX_TARGETS.map(f => pick(sp.fixes.indexOf(f.v) !== -1, "fix", f.v, esc(f.l))).join(""));
 }
 
 function renderSimpleImages() {
@@ -434,13 +450,13 @@ function renderSimpleReadout() {
    こだわりモード
    ============================================================ */
 function renderModes() {
-  $("mode-grid").innerHTML = MODES.map(m =>
+  putButtons("mode-grid", MODES.map(m =>
     '<button type="button" class="mode-card' + (state.mode === m.id ? " on" : "") + '" data-mode="' + m.id + '" aria-pressed="' + (state.mode === m.id) + '">' +
     '<span class="mode-tag">' + esc(m.tag) + (m.recommend ? '<span class="rec">MVにおすすめ</span>' : "") + "</span>" +
     '<span class="mode-name">' + esc(m.name) + "</span>" +
     '<span class="mode-desc">' + esc(m.desc) + "</span>" +
     "</button>"
-  ).join("");
+  ).join(""));
   const m = MODES.find(x => x.id === state.mode);
   $("prepare-box").innerHTML = "<h3>用意するもの</h3><ul>" + m.prepare.map(p => "<li>" + esc(p) + "</li>").join("") + "</ul>";
 }
@@ -576,7 +592,7 @@ function renderFrames() {
 
 /* 編集：変えるところ */
 function renderChanges() {
-  $("edit-quick").innerHTML = EDIT_QUICK.map((q, i) => '<button type="button" class="pick" data-quick="' + i + '">＋ ' + esc(q.l) + "</button>").join("");
+  putButtons("edit-quick", EDIT_QUICK.map((q, i) => '<button type="button" class="pick" data-quick="' + i + '">＋ ' + esc(q.l) + "</button>").join(""));
   const list = state.edit.changes;
   $("change-list").innerHTML = !list.length ? '<p class="empty">上の候補を押すか、「＋ 変えるところを追加」で足してください。</p>' : list.map((c, i) => {
     const k = EDIT_KINDS.find(x => x.v === c.kind) || EDIT_KINDS[EDIT_KINDS.length - 1];
@@ -703,13 +719,13 @@ function renderVerify() {
   const head = '<h3 class="verify-head">点検' +
     '<span class="pill err' + (nErr ? "" : " off") + '">直す ' + nErr + "</span>" +
     '<span class="pill warn' + (nWarn ? "" : " off") + '">注意 ' + nWarn + "</span></h3>";
-  $("verify").innerHTML = head + (!issues.length
+  putButtons("verify", head + (!issues.length
     ? '<p class="verify-clean">気になる所は見つかりませんでした。</p>'
     : '<ul class="verify-list">' + issues.map((x, i) =>
       '<li class="lv-' + x.level + '"><span class="vid">' + NAMES[x.level] + "</span>" +
       '<span class="vmsg">' + esc(x.msg) + (x.hint ? '<span class="vhint">' + esc(x.hint) + "</span>" : "") +
       (x.fix ? '<button type="button" class="fix-btn" data-fix-no="' + i + '">' + esc(x.fix.label) + "</button>" : "") +
-      "</span></li>").join("") + "</ul>");
+      "</span></li>").join("") + "</ul>"));
   $("btn-copy").className = nErr ? "primary has-error" : "primary";
 }
 
@@ -1347,7 +1363,8 @@ function saveProject() {
   if (!ok) {
     state.savedName = before;
     notice("「" + name + "」を保存できませんでした。端末の空き容量が足りないか、保存が止められています。「JSON書出」で控えを書き出すか、使わない作品・参考の絵を消してから、もう一度保存してください。");
-    refreshProjectList();
+    toast("保存できませんでした");
+    refreshProjectList(before);
     return;
   }
   saveNow();

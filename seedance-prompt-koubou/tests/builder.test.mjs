@@ -120,3 +120,21 @@ test('文のつなぎ：「。。」や空のかっこが出ない', () => {
     }
   }
 })
+
+test('編集で頼む変更と、ぶつかる「変えない」は入れない', () => {
+  const s = pro(); s.mode = 'edit'; s.refs = [K.newRef('video')]
+  s.guards.locks = ['顔立ち・髪型は最後まで同一に保つ', '全体の色味と明るさを変えない', '衣装は途中で変えない']
+  s.edit.changes = [Object.assign(K.newChange('change'), { a: '時間帯と光', b: '夕方' })]
+  let t = K.Builder.build(s)
+  assert.ok(!/色味と明るさを変えない/.test(t)); assert.match(t, /衣装は途中で変えない/)
+  s.edit.changes = [Object.assign(K.newChange('change'), { a: '人物の衣装', b: '浴衣' })]
+  t = K.Builder.build(s)
+  assert.match(t, /色味と明るさを変えない/); assert.ok(!/衣装は途中で変えない/.test(t))
+})
+
+test('役割が空の参照があっても、作業用の言葉を貼り付ける文に入れない', () => {
+  const s = pro(); s.mode = 'lv1'; s.refs = [K.newRef('image')]
+  const t = K.Builder.build(s)
+  assert.ok(!/未記入/.test(t)); assert.match(t, /@Image 1 を参考にする。/)
+  assert.ok(ids(s, 'error').length)
+})

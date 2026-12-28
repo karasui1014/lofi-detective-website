@@ -1203,3 +1203,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible, .file-pick:focus-w
   .projectbar label { flex: 1 1 100%; margin: 0; }
 }
 .simple-img-grid .empty { grid-column: 1 / -1; }
+
+/* 右の欄が画面より長いと、下の「点検」がページの最後まで見えなかった。画面の中で動かせるようにする */
+@media (min-width: 1181px) {
+  .preview { max-height: calc(100vh - 68px); overflow-y: auto; overscroll-behavior: contain; }
+  .output { max-height: 36vh; }
+}

@@ -107,7 +107,8 @@ const Builder = (function () {
       if ((isKey(r) || isFrame(r)) && !uses) return;
       const target = (r.boundTo || "").trim();
       let t = map.get(r.id) + " は、" + (target && target !== "全体" ? target + "の" : "");
-      t += (uses || "（役割未記入）") + "だけの参考。";
+      /* 役割が空でも、貼り付ける文に「未記入」のような作業用の言葉は入れない（空なのは点検で知らせる） */
+      t = uses ? t + uses + "だけの参考。" : t.replace(/ は、$/, " を参考にする。");
       if (not) t += not + "は使わない。";
       rows.push(t);
     });
@@ -289,8 +290,18 @@ const Builder = (function () {
   }
 
   /* ---------- 変えないもの・崩れを防ぐ言葉（こうあってほしい姿で書く） ---------- */
+  const LOCK_CLASH = [
+    { lock: /色味|明るさ/, ask: /時間帯|光|明る|暗|色味|背景|場所|空|昼|夜|夕|朝|天気|天候|雨|雪/ },
+    { lock: /時間帯|天候/, ask: /時間帯|昼|夜|夕|朝|天気|天候|雨|雪|晴/ },
+    { lock: /背景|場所/,   ask: /背景|場所|舞台|景色/ },
+    { lock: /衣装/,       ask: /衣装|服|上着|シャツ|スカート|ドレス|コート|制服|着物/ },
+    { lock: /小道具/,     ask: /小道具|消す|足す|ギター|帽子|傘|本|花/ }
+  ];
   function secGuards(s, lang, H, noStyle) {
-    const rows = s.guards.locks.map(l => sentence(l));
+    /* 「時間帯を変える」と「色味と明るさを変えない」のように、頼む変更とぶつかる固定は外す */
+    const asked = s.mode === "edit" ? s.edit.changes.map(c => c.a + " " + c.b).join(" ") : "";
+    const clash = l => asked && LOCK_CLASH.some(x => x.lock.test(l) && x.ask.test(asked));
+    const rows = s.guards.locks.filter(l => !clash(l)).map(l => sentence(l));
     const st = styleOf(s);
     if (st.keep && !noStyle) rows.push(lang === "ja" ? st.keep.ja + "。" : st.keep.en + ".");
     const pos = s.guards.avoid.map(v => {
