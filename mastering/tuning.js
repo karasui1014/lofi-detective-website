@@ -62,9 +62,9 @@
 
     { id: 'desizzle', emoji: '✨', name: 'AI曲クリーン', tag: 'AI Clean', special: true,
       note: 'Suno などのAI曲向け。こもり・刺さり・ざらつきが目立ったところだけを、少し抑えます。小さい音は変えません。',
-      highpass: { f: 30 }, lowShelf: { f: 95, gain: 0.8 }, lowMid: { f: 380, gain: 0, q: 1.0 }, presence: { f: 2800, gain: 0.5, q: 0.9 }, air: { f: 12000, gain: 0 },
+      highpass: { f: 30 }, lowShelf: { f: 95, gain: 0.8 }, lowMid: { f: 380, gain: 0, q: 1.0 }, presence: { f: 2800, gain: 0.3, q: 0.9 }, air: { f: 12000, gain: 0 },
       tame: [
-        { key: 'mud',   type: 'bell',  f: 280,   q: 0.9, over: -20, rel: -3,  ratio: 2.5, max: 0 },
+        { key: 'mud',   type: 'bell',  f: 280,   q: 0.9, over: -18, rel: -1.5, ratio: 2.5, max: 0 },
         { key: 'harsh', type: 'bell',  f: 6500,  q: 0.8, over: -27, rel: -12, ratio: 4,   max: 0 },
         { key: 'grain', type: 'shelf', f: 10000,         over: -30, rel: -15, ratio: 4,   max: 0 },
       ],
@@ -103,7 +103,7 @@
     { id: 'loud', emoji: '📢', name: 'ラウド', tag: 'SNS/Club', special: false,
       note: '大きさ重視。SNS・クラブ向け。音量をそろえる配信サービスでは下げて再生されるので、大きく聞こえるとは限りません。',
       highpass: { f: 30 }, lowShelf: { f: 65, gain: 2.0 }, lowMid: { f: 300, gain: -0.5, q: 1.0 }, presence: { f: 3800, gain: 1.2, q: 1.0 }, air: { f: 11000, gain: 1.5 },
-      tame: [{ type: 'shelf', f: 7500, over: -25, rel: -11, ratio: 3, max: 4 }], lowpass: null, drive: 0.06, comp: { threshold: -24, knee: 14, ratio: 2.8, attack: 0.005, release: 0.10 }, width: 1.05, bassMonoHz: 110, lufs: -10.5, ceilingDb: -2.0, releaseMs: 60, limitMaxDb: 10 },
+      tame: [{ type: 'shelf', f: 7500, over: -23, rel: -10, ratio: 3, max: 3 }], lowpass: null, drive: 0.06, comp: { threshold: -24, knee: 14, ratio: 2.8, attack: 0.005, release: 0.10 }, width: 1.05, bassMonoHz: 110, lufs: -10.5, ceilingDb: -2.0, releaseMs: 60, limitMaxDb: 10 },
 
     { id: 'wide', emoji: '🌐', name: 'ワイド', tag: 'Stereo', special: false,
       note: '広がりのある立体的なステレオ。低域は中央に保ったままサイドを拡張し、低音を崩さない。',

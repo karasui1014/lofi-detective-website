@@ -175,6 +175,9 @@ canvas.wave{display:block;width:100%;height:74px;}
 .result-note li{padding-left:1.1em;position:relative;}
 .result-note li::before{content:'・';position:absolute;left:0;}
 .result-note .warn{color:var(--amber);}
+.exportrow{margin-top:.6rem;}
+.exportrow .sel,.exportrow .btn{min-height:44px;flex:1 1 auto;font-size:.8rem;}
+.transport .btn-ab,.transport .chk{min-height:44px;}
 /* AI曲クリーンの強さ */
 .clean-row{display:none;margin-top:.7rem;}
 .clean-row.show{display:block;}
@@ -266,10 +269,11 @@ button:focus-visible,.sel:focus-visible,.chk input:focus-visible,input[type=rang
           <button class="btn-play" id="playBtn" title="再生 / 一時停止" aria-label="再生">▶</button>
           <button class="btn btn-ab" id="abBtn" title="原音とマスター後を切り替え" aria-pressed="true"><span class="on">マスター後</span></button>
           <label class="chk" title="ONにすると、大きい方を小さい方に合わせて下げ、同じ音量で聴き比べます。書き出す音は変わりません"><input type="checkbox" id="lmatch" checked>音量合わせ</label>
-          <div style="flex:1"></div>
+        </div>
+        <div class="transport exportrow">
           <select id="outRate" class="sel" aria-label="書き出しの kHz"><option value="source" selected>元の kHz</option><option value="48000">48kHz（動画・配信）</option><option value="44100">44.1kHz（CD）</option></select>
           <select id="bitDepth" class="sel" aria-label="書き出しビット深度"><option value="24" selected>24-bit</option><option value="16">16-bit +ディザ</option></select>
-          <button class="btn btn-primary" id="dlBtn" title="マスター後をWAVで保存">⬇ WAV</button>
+          <button class="btn btn-primary" id="dlBtn" title="マスター後をWAVで保存">⬇ WAVを保存</button>
         </div>
         <div id="meters" style="margin-top:.8rem"></div>
         <div class="readout">
@@ -392,9 +396,9 @@ function showStats(){ const s=masteredMeta&&masteredMeta.stats; $('stOrig').inne
   else if(s.silent){ $('stMaster').textContent='無音'; $('stPeak').textContent='—'; $('stTarget').textContent='—'; $('stTargetK').textContent='スタイル目標'; li.push(['warn','音が入っていないようです。別のファイルを選んでください。']); }
   else{ $('stMaster').innerHTML=lufsHtml(s.lufs); $('stPeak').innerHTML=(Math.ceil(s.tpDb*10-1e-6)/10).toFixed(1)+'<small>dBTP</small>'; $('stTarget').innerHTML=s.target.toFixed(1)+'<small>LUFS</small>';
     const d=Math.round((s.lufs-s.target)*10)/10; $('stTargetK').innerHTML='目標との差 <b style="color:'+(s.reached?'var(--ok)':'var(--amber)')+'">'+(d===0?'±0.0':(d>0?'+':'')+d.toFixed(1))+'</b>';
-    if(!s.reached) li.push(['warn',`この曲は瞬間的な山が高いので、目標より ${Math.abs(d).toFixed(1)} 小さい所で止めました。これ以上大きくすると、音がつぶれて聞こえやすくなります。`]);
+    if(!s.reached) li.push(['warn',`この曲は瞬間的な山が高いので、目標より ${Math.abs(d).toFixed(1)}dB 小さい所で止めました。これ以上大きくすると、音がつぶれて聞こえやすくなります。`]);
     const mud=s.tame.find(t=>t.key==='mud'), hi=s.tame.filter(t=>t.key!=='mud');
-    if(hi.length){ const t=hi.reduce((a,b)=>b.maxDb*b.share>a.maxDb*a.share?b:a), sh=Math.round(t.share*100); li.push(['',sh<1?'高い音の刺さりは、ほとんど見つかりませんでした（抑えていません）。':`高い音が目立つ所だけ、最大 ${t.maxDb.toFixed(1)}dB 抑えました（曲の約${sh}%）。`]); }
+    if(hi.length){ const t=hi.reduce((a,b)=>b.maxDb*b.share>a.maxDb*a.share?b:a), sh=Math.round(t.share*100); li.push(['',sh<1?'高い音の刺さりは、ほとんど見つかりませんでした（抑えていません）。':`${sh>=35?'高い音が全体に強めの曲です。目立つ所を、':'高い音が目立つ所だけ、'}最大 ${t.maxDb.toFixed(1)}dB 抑えました（曲の約${sh}%）。`]); }
     if(mud&&mud.share>=.01) li.push(['',`低い音がこもった所を、最大 ${mud.maxDb.toFixed(1)}dB 抑えました（曲の約${Math.round(mud.share*100)}%）。`]);
     if(s.limitMaxDb>=.5) li.push(['',`音割れを防ぐため、いちばん高い山を ${s.limitMaxDb.toFixed(1)}dB 下げました。`]); }
   const ul=$('resultNote'); ul.textContent=''; for(const [c,t] of li){ const e=document.createElement('li'); e.className=c; e.textContent=t; ul.appendChild(e); } }
@@ -574,7 +578,7 @@ async function loadSong(file,isNew){
     const wasAt=isNew?0:player.currentOffset(); if(!isNew) player.pause();
     originalBuf=d.buf; origStats=stats; srcFile=file; srcRate=d.native; songName=file.name.replace(/\.[^.]+$/,'').trim()||'master'; masteredBuf=null; masteredMeta=null; player.offset=wasAt; rateSel=$('outRate').value;
     const k=r=>(r/1000)+'kHz', out=originalBuf.sampleRate; $('fname').textContent='🎵 '+file.name;
-    $('fmeta').textContent=`${fmtTime(originalBuf.duration)} · ${srcRate?(srcRate===out?k(out):`元は${k(srcRate)} → ${k(out)}で仕上げ`):`${k(out)}で仕上げ（元の kHz は読み取れませんでした）`} · ${d.channels===1?'モノラル':'ステレオ'}`;
+    $('fmeta').textContent=`${fmtTime(originalBuf.duration+0.01)} · ${srcRate?(srcRate===out?k(out):`元は${k(srcRate)} → ${k(out)}で仕上げ`):`${k(out)}で仕上げ（元の kHz は読み取れませんでした）`} · ${d.channels===1?'モノラル':'ステレオ'}`;
     setBusy(null); showBuffer(); showStats(); abMode='master'; await renderMaster(); if(isNew&&masteredBuf&&myToken+1===renderToken) toast('読み込み完了 — スタイルとEQで仕上げられます');
   }catch(e){ if(myToken!==renderToken) return; setBusy(null); const stopped=e&&e.name==='Cancelled'; if(!stopped) console.error(e); $('outRate').value=rateSel;
     if(originalBuf){ $('fname').textContent=before.f; $('fmeta').textContent=before.m; showStale(); toast(stopped?'読み込みをやめました。前の曲のままです':'この音源は読み込めませんでした。前の曲のままです'); }

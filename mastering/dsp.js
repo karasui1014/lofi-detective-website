@@ -92,16 +92,25 @@
   /* 64点の補間で、8倍の細かさまで調べる。全部を調べると重いので、12点の粗い見積もりで高そうな所だけにしぼる */
   const TAPS = 64;
   function bessel0(x) { let s = 1, t = 1; for (let k = 1; k < 40; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; if (t < 1e-14 * s) break; } return s; }
-  function interpKernel(frac, taps, beta) {
+  function interpKernel(frac, taps, beta, cut = 1) {
     const c = new Float64Array(taps), half = taps / 2; let sum = 0;
     for (let k = 0; k < taps; k++) {
-      const t = k - (half - 1) - frac, x = Math.PI * t, r = t / half;
+      const t = k - (half - 1) - frac, x = Math.PI * t * cut, r = t / half;
       c[k] = (Math.abs(t) < 1e-9 ? 1 : Math.sin(x) / x) * (Math.abs(r) >= 1 ? 0 : bessel0(beta * Math.sqrt(1 - r * r)) / bessel0(beta)); sum += c[k];
     }
     for (let k = 0; k < taps; k++) c[k] /= sum; return c;
   }
   const K4 = [0.25, 0.5, 0.75].map(f => interpKernel(f, TAPS, 5)), K8 = [0.125, 0.375, 0.625, 0.875].map(f => interpKernel(f, TAPS, 5));
-  const K4Q = [0.25, 0.5, 0.75].map(f => interpKernel(f, 12, 3));
+  /* ffmpeg の測定と同じ形の補間（32点・少し広めに通す）。超高域のノイズが多い音では上の補間より高く読むので、高い方を採る */
+  const K4F = [0.25, 0.5, 0.75].map(f => interpKernel(f, 32, 9, 0.97));
+  const K4Q = [0.25, 0.5, 0.75].map(f => interpKernel(f, 12, 1));
+  /* 粗い見積もりは、超高域までノイズがある音だと最悪で 0.885 倍に低く出る（実測）。見落とさないよう 0.8 で線を引く */
+  const ROUGH = 0.8, [Q1, Q2, Q3] = K4Q;
+  function roughMax(d, i) {
+    const s = i - 5; if (s < 0 || s + 12 > d.length) return interpMax(d, i, K4Q); let a = 0, b = 0, c = 0;
+    for (let t = 0; t < 12; t++) { const x = d[s + t]; a += Q1[t] * x; b += Q2[t] * x; c += Q3[t] * x; }
+    if (a < 0) a = -a; if (b < 0) b = -b; if (c < 0) c = -c; return a > b ? (a > c ? a : c) : b > c ? b : c;
+  }
   function interpMax(d, i, ks) { // d[i] と d[i+1] の間の山。端は無音として扱う
     let m = 0; const T = ks[0].length, s = i - T / 2 + 1, n = d.length;
     for (let p = 0; p < ks.length; p++) {
@@ -122,10 +131,10 @@
       let tp = this.tp, sp = this.sp; const s = TAPS, e = end - TAPS, view = b.subarray(0, end);
       for (let i = 2 * TAPS; i < end; i++) { const a = b[i] < 0 ? -b[i] : b[i]; if (a > sp) sp = a; if (a >= 0.9999) this.over++; }
       if (sp > tp) tp = sp;
-      const gate = Math.max(0.05, tp * 0.7);
+      const gate = Math.max(0.03, tp * 0.45);
       for (let i = s; i < e; i++) {
-        const x = b[i] < 0 ? -b[i] : b[i], y = b[i + 1] < 0 ? -b[i + 1] : b[i + 1]; if ((x < gate && y < gate) || interpMax(view, i, K4Q) < tp * 0.86) continue;
-        let m = interpMax(view, i, K4); if (m > tp * 0.92) { const m8 = interpMax(view, i, K8); if (m8 > m) m = m8; }
+        const x = b[i] < 0 ? -b[i] : b[i], y = b[i + 1] < 0 ? -b[i + 1] : b[i + 1]; if ((x < gate && y < gate) || roughMax(view, i) < tp * ROUGH) continue;
+        let m = interpMax(view, i, K4); if (m > tp * 0.85) m = Math.max(m, interpMax(view, i, K8), interpMax(view, i, K4F));
         if (m > tp) tp = m;
       }
       this.tp = tp; this.sp = sp;
@@ -362,16 +371,6 @@
       for (let i = 0; i < n; i++) { const x = Math.max(Math.abs(a[i]), Math.abs(b[i])), k = (s + i) / BLOCK | 0; if (x > peaks[k]) peaks[k] = x; }
     }
     const preLufs = lm.lufs; let targetNow = P.lufs, ceilDb = P.ceilingDb - E.tpMarginDb - 0.05;
-    // リミッターに引っかかりそうな所だけ、サンプルの間の山も調べる
-    const gHi = clamp(P.lufs - preLufs + P.limitMaxDb + 3, -60, E.maxGainDb), gate = dbToGain(ceilDb - gHi) * 0.6;
-    for (let s = 0; s < length; s += CHUNK) {
-      await step(io, 0.7 + s / length * 0.1); const e = Math.min(length - 1, s + CHUNK);
-      for (let c = 0; c < 2; c++) { const d = pre[c]; for (let i = s; i < e; i++) {
-        if (Math.abs(d[i]) < gate && Math.abs(d[i + 1]) < gate) continue;
-        const k = i / BLOCK | 0, k2 = (i + 1) / BLOCK | 0; if (interpMax(d, i, K4Q) < peaks[k] * 0.86) continue;
-        const m = interpMax(d, i, K4); if (m > peaks[k]) peaks[k] = m; if (m > peaks[k2]) peaks[k2] = m;
-      } }
-    }
     const gains = new Float32Array(nB), tmp = new Float32Array(nB), hopSq = new Float64Array(lm.nHops);
     const estimate = gDb => { // この音量で通したら、どんな大きさになるか（実際の音は作らずに見積もる）
       limiterGains(peaks, dbToGain(gDb), dbToGain(ceilDb), fs, E.lookaheadMs, P.releaseMs, gains, tmp);
@@ -379,10 +378,25 @@
       for (let b = 0; b < nB; b++) { const h = Math.floor(b * BLOCK / lm.hop); if (h < lm.nHops) hopSq[h] += energy[b] * gains[b] * gains[b] * g2; if (gains[b] < lim) hard++; }
       return { lufs: integrated(hopSq, lm.nHops, lm.hop, length), tooHard: hard > nB * 0.05 };
     };
+    const gHi = clamp(P.lufs - preLufs + P.limitMaxDb + 3, -60, E.maxGainDb);
+    const solve = () => { // 目標の音量になる上げ幅を探す。capped は、目標まで上げると抑えすぎになる曲
+      let lo = clamp(targetNow - preLufs - 1, -60, E.maxGainDb), hi = Math.max(lo, gHi), capped = true;
+      for (let k = 0; k < 16 && hi - lo > 0.004; k++) { const mid = (lo + hi) / 2, r = estimate(mid); if (r.tooHard) hi = mid; else if (r.lufs < targetNow) lo = mid; else { hi = mid; capped = false; } }
+      return { gDb: lo, capped };
+    };
+    // リミッターに引っかかりそうな所だけ、サンプルの間の山も調べる
+    const gate = dbToGain(ceilDb - solve().gDb - 1) * 0.5, near = gate * 1.7;
+    for (let s = 0; s < length; s += CHUNK) {
+      await step(io, 0.7 + s / length * 0.1); const e = Math.min(length - 1, s + CHUNK);
+      for (let c = 0; c < 2; c++) { const d = pre[c]; for (let i = s; i < e; i++) {
+        if (Math.abs(d[i]) < gate && Math.abs(d[i + 1]) < gate) continue;
+        const k = i / BLOCK | 0, k2 = (i + 1) / BLOCK | 0; if (roughMax(d, i) < peaks[k] * ROUGH) continue;
+        let m = interpMax(d, i, K4); if (m > near) m = Math.max(m, interpMax(d, i, K8), interpMax(d, i, K4F)); if (m > peaks[k]) peaks[k] = m; if (m > peaks[k2]) peaks[k2] = m;
+      } }
+    }
     let res, passes = 0, capped = false, trim = 0;
     for (;;) {
-      let lo = clamp(targetNow - preLufs - 1, -60, E.maxGainDb), hi = Math.max(lo, gHi), gDb = lo; capped = true;
-      for (let k = 0; k < 16; k++) { const mid = (lo + hi) / 2, r = estimate(mid); if (r.tooHard) hi = mid; else if (r.lufs < targetNow) lo = mid; else { hi = mid; capped = false; } gDb = lo; if (hi - lo < 0.004) break; }
+      const found = solve(), gDb = found.gDb; capped = found.capped;
       estimate(gDb); passes++;
       const g = dbToGain(gDb + trim), m2 = new LoudnessMeter(fs, length), tp = new TruePeakMeter(); let last = gains[0];
       for (let s = 0; s < length; s += CHUNK) {
