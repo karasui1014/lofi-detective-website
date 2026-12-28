@@ -349,7 +349,7 @@
     else if (["male", "boy"].includes(sel.singer)) add("Vocal Gender", "Male（男性）", "スタイル欄の声の指定とそろえます。欄が無ければ、そのままで大丈夫です。");
     else if (sel.singer === "duet") add("Vocal Gender", "選ばない", "片方を選ぶと、ふたりの声にならないおそれがあります。");
     add("Max Mode", "まずはオフ", "クレジットを多く使う、ていねいな設定です。2分を超える曲を仕上げるときや、最後まで声とスタイルをそろえたいときに試します。");
-    if (opt.excludeText) add("Exclude", "下の「除外」を貼る", "入れてほしくない音を書く欄です。Suno では Advanced Options の中にあります。");
+    if (opt.excludeText) add("Exclude", "上の「Exclude（除外）」の文を貼る", "入れてほしくない音を書く欄です。Suno では Advanced Options の中にあります。");
     return rows;
   }
 

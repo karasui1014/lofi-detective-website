@@ -116,7 +116,7 @@ main {
   padding: 0 6px;
   border-radius: 999px;
   background: var(--grad);
-  color: #fff;
+  color: #10100f;
   font-size: .9rem;
   font-weight: 800;
 }
@@ -267,7 +267,7 @@ label { display: block; margin: 12px 0 6px; font-size: .85rem; color: var(--text
 .btn:active { transform: scale(.97); }
 .btn.main {
   background: var(--grad);
-  color: #fff;
+  color: #10100f;
   box-shadow: 0 4px 18px rgba(237,166,59,.35);
 }
 .btn.main:hover { box-shadow: 0 6px 24px rgba(237,166,59,.5); }
@@ -300,7 +300,7 @@ label { display: block; margin: 12px 0 6px; font-size: .85rem; color: var(--text
   font-weight: 800;
   letter-spacing: .04em;
   background: var(--grad);
-  color: #fff;
+  color: #10100f;
   box-shadow: 0 6px 26px rgba(237,166,59,.45);
 }
 .btn.generate:hover { box-shadow: 0 8px 32px rgba(63,196,178,.55); }
@@ -425,7 +425,7 @@ label { display: block; margin: 12px 0 6px; font-size: .85rem; color: var(--text
   border-radius: 12px;
   background: rgba(255,107,107,.08);
 }
-.warnings p { margin: 4px 0; font-size: .82rem; }
+.warnings p { margin: 4px 0; font-size: .86rem; }
 
 .autofill-label {
   display: flex;
@@ -497,7 +497,7 @@ label { display: block; margin: 12px 0 6px; font-size: .85rem; color: var(--text
   padding: 12px 24px;
   border-radius: 999px;
   background: var(--grad);
-  color: #fff;
+  color: #10100f;
   font-size: .86rem;
   font-weight: 700;
   opacity: 0;
@@ -893,3 +893,133 @@ label { display: block; margin: 12px 0 6px; font-size: .85rem; color: var(--text
   0%   { box-shadow: 0 0 0 0 rgba(237,166,59,.55); border-color: var(--pink); }
   100% { box-shadow: 0 0 0 14px rgba(237,166,59,0); border-color: var(--line); }
 }
+
+/* ============================================================
+   Suno に貼る一式（出力）
+   ============================================================ */
+[hidden] { display: none !important; } /* .btn などの display に負けて、隠したものが出てしまうのを防ぐ */
+.sub-title { margin: 20px 0 6px; font-size: .98rem; }
+.field-title { margin: 14px 0 8px; font-size: .98rem; font-weight: 700; }
+.field-title label { display: inline; margin: 0; font-size: inherit; color: inherit; }
+.field-block { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); }
+.switch-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.switch-btn {
+  flex: 1 1 130px;
+  min-height: 48px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.switch-btn small { display: block; color: var(--text-dim); font-size: .72rem; font-weight: 400; }
+.switch-btn:hover { border-color: var(--pink); }
+.switch-btn.on { border-color: var(--pink); background: var(--grad-soft); color: #ffe4b8; }
+.switch-btn.on small { color: #f4d49a; }
+.ref-note { margin: 8px 0 12px; color: var(--text-dim); font-size: .8rem; }
+.ref-badge {
+  display: inline-block;
+  margin: 0 8px 2px 0;
+  padding: 1px 9px;
+  border: 1px solid rgba(167,139,250,.5);
+  border-radius: 999px;
+  color: #c4b1ff;
+  font-size: .72rem;
+  font-weight: 700;
+}
+.count-line { margin: 6px 0 0; color: var(--text-dim); font-size: .76rem; text-align: right; }
+.inline-warn { margin: 8px 0 0; color: #ffb0a8; font-size: .82rem; }
+.note-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.note-chips:empty { display: none; }
+#styled-lyrics, #lyrics-tagged { font-family: "SF Mono", Menlo, Consolas, "Hiragino Sans", monospace; font-size: .88rem; line-height: 1.7; }
+
+.warnings.tips-only { border-color: var(--line); background: var(--bg-panel-2); }
+.warn-title { color: var(--text-dim); }
+.warn-item { padding: 10px 0; border-top: 1px solid rgba(255,255,255,.08); }
+.fix-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.fix-btn {
+  min-height: 44px;
+  padding: 8px 15px;
+  border: 1px solid var(--pink);
+  border-radius: 999px;
+  background: transparent;
+  color: #ffe4b8;
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.fix-btn:hover { background: var(--grad-soft); }
+
+.fold { margin: 14px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-panel-2); padding: 0 14px; }
+.fold[open] { padding-bottom: 14px; }
+.fold > summary { padding: 12px 0; min-height: 44px; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.meaning-list { margin: 0; padding: 0; list-style: none; }
+.meaning-list li { display: grid; grid-template-columns: 5em 1fr 1fr; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: .84rem; }
+.mean-role { color: var(--text-dim); font-size: .76rem; }
+.mean-en { overflow-wrap: anywhere; }
+.mean-ja em { margin-left: 6px; padding: 0 7px; border-radius: 999px; background: rgba(147,147,159,.18); color: var(--text-dim); font-size: .7rem; font-style: normal; }
+
+.settings { margin: 0 0 10px; }
+.setting { display: grid; grid-template-columns: 8.5em 1fr; gap: 4px 12px; padding: 11px 0; border-top: 1px solid var(--line-soft); }
+.setting dt { color: var(--text-dim); font-size: .84rem; }
+.setting dd { margin: 0; }
+.setting strong { display: block; font-size: .95rem; }
+.setting dd span { color: var(--text-dim); font-size: .8rem; }
+.output-panel a { color: var(--orange); }
+
+/* ---------- 歌詞の区切り ---------- */
+select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+.sec-row { padding: 14px 0; border-top: 1px solid var(--line); }
+.sec-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: .92rem; }
+.sec-text small { color: var(--text-dim); font-size: .74rem; }
+.sec-text em { padding: 0 8px; border-radius: 999px; background: rgba(167,139,250,.18); color: #c4b1ff; font-size: .7rem; font-style: normal; }
+.sec-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.sec-controls label { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; }
+.sec-head { margin: 8px 0 0; color: var(--orange); font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .8rem; overflow-wrap: anywhere; }
+.sec-row details > summary { display: flex; align-items: center; min-height: 44px; color: var(--text-dim); font-size: .82rem; cursor: pointer; }
+.sec-row details > summary::before { content: "＋"; margin-right: 6px; }
+.sec-row details[open] > summary::before { content: "－"; }
+.sec-row details select { width: 100%; margin: 6px 0; }
+#section-rows { margin: 10px 0; border-bottom: 1px solid var(--line); }
+
+/* ---------- セクション演出の見出し ---------- */
+.section-fx-row { padding: 0; }
+.section-fx-row > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 48px; margin: 0; cursor: pointer; }
+.section-fx-row > summary::before { content: "＋"; color: var(--text-dim); }
+.section-fx-row[open] > summary::before { content: "－"; }
+.section-fx-row > summary small { color: var(--pink); font-weight: 400; }
+.section-fx-row[open] { padding-bottom: 12px; }
+.section-fx-row .chip { min-height: 44px; justify-content: center; }
+
+@media (max-width: 560px) {
+  .meaning-list li { grid-template-columns: 5em 1fr; }
+  .mean-ja { grid-column: 2; color: var(--text-dim); }
+  .setting { grid-template-columns: 1fr; }
+  .fix-btn { flex: 1 1 100%; text-align: center; }
+  textarea, input[type="text"], input[type="number"] { font-size: 16px; } /* 16px 未満だと、iPhone で押すたびに画面が拡大する */
+  #styled-lyrics, #lyrics-tagged { font-size: 16px; }
+}
+#section-editor, #output-panel, .warnings { scroll-margin-top: 76px; } /* 上に貼りつくタブに隠れないように */
+/* × は小さく見せたまま、押せる範囲だけ 44px にする */
+.tech-added-chip { min-height: 44px; }
+.tech-added-chip button { position: relative; width: 24px; height: 24px; color: var(--text); }
+.tech-added-chip button::after { content: ""; position: absolute; inset: -10px; }

@@ -245,7 +245,7 @@
   /** 歌詞を書き直したあとも、選び直した内容を引きつぐ（数が同じなら、順番で対応させる） */
   function carryEdits(before, after, edits) {
     const out = Object.assign({}, edits);
-    if (before.length === after.length) before.forEach((b, i) => { const k = after[i].key; if (edits[b.key] && !after.some(x => x.key === b.key) && !out[k]) out[k] = edits[b.key]; });
+    if (before.length === after.length) before.forEach((b, i) => { const k = after[i].key; if (edits[b.key] && !after.some(x => x.key === b.key) && !out[k]) { out[k] = edits[b.key]; delete out[b.key]; } });
     return out;
   }
 
@@ -289,11 +289,11 @@
     opt = opt || {};
     const fxFor = k => (sel.sectionFX && sel.sectionFX[k]) || [], notesFor = k => (sel.sectionNotes && sel.sectionNotes[k]) || [];
     const wants = k => fxFor(k).length + notesFor(k).length > 0;
-    const inst = sel.singer === "inst", out = [], usedFx = [], usedWho = [], clash = [], placed = new Set();
+    const inst = sel.singer === "inst", heads = {}, out = [], usedFx = [], usedWho = [], clash = [], placed = new Set();
     let list = blocks.map(b => Object.assign({}, b));
     const template = !list.length;
     if (template) {
-      if (!["intro", "verse", "prechorus", "chorus", "lastchorus", "bridge", "outro"].some(wants)) return { text: "", usedFx, usedWho, missing: [], clash, template: false, needless44: false };
+      if (!["intro", "verse", "prechorus", "chorus", "lastchorus", "bridge", "outro"].some(wants)) return { text: "", usedFx, usedWho, missing: [], clash, heads, template: false, needless44: false };
       // 歌詞が無くても、選んだ演出が消えないよう、骨組みだけを作る
       const pre = wants("prechorus") ? ["prechorus"] : [];
       list = ["intro", "verse", ...pre, "chorus", "verse", ...pre, "chorus", "bridge", "lastchorus", "outro"].map(kind => ({ key: "", kind, name: "", cueText: "", cues: [], body: "", ownCues: [], who: "" }));
@@ -329,15 +329,16 @@
         .map(s => String(s || "").trim().replace(/[[\]]/g, "")).filter(Boolean).filter((s, i, l) => l.findIndex(x => x.toLowerCase() === s.toLowerCase()) === i);
       if (b.kind === "verse") verse++;
       const tag = (W.KINDS.find(k => k.id === b.kind) || {}).tag;
-      const name = b.name || (b.kind === "verse" ? `Verse ${verse}` : tag);
-      out.push({ head: `[${name}${text.length ? ": " + text.join(", ") : ""}]`, body: renderBody(b.body, usedWho), after: after ? "[Instrumental Solo]" : "" });
+      const name = b.name || (b.kind === "verse" ? `Verse ${verse}` : tag), head = `[${name}${text.length ? ": " + text.join(", ") : ""}]`;
+      heads[b.key] = head;
+      out.push({ head, body: renderBody(b.body, usedWho), after: after ? "[Instrumental Solo]" : "" });
     });
 
     const top = (opt.meta || []).concat(opt.head || []);
     const text = [top.join("\n"), ...out.map(o => [o.head, o.body, o.after ? "\n" + o.after : ""].filter(Boolean).join("\n"))].filter(Boolean).join("\n\n");
     const missing = template ? [] : DB.sections.concat(W.LAST_CHORUS_ROW).filter(s => wants(s.id) && !placed.has(s.id))
       .map(s => ({ sec: s.id, label: s.label.replace(/\s*[(（].*$/, "").replace("だけ", ""), cues: fxFor(s.id).map(id => cueInfo(id, DB).label).concat(notesFor(s.id)) }));
-    return { text, usedFx: [...new Set(usedFx)], usedWho: [...new Set(usedWho)], missing, clash, template, needless44 };
+    return { text, usedFx: [...new Set(usedFx)], usedWho: [...new Set(usedWho)], missing, clash, heads, template, needless44 };
   }
 
   /** 冒頭の目印（[Genre: …] など）。スタイル欄と同じ内容になるので、ふだんは付けない */

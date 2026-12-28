@@ -290,7 +290,8 @@ function renderAdded() {
   if (!box) return;
   // リセット等で state 側から消えていたら、こちらも合わせる
   techState.added = techState.added.filter(a =>
-    a.kind === "bpm" ? state.bpm !== null : state.extras.includes(a.text));
+    // 速さをほかの所で変えたら、札も外す（札は「128 BPM」のまま、中身は68、を防ぐ）
+    a.kind === "bpm" ? `${state.bpm} BPM` === a.label : state.extras.includes(a.text));
   if (!techState.added.length) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
   box.innerHTML = `<p class="tech-added-title">スタイルプロンプトに追加済み（${techState.added.length}件）</p>`;
