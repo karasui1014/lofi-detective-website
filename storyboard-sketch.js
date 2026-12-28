@@ -38,6 +38,11 @@ const PLACES = {
   classroom: () => R(74, 22, 172, 50, 1.8) + L(0, 98, W, 98, 1.2, 0.5) + many(3, (i) => R(34 + i * 92, 112, 58, 7, 1.6) + L(40 + i * 92, 119, 40 + i * 92, 146, 1.4) + L(86 + i * 92, 119, 86 + i * 92, 146, 1.4)),
   stage: () => P(`M70 0L30 ${H - 34}M100 0L120 ${H - 34}M250 0L290 ${H - 34}M220 0L200 ${H - 34}`, 1.1, 0.4) + L(0, H - 34, W, H - 34, 2) + many(12, (i) => C(12 + i * 27, H - 12 - (i % 2) * 6, 8, 1.3, 0.55)) + many(4, (i) => R(62 + i * 60, 0, 16, 9, 1.4)),
   mountain: (h) => P(`M0 ${h}L62 ${h - 50}L104 ${h - 16}L168 ${h - 72}L232 ${h - 10}L268 ${h - 38}L320 ${h}`, 1.6) + P(`M150 ${h - 56}l10 8l8 -7l10 8`, 1.1, 0.6) + L(0, h, W, h, 1.4),
+  desert: (h) => P(`M0 ${h + 6}Q60 ${h - 26} 118 ${h - 4}Q176 ${h - 38} 246 ${h - 2}Q284 ${h - 16} 320 ${h - 6}`, 1.7) + P(`M118 ${h - 4}Q150 ${h + 14} 128 ${h + 40}M0 ${h + 46}Q110 ${h + 14} 214 ${h + 38}T320 ${h + 26}`, 1.4, 0.6) + many(4, (i) => P(`M${196 + i * 24} ${h + 50 + (i % 2) * 7}q9 -5 18 0`, 1, 0.45)),
+  lake: (h) => P(`M0 ${h}L58 ${h - 34}L96 ${h - 12}L150 ${h - 46}L214 ${h - 8}L262 ${h - 26}L320 ${h}`, 1.4, 0.6) + L(0, h, W, h, 1.8) + P(`M58 ${h + 6}L74 ${h + 26}M150 ${h + 6}L170 ${h + 34}M262 ${h + 5}L250 ${h + 20}`, 1, 0.35) + many(4, (i) => E(160, h + 50, 26 + i * 26, 4 + i * 4, 1, 0.45 - i * 0.07)),
+  ruins: (h) => L(0, h + 24, W, h + 24, 1.6) + P(`M40 ${h + 24}V${h - 40}L52 ${h - 50}L60 ${h - 36}V${h + 24}M112 ${h + 24}V${h - 8}L122 ${h - 16}L134 ${h - 4}V${h + 24}M206 ${h + 24}V${h - 52}H266V${h - 34}L256 ${h - 24}L262 ${h - 10}V${h + 24}M222 ${h + 24}V${h - 12}Q234 ${h - 28} 246 ${h - 12}V${h + 24}`, 1.8) + many(7, (i) => P(`M${20 + i * 44} ${h + 38 + (i % 3) * 9}l7 -7l9 3l3 6z`, 1.1, 0.5)),
+  castle: (h) => L(0, h + 24, W, h + 24, 1.6) + P(`M70 ${h + 24}V${h - 24}H250V${h + 24}M70 ${h - 24}V${h - 32}h14v8h14v-8h14v8h14v-8h14v8h14v-8h14v8h14v-8h14v8h14v-8h14v8h26M48 ${h + 24}V${h - 54}H84V${h - 32}M236 ${h - 24}V${h - 54}H272V${h + 24}M44 ${h - 54}L66 ${h - 78}L88 ${h - 54}ZM232 ${h - 54}L254 ${h - 78}L276 ${h - 54}Z`, 1.6) + P(`M142 ${h + 24}V${h + 2}Q160 ${h - 16} 178 ${h + 2}V${h + 24}`, 1.8),
+  hall: () => P(`M0 0L52 26L52 122L0 ${H}M320 0L268 26L268 122L320 ${H}M52 122L268 122M52 26L268 26`, 1.4, 0.6) + many(5, (i) => R(76 + i * 38, 30, 20, 5, 1.2, 0.6) + P(`M${80 + i * 38} 35L${70 + i * 38} 122M${92 + i * 38} 35L${102 + i * 38} 122`, 0.8, 0.16)) + many(4, (i) => L(52 - i * 15, 122 + i * 17, 268 + i * 15, 122 + i * 17, 0.9, 0.3)),
   forest: (h) => many(8, (i) => { const x = 14 + i * 42; const t = 60 + spread(i, 5) * 34; return P(`M${x} ${h + 22}L${x} ${h - t + 24}M${x - 18} ${h - 10}L${x} ${h - t}L${x + 18} ${h - 10}`, 1.4, 0.6); }) + L(0, h + 22, W, h + 22, 1.4),
   field: (h) => P(`M0 ${h + 4}Q90 ${h - 12} 170 ${h}T320 ${h - 4}`, 1.5) + many(26, (i) => P(`M${6 + i * 12.4} ${h + 34 + (i % 3) * 13}q2 -10 5 -14`, 1, 0.5)),
   park: (h) => PLACES.field(h) + P(`M262 ${h + 22}L262 ${h - 26}`, 2.4) + C(262, h - 42, 24, 1.5, 0.65),
@@ -50,14 +55,15 @@ const PLACES = {
   sky: (h) => many(3, (i) => P(`M${34 + i * 96} ${46 + (i % 2) * 30}q8 -16 24 -10q10 -12 24 0q16 0 14 12z`, 1.3, 0.55)) + L(0, h + 60, W, h + 60, 1.2, 0.5),
 };
 const PLACE_OF = [
-  [/^platform/, 'platform'], [/station/, 'station'], [/train|bus$/, 'train'], [/beach|island|tropics/, 'beach'], [/sea|lake|breakwater|lighthouse|river|port|harbor|ship|pool|underwater|sunken|waterfall|aquarium/, 'sea'],
+  [/^platform/, 'platform'], [/station/, 'station'], [/train|bus$/, 'train'], [/free-(?:band|studio)/, 'hall'], [/desert|oasis/, 'desert'], [/^lake$/, 'lake'], [/ruins|battlefield/, 'ruins'], [/castle/, 'castle'],
+  [/beach|island|tropics/, 'beach'], [/sea|breakwater|lighthouse|river|port|harbor|ship|pool|underwater|sunken|waterfall|aquarium/, 'sea'],
   [/drive|car$|taxi/, 'car'], [/highway/, 'highway'], [/alley/, 'alley'], [/rooftop/, 'rooftop'], [/city|crossing|neon|tower|suburb|town/, 'city'], [/bridge/, 'bridge'], [/road|street|slope|hill|stairs/, 'road'],
-  [/window/, 'window'], [/class|school(?!yard)|library/, 'classroom'], [/livehouse|club|theater|karaoke|circus|studio/, 'stage'], [/deepforest|forest/, 'forest'], [/mountain|snowfield|northland|desert/, 'mountain'],
+  [/window/, 'window'], [/class|school(?!yard)|library/, 'classroom'], [/livehouse|club|theater|karaoke|circus|studio/, 'stage'], [/deepforest|forest/, 'forest'], [/mountain|snowfield|northland/, 'mountain'],
   [/meadow|flowerfield|ricefield|schoolyard|field|garden/, 'field'], [/park|zoo|amusement/, 'park'], [/konbini|cafe|bar$|shop|market|restaurant|diner/, 'shop'], [/shrine|temple|church/, 'shrine'],
   [/space|moonland|mars/, 'space'], [/abovecloud|sky/, 'sky'],
 ];
 const placeKind = (c) => { const hit = PLACE_OF.find(([re]) => re.test(c.placeId)); return hit ? hit[1] : /部屋|室|家|館|店|屋/.test(c.place.ja) ? 'room' : 'road'; };
-const INSIDE = { train: 1, room: 1, window: 1, classroom: 1, stage: 1, car: 1 };
+const INSIDE = { train: 1, room: 1, window: 1, classroom: 1, stage: 1, hall: 1, car: 1 };
 
 /** 空の様子。夜は暗く塗り、星は点で打つ */
 function skyOf(c, kind, h) {
@@ -122,7 +128,26 @@ function profile(x, y, r) {
 const hand = (x, y, s, flip) => { const k = flip ? -1 : 1; const X = (n) => f(x + n * s * k); const Y = (n) => f(y + n * s); return body(`M${X(-3.4)} ${Y(1.5)}L${X(-1.2)} ${Y(0.8)}Q${X(-0.4)} ${Y(-0.6)} ${X(0.9)} ${Y(-0.7)}L${X(2.4)} ${Y(-0.5)}Q${X(2.8)} ${Y(-0.2)} ${X(2.4)} ${Y(0)}L${X(1.4)} ${Y(0.1)}L${X(2.2)} ${Y(0.4)}Q${X(2.4)} ${Y(0.8)} ${X(1.9)} ${Y(0.9)}L${X(1.2)} ${Y(0.8)}Q${X(1.6)} ${Y(1.5)} ${X(0.8)} ${Y(1.5)}Q${X(-0.6)} ${Y(2.1)} ${X(-1.4)} ${Y(1.9)}L${X(-3.4)} ${Y(3)}Z`, 2.2); };
 
 /* ════ 小道具（中心 0,0・大きさ 1 で描き、あとで拡大する） ════ */
+/** 翼を広げた影の形。竜だと分かるように、長い首と尾をつける */
+const DRAGON = () => P('M-6 8Q-34 -34 -74 -30Q-62 -18 -60 -4Q-48 -10 -40 4Q-28 -2 -18 14Q-40 26 -58 46Q-26 36 -4 22Q10 30 26 20Q40 8 44 -12L58 -10L70 -20L58 -30L44 -32Q34 -30 32 -14Q26 -2 14 2Q26 -34 66 -46Q34 -56 4 -34Q-4 -20 -6 8Z', 2, 0.88, '#6d5a41') + C(56, -22, 1.6, 1, 1, SKIN);
+/** 四本足の動物。耳と尾の形だけを変える */
+const BEAST = (ears, tail, coat) => P('M-34 34V8Q-34 -8 -14 -8H12Q14 -22 26 -26L40 -20L46 -10L34 -4Q30 6 28 10V34H20V14H-22V34Z', 2.2, 0.9, coat || SKIN) + P(ears, 2, 0.9, coat || SKIN) + P(tail, 2.4, 0.9) + C(32, -17, 1.6, 1, 0.9, INK);
 const THINGS = [
+  [/恐竜/, () => P('M-60 26Q-34 20 -22 0Q-14 -14 4 -18Q8 -44 26 -46H48L52 -34L32 -30Q28 -10 18 6L20 34H10L6 16H-4L-6 34H-16L-18 14Q-34 28 -60 26Z', 2.2, 0.9, SKIN) + P('M20 -10L32 -6L30 0', 2) + C(34, -40, 1.8, 1, 0.9, INK)],
+  [/竜|ドラゴン|龍/, DRAGON],
+  [/剣|刃|刀/, () => `<g transform="rotate(24)">${P('M-5 14L-4 -44L0 -56L4 -44L5 14Z', 2.2, 0.9, SKIN)}${L(0, 10, 0, -46, 1, 0.5)}${P('M-20 14H20V20H-20ZM-4 20H4V40H-4Z', 2.2, 0.9, SKIN)}${C(0, 44, 5, 2, 0.9, SKIN)}</g>`],
+  [/羽根|羽毛|翼/, () => `<g transform="rotate(28)">${P('M0 46Q-26 14 -16 -18Q-8 -44 6 -52Q24 -20 14 14Q10 32 0 46Z', 2, 0.9, SKIN)}${L(0, 58, 4, -44, 1.6, 0.8)}${P('M2 -20L-13 -10M2 -4L-16 8M2 12L-13 24M3 -26L15 -16M3 -8L17 2M2 8L13 18', 1, 0.5)}</g>`],
+  [/旗/, () => L(-34, -48, -34, 52, 3, 0.9) + P('M-34 -46Q-10 -58 10 -44T48 -46V-6Q28 6 8 -6T-34 -6Z', 2.2, 0.9, SKIN) + P('M-24 -30Q-6 -40 12 -28T40 -30', 1, 0.45)],
+  [/ペンギン/, () => P('M0 -40Q22 -38 20 -8Q28 10 18 34H-18Q-28 10 -20 -8Q-22 -38 0 -40Z', 2.2, 0.9, '#6d5a41') + P('M0 -14Q14 -8 12 14Q12 32 0 34Q-12 32 -12 14Q-14 -8 0 -14Z', 1.4, 0.9, SKIN) + C(-6, -26, 2, 1, 1, SKIN) + C(6, -26, 2, 1, 1, SKIN) + P('M-4 -20H4L0 -13ZM-14 38H-4M4 38H14', 2)],
+  [/竹とんぼ/, () => P('M-44 -22Q-20 -34 0 -22Q20 -10 44 -22', 5, 0.8) + L(0, -22, 0, 44, 3, 0.9)],
+  [/とんぼ/, () => `<g transform="rotate(-24)">${P('M-4 -34H4L3 44H-3Z', 1.8, 0.9, '#a8977c')}${C(0, -38, 6, 2, 0.9, SKIN)}${E(-28, -20, 26, 6, 1.6, 0.8, SKIN)}${E(28, -20, 26, 6, 1.6, 0.8, SKIN)}${E(-24, -4, 22, 5, 1.6, 0.8, SKIN)}${E(24, -4, 22, 5, 1.6, 0.8, SKIN)}</g>`],
+  [/狼|オオカミ/, () => BEAST('M20 -24L20 -44L31 -27M32 -25L38 -43L42 -21', 'M-34 6Q-58 18 -56 36Q-42 32 -34 18', '#a8977c')],
+  [/犬|いぬ/, () => BEAST('M22 -25Q12 -22 14 -8M32 -25', 'M-34 6Q-52 2 -50 -18')],
+  [/きつね|キツネ/, () => BEAST('M20 -24L20 -42L30 -27M32 -24L38 -40L41 -20', 'M-34 8Q-62 10 -60 -16Q-46 -14 -34 8')],
+  [/うさぎ|ウサギ/, () => P('M-26 34Q-32 4 0 2Q26 2 26 34Z', 2.2, 0.9, SKIN) + C(18, -8, 14, 2.2, 0.9, SKIN) + E(12, -34, 5, 16, 2, 0.9, SKIN) + E(24, -34, 5, 16, 2, 0.9, SKIN) + C(22, -10, 1.8, 1, 0.9, INK) + C(-28, 24, 6, 1.8, 0.9, SKIN)],
+  [/くま|クマ|熊/, () => E(0, 14, 28, 26, 2.2, 0.9, SKIN) + C(0, -22, 18, 2.2, 0.9, SKIN) + C(-14, -36, 6, 2, 0.9, SKIN) + C(14, -36, 6, 2, 0.9, SKIN) + C(-6, -24, 1.8, 1, 0.9, INK) + C(6, -24, 1.8, 1, 0.9, INK) + E(0, -15, 6, 4, 1.4)],
+  [/魚|金魚/, () => P('M-34 0Q-8 -26 26 0Q-8 26 -34 0ZM24 0L46 -16L42 0L46 16Z', 2.2, 0.9, SKIN) + C(-20, -3, 2, 1, 0.9, INK) + P('M-6 -10Q0 0 -6 10', 1.2, 0.6)],
+  [/シンバル|小太鼓|ドラム(?!缶)/, () => E(0, 14, 34, 9, 2.2, 0.9, SKIN) + P('M-34 14V34Q0 50 34 34V14', 2.2, 0.9, SKIN) + E(24, -28, 26, 5, 2.2, 0.9, SKIN) + L(24, -24, 24, 12, 2) + P('M-40 -26L-8 8', 3, 0.8)],
   [/切符|チケット/, () => R(-34, -16, 68, 32, 1.8, 0.9, SKIN) + L(-14, -16, -14, 16, 1, 0.5) + L(-6, -5, 24, -5, 1.4, 0.6) + L(-6, 5, 14, 5, 1.2, 0.5)],
   [/砂時計/, () => P('M-16 -34L16 -34M-16 34L16 34M-13 -34Q-13 -10 0 0Q13 -10 13 -34M-13 34Q-13 10 0 0Q13 10 13 34', 2, 0.9) + L(0, 0, 0, 24, 1.2) + P('M-10 32Q0 18 10 32Z', 1, 0.8, INK)],
   [/時計|秒針|針/, () => C(0, 0, 34, 2.2, 0.9, SKIN) + many(12, (i) => { const a = (i * Math.PI) / 6; return L(Math.cos(a) * 28, Math.sin(a) * 28, Math.cos(a) * 32, Math.sin(a) * 32, 1.4, 0.7); }) + L(0, 0, 0, -22, 2.2, 0.9) + L(0, 0, 15, 8, 2.4, 0.9)],
@@ -155,9 +180,9 @@ const THINGS = [
   [/箱/, () => P('M-32 -8L0 -20L32 -8L0 6ZM-32 -8V24L0 38V6M32 -8V24L0 38', 2.2, 0.9, SKIN)],
   [/紙ひこうき|飛行機/, () => P('M-40 8L42 -26L4 28L-4 12Z M42 -26L-4 12', 2.2, 0.9, SKIN)],
   [/糸|結び/, () => P('M-54 -6Q-20 16 0 0Q14 -16 0 -18Q-14 -16 0 0Q20 16 54 -6', 2.2)],
-  [/鏡|ガラス|金属/, () => E(0, -4, 25, 36, 2.6, 0.9, SKIN) + P('M-12 -20L4 -30M-14 -4L14 -24', 1.3, 0.5)],
+  [/鏡(?!のよう)|ガラス|金属/, () => E(0, -4, 25, 36, 2.6, 0.9, SKIN) + P('M-12 -20L4 -30M-14 -4L14 -24', 1.3, 0.5)],
   [/猫|ねこ/, () => P('M-14 34Q-24 4 -11 -8L-13 -24L-4 -16H6L14 -24L12 -8Q24 6 16 34Z', 2.2, 0.9, SKIN) + C(-5, -8, 1.5, 1, 0.9, INK) + C(5, -8, 1.5, 1, 0.9, INK) + P('M16 32Q38 28 32 8', 2.2)],
-  [/鳥|カモメ|つばめ/, () => P('M-46 -8Q-26 -26 -12 -4Q2 -26 22 -10M4 20Q18 6 28 20Q40 6 52 16', 2.2)],
+  [/鳥|カモメ|つばめ|カラス/, () => P('M-46 -8Q-26 -26 -12 -4Q2 -26 22 -10M4 20Q18 6 28 20Q40 6 52 16', 2.2)],
   [/花火/, () => many(16, (i) => { const a = (i * Math.PI) / 8; return L(Math.cos(a) * 12, Math.sin(a) * 12, Math.cos(a) * (i % 2 ? 42 : 32), Math.sin(a) * (i % 2 ? 42 : 32), 1.6, 0.8); })],
   [/月/, () => C(0, 0, 28, 2.2, 0.9, SKIN) + C(-8, -6, 5, 1.2, 0.5) + C(9, 8, 4, 1.2, 0.5)],
   [/雪だるま/, () => C(0, 16, 22, 2.2, 0.9, SKIN) + C(0, -16, 14, 2.2, 0.9, SKIN)],
@@ -172,6 +197,10 @@ const THINGS = [
 const SCALE = { front: 1.05, macro: 1.75, top: 1.1, gap: 0.8 };
 const FALLS = /影だけ|影が|地平|景色|遠く|道|街の|空|海/;
 
+/** 形を描けない生き物は、別の動物で代わりにせず、名前を書く。読みこんだ控えの文字も通るので、記号は必ず文字に直す */
+const text = (v) => String(v).slice(0, 12).replace(/[&<>"']/g, (x) => '&#' + x.charCodeAt(0) + ';');
+const nameTag = (name) => E(0, 0, 50, 30, 2.2, 0.9, SKIN) + `<text x="0" y="6" text-anchor="middle" font-size="${Math.min(18, Math.floor(88 / Math.max(3, String(name).slice(0, 12).length)))}" font-family="sans-serif" fill="${INK}">${text(name)}</text>`;
+
 /** 下絵の中身。cams は storyboard.html のカメラ矢印（無ければ描かない） */
 function draw(c, o) {
   // 「街の灯」「地平線」のように、場所の向こうの景色を見せるカットは、その景色を描く
@@ -185,7 +214,7 @@ function draw(c, o) {
   const id = ((o && o.id) || 'sk') + c.i;
   const rough = `<filter id="${id}" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="${c.i + 2}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>`;
   let subject = '';
-  if (c.human && c.creature) subject = `<g transform="translate(160 104) scale(1.3)">${((THINGS.find(([re]) => re.test(c.who.ja)) || THINGS.find(([re]) => re.test('猫')))[1])()}</g>`;
+  if (c.human && c.creature) subject = `<g transform="translate(160 104) scale(1.3)">${(((THINGS.find(([re]) => re.test(c.who.ja)) || [])[1]) || (() => nameTag(c.who.ja)))()}</g>`;
   else if (c.human) subject = figure(c);
   else if (!(FALLS.test(c.ja) && !close) && c.comp !== 'wide') {
     const hit = THINGS.map(([re, fn]) => ({ at: c.ja.search(re), word: (c.ja.match(re) || [''])[0], fn })).filter((x) => x.at >= 0 && !(INSIDE[kind] && /月|雲/.test(x.word))).sort((a, b) => a.at - b.at)[0];
@@ -195,7 +224,7 @@ function draw(c, o) {
     const hit = THINGS.map(([re, fn]) => ({ at: c.ja.search(re), word: (c.ja.match(re) || [''])[0], fn })).filter((x) => x.at >= 0 && !(INSIDE[kind] && /月|雲/.test(x.word))).sort((a, b) => a.at - b.at)[0];
     if (hit && !(kind === 'platform' && c.comp === 'wide' && /ホームに光/.test(c.ja))) subject = `<g transform="translate(176 ${h + 4}) scale(.62)">${hit.fn()}</g>`;
   }
-  if (!c.human && /影/.test(c.ja)) subject += `<g opacity=".45" transform="translate(196 ${h + 16}) skewX(24) scale(1 -.8)">${person(0, 0, 70, 'walk', INK)}</g>`;
+  if (!c.human && /影/.test(c.ja) && !/(?:狼|カラス|竜|雲|木|塔|ラジオ|旗|フェンスのひし形)の.{0,4}影|細い影|濃い影/.test(c.ja)) subject += `<g opacity=".45" transform="translate(196 ${h + 16}) skewX(24) scale(1 -.8)">${person(0, 0, 70, 'walk', INK)}</g>`;
   const gap = c.comp === 'gap' ? P(`M0 0H70Q42 90 58 ${H}H0ZM320 0H258Q282 80 264 ${H}H320Z`, 1.6, 0.55, '#8d7a5f') : '';
   // 映画の横長（2.39:1）では上下が切れるので、全身の人物は少し小さくして、頭と足を枠に入れる
   if (c.human && o && o.ratio === '2.39:1' && /^(full|low|up|side|shadow|high)$/.test(c.comp)) subject = `<g transform="translate(160 90) scale(.74) translate(-160 -90)">${subject}</g>`;

@@ -10,6 +10,7 @@ const T = need('../storyboard-timing.js')
 const E = need('../storyboard-engine.js')
 const S = need('../storyboard-send.js')
 const P = need('../storyboard-edit.js')
+const K = need('../storyboard-sketch.js')
 need('../shared/ai-facts.js')
 const FACTS = globalThis.STUDIO_FACTS
 const SONGS = { 夏: A, 夜の街: B, 英語まじり: C, 故郷: D, ファンタジー: F }
@@ -190,4 +191,16 @@ test('言葉：試験の5曲の行のうち、絵の手がかりが無い行は3
 })
 test('文：星の言いかえを重ねない', () => {
   board(flat(B), { request: 'ずっと夜。星空' }).cuts.forEach((c) => { for (const p of [E.imagePrompt(c).ja, E.motionPrompt(c).ja]) assert.doesNotMatch(p, /小さな点の.*光の点|光の点の.*光の点のよう/) })
+})
+
+// ───────── 下絵 ─────────
+test('下絵：竜・砂漠・剣・羽根を、別の物で代わりに描かない。知らない生き物は名前を書く', () => {
+  const c0 = board(flat(F, T_EN)).cuts[5]
+  const draw = (o) => K.draw({ ...c0, i: 1, human: false, creature: false, who: null, weather: null, time: 'noon', placeId: 'road', comp: 'front', ja: '', ...o }, {}).body
+  const beast = (ja) => draw({ human: true, creature: true, who: { ja, en: 'x' }, comp: 'full', ja: ja + 'が歩く' })
+  const names = ['竜', '猫', '犬', '狼', 'うさぎ', 'くま', '恐竜', 'ペンギン']; assert.equal(new Set(names.map(beast)).size, names.length)
+  assert.match(beast('くらげ'), />くらげ<\/text>/)
+  const bad = beast('<img src=x onerror=1>'); assert.doesNotMatch(bad, /<img/); assert.match(bad, /&#60;img/)
+  const wide = (placeId) => draw({ placeId, comp: 'wide', ja: '景色' }); assert.equal(new Set(['desert', 'mountain', 'ruins', 'lake', 'sea', 'castle', 'free-studio', 'livehouse'].map(wide)).size, 8)
+  const blank = draw({ ja: '何もない' }); for (const ja of ['地面に立った剣に、朝日が当たる', '白い羽根が一枚、ゆっくり落ちてくる', '大きな旗が、風を受けてはためく']) assert.notEqual(draw({ ja }), blank, ja)
 })
