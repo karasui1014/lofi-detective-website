@@ -31,12 +31,13 @@ const wide = () => window.matchMedia("(min-width: 1100px)").matches;
    控えを取る・控えから戻す
    ============================================================ */
 function snapshot() {
-  const edit = id => { const e = $(id); return { value: e.value, made: e.dataset.made || "" }; };
+  // mine：作り直しで入れ替わった、手で直した文。「戻す」を出している間だけ控える
+  const edit = (id, back) => { const e = $(id); return { value: e.value, made: e.dataset.made || "", mine: $(back).hidden ? "" : e.dataset.mine || "" }; };
   return {
     v: 1, state: clone(state), lyrics: $("#lyrics-input").value, text: $("#wish-input").value,
     wish: start.wish && start.wish.text, genre: start.genre, wishFree: [...view.wishFree], mode: start.mode,
     view: { version: view.version, goal: view.goal, plan: view.plan, intro: view.intro, meta: view.meta },
-    exclude: edit("#exclude-output"), styled: edit("#styled-lyrics"), added: techState.added.map(a => a.id)
+    exclude: edit("#exclude-output", "#restore-exclude"), styled: edit("#styled-lyrics", "#restore-lyrics"), added: techState.added.map(a => a.id)
   };
 }
 const hasPicks = snap => !!(snap && CORE.buildParts(LIST, snap.state, {}).parts.length);
@@ -47,7 +48,7 @@ function restore(raw) {
   Object.assign(state, PICKS.cleanSelection(LIST, s.state, SECS));
   $("#lyrics-input").value = str(s.lyrics, 60000);
   $("#wish-input").value = str(s.text, 600);
-  view.found = null; view.wishFree = Array.isArray(s.wishFree) ? s.wishFree.filter(x => typeof x === "string") : [];
+  view.found = view.cut = null; view.wishFree = Array.isArray(s.wishFree) ? s.wishFree.filter(x => typeof x === "string") : [];
   view.version = v.version === "sentence" ? "sentence" : "tags"; view.goal = v.goal === "explore" ? "explore" : "exact";
   view.plan = ["free", "paid"].includes(v.plan) ? v.plan : ""; view.intro = v.intro !== false; view.meta = v.meta === true;
   $("#intro-toggle").checked = view.intro; $("#meta-toggle").checked = view.meta;
@@ -59,10 +60,11 @@ function restore(raw) {
   redraw();
   // 手で直してあった欄を戻す。作った文が変わっていたら、消さずに「戻す」を出す
   if (view.generated) [["#exclude-output", "#restore-exclude", s.exclude], ["#styled-lyrics", "#restore-lyrics", s.styled]].forEach(([t, b, x]) => {
-    if (!x || typeof x.value !== "string" || x.value === x.made || !x.value) return;
-    const e = $(t);
-    if (e.dataset.made === x.made) { e.value = x.value; e.dispatchEvent(new Event("input")); }
-    else if (e.value !== x.value) { e.dataset.mine = x.value; $(b).hidden = false; }
+    if (!x || typeof x.value !== "string") return;
+    const e = $(t), keep = text => { if (text && e.value !== text) { e.dataset.mine = text; $(b).hidden = false; } };
+    keep(str(x.mine, 60000)); // 前に直した文を、まだ戻せるようにしておく
+    if (x.value === x.made || !x.value) return;
+    if (e.dataset.made === x.made) { e.value = x.value; e.dispatchEvent(new Event("input")); } else keep(x.value);
   });
 }
 
@@ -191,7 +193,7 @@ function renderWish() {
   const sure = p.rows.filter(r => !r.weak && stillOn(r)), weak = p.rows.filter(r => r.weak && stillOn(r));
   const flow = p.flow.filter(f => f.secs.some(s => (state.sectionFX[s] || []).length || (state.sectionNotes[s] || []).length)), out = p.out.filter(o => state.excludeExtra.includes(o.en));
 
-  if (view.last && !wide()) { // スマホでは、できた文をその場で見せる（PC は右に出ている）
+  if (view.last && view.last.built.parts.length && !wide()) { // スマホでは、できた文をその場で見せる（PC は右に出ている）
     const now = el("div", "mini-out"); now.append(el("p", "mini-text", view.last[view.version]));
     const row = el("div", "btn-row"); row.append(btn("📋 スタイルをコピー", "btn main", () => $("#copy-style").click()));
     box.append(el("h3", "read-head", "できました"), now, row);
@@ -200,7 +202,7 @@ function renderWish() {
     box.append(el("h3", "read-head", "ジャンルが、まだ決まっていません"), el("p", "panel-note", "1つ選ぶと、速さや楽器もそろって、Suno に伝わりやすくなります。"), genreChips(p.alts));
   }
   if (sure.length) box.append(wishRows("読み取ったこと", "", sure));
-  if (flow.length) box.append(plainList("曲の途中の指示", "「歌詞欄に貼る」の文の中に入れました。", flow.map(f => [f.label, f.items.map(i => i.label).join("・")])));
+  if (flow.length) box.append(plainList("曲の途中の指示", flowNote(flow), flow.map(f => [f.label, f.items.map(i => i.label).join("・")])));
   if (out.length) box.append(plainList("入れない音", "除外欄に入れました。", out.map(o => [`「${o.word}」`, o.en])));
   if (weak.length) {
     const g = wishRows("書いていなかったので、仮に決めたこと", "違っていたら × で外すか、下の「くわしく変える」で選び直してください。", weak);
@@ -215,6 +217,12 @@ function renderWish() {
   if (unused.length) box.append(plainList("読んだけれど、入れていない言葉", "", unused));
   if (focus) box.focus({ preventScroll: true });
 }
+/** 入れた所を伝える。歌詞に、その区切りが見つからなくて入っていないものは、入れたと言わない */
+function flowNote(flow) {
+  const missing = view.last ? view.last.lyrics.missing.filter(m => flow.some(f => f.secs.includes(m.sec))) : [], secs = missing.map(m => m.sec);
+  const all = missing.length && flow.every(f => f.secs.every(s => secs.includes(s)));
+  return (all ? "" : "「歌詞欄に貼る」の文の中に入れました。") + (missing.length ? `${missing.map(m => m.label).join("・")}は、歌詞に見つからないので、まだ入っていません。「歌詞」のタブで、区切りの種類を選んでください。` : "");
+}
 function genreChips(ids) {
   const row = el("div", "chip-row");
   ids.forEach(id => row.append(btn(findGenre(id).label, "chip", () => { $("#wish-input").value = start.wish.text; runWish(start.wish.text, id); })));
@@ -225,28 +233,39 @@ function genreChips(ids) {
    自動の下書き
    ============================================================ */
 let saveTimer = null;
+const kept = { text: "", at: 0 }; // 最後に残した（または開いた）中身と、その時刻
 const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 500); };
 function saveNow() {
   clearTimeout(saveTimer);
   if (!start.ready) return;
-  const snap = snapshot();
+  const snap = snapshot(), now = JSON.stringify(snap), at = Date.now();
   try {
-    if (isEmpty(snap)) localStorage.removeItem(DRAFT_KEY);
-    else localStorage.setItem(DRAFT_KEY, JSON.stringify(Object.assign(snap, { tab: MY_TAB, at: Date.now() })));
+    const todo = PICKS.draftAction({ before: kept.text, now, empty: isEmpty(snap), stored: readDraft(), tab: MY_TAB, loadedAt: kept.at });
+    if (todo === "none") return;
+    if (todo === "remove") localStorage.removeItem(DRAFT_KEY);
+    else localStorage.setItem(DRAFT_KEY, JSON.stringify(Object.assign(snap, { tab: MY_TAB, at })));
+    kept.text = now; kept.at = at;
   } catch { if (!start.saveFailed) { start.saveFailed = true; toast("この端末に、下書きを残せませんでした。閉じると消えます"); } }
 }
 function readDraft() {
   try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); return d && typeof d === "object" && d.v === 1 ? d : null; } catch { return null; }
 }
-function draftNote(text, clear) {
+function draftNote(text, label, act) {
   const n = $("#draft-note"); n.innerHTML = ""; n.hidden = !text; if (!text) return;
-  n.append(document.createTextNode(text)); if (clear) n.append(btn("まっさらにする", "text-btn", startOver));
+  n.append(document.createTextNode(text)); if (label) n.append(btn(label, "text-btn", act));
+}
+/** ほかのタブで書いた続きを、この画面で開く。いまの中身は「戻す」で戻れる */
+function openOtherDraft() {
+  const d = readDraft();
+  if (!d || d.tab === MY_TAB) { toast("下書きは、もうこの画面の内容に変わっています"); draftNote(""); return; }
+  const before = snapshot();
+  restore(d); draftNote(""); offerUndo(before, "ほかのタブの続きを開きました。"); saveNow();
 }
 /** 選択も歌詞も消して、最初から。保存した履歴は残す */
 function startOver() {
   if (!confirm("書いた内容・歌詞・選択を消して、最初から始めますか？\n保存した履歴は残ります。")) return;
   const before = snapshot();
-  resetState(); clearStart(); $("#lyrics-input").value = ""; view.found = null; view.editorOpen = false; $("#section-editor").hidden = true;
+  resetState(); clearStart(); $("#lyrics-input").value = ""; view.found = view.cut = null; view.editorOpen = false; $("#section-editor").hidden = true;
   redraw(); setMode("wish"); offerUndo(before, "まっさらにしました。"); draftNote(""); saveNow();
 }
 function clearStart() { start.wish = null; start.genre = null; $("#wish-input").value = ""; techState.added = []; renderAdded(); renderWish(); }
@@ -298,9 +317,10 @@ function renderHistory() {
     if (h.title) item.append(el("strong", "history-title", String(h.title)));
     item.append(el("time", "", String(h.date || "")), el("p", "", h.prompt));
     if (full) row.append(btn("開く", "", () => openHistory(h)));
-    row.append(btn("スタイルをコピー", "", () => copyText(h.prompt, "スタイルをコピーしました")));
+    if (h.prompt) row.append(btn("スタイルをコピー", "", () => copyText(h.prompt, "スタイルをコピーしました")));
     if (h.exclude) row.append(btn("除外をコピー", "", () => copyText(String(h.exclude), "除外をコピーしました")));
-    row.append(btn("比べる", "", () => fillCompare(h.prompt)), btn("消す", "", () => removeHistory(h)));
+    if (h.prompt) row.append(btn("比べる", "", () => fillCompare(h.prompt)));
+    row.append(btn("消す", "", () => removeHistory(h)));
     item.append(row); if (!full) item.append(el("p", "panel-note", "前の版で保存した履歴です。選んだ内容は残っていないので、コピーだけできます。"));
     box.append(item);
   });
@@ -325,7 +345,7 @@ function checkShare() {
   const clear = () => { bar.hidden = true; history.replaceState(null, "", location.pathname + location.search); };
   bar.innerHTML = ""; bar.hidden = false;
   if (!got) { bar.append(el("p", "", "共有リンクの中身を読み取れませんでした。リンクが途中で切れていないか、確かめてください。"), btn("閉じる", "btn sub", clear)); return; }
-  const labels = pickedLabels(got.sel).concat(got.entries.length ? `辞典の表現×${got.entries.length}` : []), row = el("div", "btn-row");
+  const labels = pickedLabels(got.sel).concat(got.sel.extras.length ? `追加の指示×${got.sel.extras.length}` : [], got.entries.length ? `辞典の表現×${got.entries.length}` : []), row = el("div", "btn-row");
   row.append(btn("この設定で開く", "btn main", () => {
     clear();
     const before = snapshot(), part = got.sel; swapSelection(part, "共有された設定を開きました。");
@@ -376,10 +396,14 @@ function onRender() {
   if (!start.wish || !start.wish.plan.empty) renderWish(); // レシピなどに変えたときは、前の読み取りを片づける
   if (!$("#share-box").hidden) $("#share-box").hidden = true; // 選び直したら、前のリンクは古い
   const bar = $("#generate-bar"); bar.hidden = !view.generated;
-  $("#generate-btn").textContent = start.seen ? "📋 スタイルをコピー" : "✨ できた一式を見る";
+  barLabel();
   document.body.classList.toggle("made", view.generated);
   saveSoon();
 }
+
+/** 下のボタン。結果が見えていて、スタイルがあるときは、そのままコピーに使える */
+const canCopy = () => start.seen && !!(view.last && view.last.built.parts.length);
+function barLabel() { $("#generate-btn").textContent = canCopy() ? "📋 スタイルをコピー" : "✨ できた一式を見る"; }
 
 function initStart() {
   const row = $("#wish-example-chips");
@@ -398,23 +422,23 @@ function initStart() {
     offerUndo(before, "選択をリセットしました。歌詞は残しています。"); $("#start-panel").scrollIntoView({ behavior: calm(), block: "start" });
   });
   $("#compare-btn").addEventListener("click", runCompare);
-  $("#compare-fill").addEventListener("click", () => { if (view.last) fillCompare(view.last[view.version]); else toast("まだスタイルができていません"); });
+  $("#compare-fill").addEventListener("click", () => { if (view.last && view.last[view.version]) fillCompare(view.last[view.version]); else toast("まだスタイルができていません"); });
   ["#exclude-output", "#styled-lyrics", "#lyrics-input"].forEach(id => $(id).addEventListener("input", saveSoon));
   $$("[data-version],[data-goal],[data-plan]").forEach(b => b.addEventListener("click", () => { if (start.wish && !start.wish.plan.empty) renderWish(); saveSoon(); }));
 
   // 下のボタン：結果が見えているときは、そのままコピーできるようにする
   const old = $("#generate-btn"), fresh = old.cloneNode(true); old.replaceWith(fresh);
-  fresh.addEventListener("click", () => (start.seen ? $("#copy-style").click() : generate()));
+  fresh.addEventListener("click", () => (canCopy() ? $("#copy-style").click() : generate()));
   // コピーのボタンそのものが見えているときは、同じボタンが2つ並ぶので、下のほうを引っこめる
   if ("IntersectionObserver" in window) new IntersectionObserver(l => $("#generate-bar").classList.toggle("off", l[l.length - 1].isIntersecting), { rootMargin: "0px 0px -90px 0px" }).observe($("#copy-style"));
-  if ("IntersectionObserver" in window) new IntersectionObserver(l => { start.seen = l[l.length - 1].isIntersecting; $("#generate-btn").textContent = start.seen ? "📋 スタイルをコピー" : "✨ できた一式を見る"; }, { rootMargin: "-30% 0px -20% 0px" }).observe($("#output-panel"));
+  if ("IntersectionObserver" in window) new IntersectionObserver(l => { start.seen = l[l.length - 1].isIntersecting; barLabel(); }, { rootMargin: "-30% 0px -20% 0px" }).observe($("#output-panel"));
 
   if (FACTS) $("#facts-line").textContent = `Suno ${FACTS.suno.models.latest} に対応（${checkedText().split("。")[0]}）。`;
 
   const draft = readDraft();
-  if (draft) { restore(draft); draftNote("前回の続きから始めています。", true); } else setMode("wish");
+  if (draft) { restore(draft); kept.at = draft.at; draftNote("前回の続きから始めています。", "まっさらにする", startOver); } else setMode("wish");
   start.ready = true;
-  renderHistory(); renderWish(); render(); checkShare();
+  renderHistory(); renderWish(); render(); kept.text = JSON.stringify(snapshot()); checkShare();
 
   window.addEventListener("hashchange", checkShare);
   window.addEventListener("resize", () => { if (start.wide !== wide()) { start.wide = wide(); renderWish(); } });
@@ -422,7 +446,7 @@ function initStart() {
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
   window.addEventListener("storage", e => {
     if (e.key === LS_KEY) renderHistory();
-    if (e.key === DRAFT_KEY && e.newValue) draftNote("ほかのタブでも、このツールを開いています。自動の下書きは、最後にさわったほうだけが残ります。残したいものは「履歴に保存」を押してください。");
+    if (e.key === DRAFT_KEY && e.newValue) draftNote("ほかのタブでも、このツールを開いています。自動の下書きは、最後にさわったほうだけが残ります。この画面の内容を残したいときは「履歴に保存」を押してください。", "ほかのタブの続きを、ここで開く", openOtherDraft);
   });
 }
 

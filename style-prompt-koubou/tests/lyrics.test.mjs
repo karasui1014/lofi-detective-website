@@ -38,6 +38,33 @@ test('書いてある見出しを読み、二重に付けない', () => {
     '[Guitar Solo]': 'N', 'アウトロ': 'O', '[Pre-Chorus]': 'P', '[pre chorus]': 'P', '[Final Chorus]': 'L', 'Verse 2': 'V', '[Verse 1: soft female vocal]': 'V', '[Chorus | Key Change]': 'C', '<Bridge>': 'B'
   })) assert.equal(kinds('[Intro]\n\n' + h + '\n夜の街'), 'I' + k, h)
 })
+const plain = t => { const d = Y.detectSections(t); return Y.renderLyrics(DB, sel({}), Y.applyEdits(d, {}), { head: d.head, intro: false }).text }
+test('「1番」「2番」だけの行は歌詞に出さず、そこからAメロを始める', () => {
+  const want = `[Verse 1]\n${T.v1}\n\n[Chorus]\n${T.c}\n\n[Verse 2]\n${T.v2}\n\n[Chorus]\n${T.c}`
+  for (const [a, b] of [['1番', '2番'], ['【1番】', '【2番】'], ['＜１番＞', '＜２番＞'], ['[1番]', '[2番]'], ['■1番', '■2番'], ['一番', '二番']]) {
+    assert.equal(plain(`${a}\n${T.v1}\n\nサビ\n${T.c}\n\n${b}\n${T.v2}\n\nサビ\n${T.c}`), want, a)
+    assert.equal(plain(`${a}\n${T.v1}\n\n${T.c}\n\n${b}\n${T.v2}\n\n${T.c}`), want, a + ' 見出しはこれだけ')
+    assert.equal(plain(`${a}\nAメロ\n${T.v1}\nサビ\n${T.c}\n${b}\nAメロ\n${T.v2}\nサビ\n${T.c}`), want, a + ' すぐ下に見出し')
+  }
+  assert.equal(kinds(`1番\n${T.v1}\n\n${T.p}\n\nサビ\n${T.c}\n\n2番\n${T.v2}\n\n${T.p2}\n\nサビ\n${T.c}`), 'VPCVPC')
+  assert.ok(plain('一番\n大切な人').includes('一番'), '「二番」が無い「一番」は、歌詞の言葉')
+})
+test('飾りの付いた見出しも読む。かっこの中の指示は見出しに入れる', () => {
+  for (const [h, want] of Object.entries({
+    '【サビ（力強く）】': '[Chorus: powerful vocal]', 'サビ×2': '[Chorus]', 'サビ x2': '[Chorus]', 'サビ（繰り返し）': '[Chorus]', 'サビ（×2）': '[Chorus]', '※サビ': '[Chorus]', '《サビ》': '[Chorus]', '--サビ--': '[Chorus]', '〜サビ〜': '[Chorus]', 'サビ（2回）': '[Chorus]',
+    'サビ（女性・静かに）': '[Chorus: soft female vocal]', '【サビ：雨のように】': '[Chorus: 雨のように]', '[Chorus x2]': '[Chorus]', 'Chorus (Repeat)': '[Chorus]', 'Aメロ（ささやく）': '[Verse 1: whispered vocal]', '2番サビ（転調）': '[Chorus: key change up]'
+  })) assert.equal(plain('Bメロ\n改札の向こう\n\n' + h + '\n' + T.c), `[Pre-Chorus]\n改札の向こう\n\n${want}\n${T.c}`, h)
+  assert.match(Y.detectSections('サビ×2\nあ').note, /同じ歌詞をもう一度/, '外した印は、黙って捨てない')
+  for (const l of ['サビついた鍵（ねえ）', '※ここから先は', '--', '〜〜', 'end (of the world)', '夜×2']) assert.ok(plain('Aメロ\n夜の街\n' + l + '\n歩いた').includes('\n' + l + '\n'), l)
+})
+test('空行の所で分けられる。分けただけでは文は変わらず、種類を選ぶと変わる。書き直しても残る', () => {
+  const t = `[Verse 1]\n${T.v1}\n\n${T.c}\n\n${T.v2}\n\n[Outro]\n${T.o}`, d = Y.detectSections(t), k = d.blocks[0].key, go = (d, e) => Y.renderLyrics(DB, sel({}), Y.applyEdits(Y.splitBlocks(d, e), e), { intro: false }).text
+  assert.ok(Y.canSplit(d.blocks[0])); assert.ok(!Y.canSplit(d.blocks[1])); assert.equal(go(d, { [k]: { split: true } }), t)
+  const cut = Y.splitBlocks(d, { [k]: { split: true } }), e = { [k]: { split: true }, [cut.blocks[1].key]: { kind: 'chorus' }, [cut.blocks[2].key]: { kind: 'verse' } }
+  assert.equal(go(d, e), `[Verse 1]\n${T.v1}\n\n[Chorus]\n${T.c}\n\n[Verse 2]\n${T.v2}\n\n[Outro]\n${T.o}`)
+  const d2 = Y.detectSections(t.replace('手を振った', '手をのばした').replace('夜の街を', '真夜中を')), e2 = Y.carryEdits(d.blocks, d2.blocks, e), cut2 = Y.splitBlocks(d2, e2), e3 = Y.carryEdits(cut.blocks, cut2.blocks, e2)
+  assert.deepEqual(Y.applyEdits(cut2, e3).map(b => CODE[b.kind]).join(''), 'VCVO')
+})
 test('歌詞の言葉を、見出しと取り違えない', () => {
   for (const l of ['ソロ', 'end', 'break', '(ねえ聞いて)', 'サビしい夜', 'サビついた鍵', 'バースデー', 'verse of love', 'chorus of angels', 'ブリッジを渡る', 'イントロが流れて', '間奏のあいだに', 'solo', '1', '2人']) {
     const d = Y.detectSections('夜の街\n' + l + '\n歩いた')

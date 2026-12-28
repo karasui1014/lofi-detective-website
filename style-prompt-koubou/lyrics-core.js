@@ -28,9 +28,30 @@
     [/^(?:outro|ending|end|coda|アウトロ|後奏|エンディング|締め)$/i, "outro"],
     [/^(?:interlude|instrumental|instrumental break|break|間奏|ソロ|(?:[a-z-]+\s+)?solo)$/i, "interlude"]
   ];
+  /* 見出しのかっこ書きによく使われる言い方。ここに無い言葉は、書かれたまま見出しに入れる */
+  const JA_CUE = [
+    [/^(?:力強く|力づよく|熱く|歌い上げる?)$/, "belt"], [/^(?:静かに?|そっと|やさしく|優しく|弱く|小さく)$/, "soft"], [/^(?:ささや(?:く|き|くように)|ウィスパー|ウイスパー)$/, "whisper"],
+    [/^(?:裏声|ファルセット)$/, "falsetto"], [/^(?:語り|セリフ|台詞)$/, "spoken"], [/^ラップ$/, "rap"], [/^(?:ハモり?|ハモリ|コーラス)$/, "harmony"], [/^(?:みんなで|全員で|合唱|シンガロング)$/, "crowd"],
+    [/^ピアノ(?:だけ|のみ)$/, "pianoonly"], [/^アカペラ$/, "acapella"], [/^(?:転調|半音上げ|キー上げ)$/, "keyup"], [/^ドラム(?:なし|無し|抜き)$/, "nodrums"], [/^(?:フェードアウト|だんだん消える)$/, "fade"]
+  ];
+  const JA_WHO = [[/^(?:女性?|女の子)(?:ボーカル|パート)?$/, "female"], [/^(?:男性?|男の子)(?:ボーカル|パート)?$/, "male"], [/^(?:男女|二人|ふたり|2人|両方)(?:で)?$/, "both"]];
+  const AGAIN = /^(?:くり返し|繰り返し|くりかえし|繰返し|リピート|repeat|[x×✕*]\s*\d{1,2}|\d{1,2}\s*回(?:くり返し|繰り返し)?)$/i;
+  /** 見出しの飾り（※・--・×2・かっこ書き）を外して、名前と、かっこの中の指示に分ける */
+  function undress(raw) {
+    let t = half(raw).trim(), again = false; const notes = [];
+    t = t.replace(/^(?:[■●◆◇▼▽★☆・*#※]|[-–—―─=~〜]+)+\s*/, "").replace(/\s*(?:[-–—―─=~〜]+|[:：])$/, "").trim();
+    for (let i = 0; i < 4; i++) {
+      const p = /\s*\(\s*([^()]*?)\s*\)$/.exec(t), x = p ? null : /\s*(?:[×✕*]\s*\d{1,2}|\sx\s*\d{1,2}|(?:くり返し|繰り返し|くりかえし|繰返し|リピート|\srepeat))$/i.exec(t), m = p || x;
+      if (!m || !m.index) break;
+      t = t.slice(0, m.index).trim();
+      if (x || AGAIN.test(p[1])) again = true; else if (/^\d{1,2}$/.test(p[1])) t += p[1]; else if (p[1]) notes.unshift(p[1]);
+    }
+    return { name: t, notes, again };
+  }
+
   /** 「Verse 2」「1番サビ」「サビ2」→ 種類。見出しでなければ null */
   function kindOfName(raw) {
-    let t = half(raw).trim().replace(/^[■●◆◇▼▽★☆・*#＊]+\s*/, "").replace(/[:：]$/, "").trim();
+    let t = undress(raw).name;
     const ban = /^([1-9一二三四])\s*番(?:の)?\s*/.exec(t);
     if (ban) t = t.slice(ban[0].length);
     const head = /^([1-9])\s*(?=[a-dＡ-Ｄ]\s?メロ|サビ)/i.exec(t);
@@ -45,16 +66,27 @@
   function readHeading(line) {
     const t = line.trim();
     if (!t) return null;
-    const box = /^[[［【〔<＜〈]\s*([^[\]［］【】]+?)\s*[\]］】〕>＞〉]$/.exec(t);
+    const box = /^[[［【〔<＜〈《≪]\s*([^[\]［］【】]+?)\s*[\]］】〕>＞〉》≫]$/.exec(t);
     const round = !box && /^[(（]\s*([^()（）]+?)\s*[)）]$/.exec(t);
     const inner = box ? box[1] : round ? round[1] : t;
     // 「Chorus | Key Change」「Verse 1: soft vocal」「Verse 1 - Soft」の、名前と指示を分ける
     const cut = box ? /\s*(?:[|｜:：]|\s[-–—]\s)\s*/.exec(inner) : null;
-    const name = cut ? inner.slice(0, cut.index) : inner;
+    const name = cut ? inner.slice(0, cut.index) : inner, look = undress(name);
+    // 「1番」「2番」だけの行は、歌う言葉ではなく、そこからAメロが始まる印
+    if (/^(?:[1-9]|[一二三四])\s*番$/.test(look.name)) return { number: true, plain: !box && !round && /^一/.test(look.name) };
     const k = kindOfName(name);
     // かっこの無い1行は、歌詞の言葉でもあり得る（「solo」「end」など）ので、見出しにしか使わない語だけを読む
     if (k && !box && !round && /^(?:end|ending|break|(?:[a-z-]+\s+)?solo|coda|hook|refrain|ソロ|締め|歌い出し)$/i.test(k.base)) return null;
-    if (k) return { kind: k.kind, cues: k.cues, name: k.japanese ? "" : half(name).trim(), cueText: cut ? inner.slice(cut.index + cut[0].length).trim() : "" };
+    if (k) {
+      const cues = k.cues.slice(), text = [], known = s => JA_CUE.concat(JA_WHO).some(x => x[0].test(s)); let who = "";
+      look.notes.concat(cut ? inner.slice(cut.index + cut[0].length).trim() : []).filter(Boolean).forEach(note => {
+        // 「女性・力強く」は、どちらも知っている言葉のときだけ分ける。知らない言葉がまざっていれば、書かれたまま入れる
+        const bits = note.split(/\s*[・、,/]\s*/).filter(Boolean);
+        if (!bits.length || !bits.every(known)) { text.push(note); return; }
+        bits.forEach(s => { const c = JA_CUE.find(x => x[0].test(s)); if (!c) who = JA_WHO.find(x => x[0].test(s))[1]; else if (!cues.includes(c[1])) cues.push(c[1]); });
+      });
+      return { kind: k.kind, cues, name: k.japanese ? "" : look.name, cueText: text.join(", "), who, again: look.again };
+    }
     return box && /^[[［【]/.test(t) ? { cue: true } : null;
   }
 
@@ -187,15 +219,17 @@
     const src = String(text || "").replace(/\r\n?/g, "\n").trim();
     if (!src) return { blocks: [], head: [], basis: "empty", note: "" };
     const lines = src.split("\n"), head = [];
-    let items = [], cur = null, tags = 0, gap = false;
+    let items = [], cur = null, tags = 0, gap = false, number = false, again = false;
+    const twoVerses = lines.some(l => (readHeading(l) || {}).number && /[二2２]/.test(l)); // 「一番」だけの行は、歌詞の言葉かもしれない
     const start = o => { cur = Object.assign({ kind: null, name: "", cueText: "", cues: [], lines: [], tagged: false }, o); items.push(cur); };
     lines.forEach(line => {
       if (!line.trim()) { if (cur && cur.lines.length) { if (cur.tagged) cur.lines.push(""); else gap = true; } return; }
       const h = readHeading(line);
-      if (h && h.kind) { tags++; start({ kind: h.kind, name: h.name, cueText: h.cueText, cues: h.cues, tagged: true }); gap = false; return; }
+      if (h && h.number && (!h.plain || twoVerses)) { number = true; return; }
+      if (h && h.kind) { tags++; if (h.again) again = true; start({ kind: h.kind, name: h.name, cueText: h.cueText, cues: h.cues, tagWho: h.who, tagged: true }); gap = number = false; return; }
       // 冒頭の [Genre: …] [Mood: …] は、どの区切りのものでもないので、別に取っておく
       if (h && h.cue && !items.length) { head.push(line.trim()); return; }
-      if (!cur || gap) { start({}); gap = false; }
+      if (!cur || gap || number) { start({ number }); gap = number = false; }
       cur.lines.push(line.replace(/\s+$/, ""));
     });
     items = items.map(x => Object.assign(x, { body: x.lines.join("\n").replace(/^\n+|\n+$/g, "") }));
@@ -207,25 +241,46 @@
       else if (items[0].body.split("\n").length >= 8) note = "空行が無いので、区切りを見つけられませんでした。サビやAメロの前に空行を入れると、分けて選べるようになります。";
     }
 
-    const loose = items.filter(x => !x.tagged);
     let basis = "tag", fam;
     if (!tags) {
       const r = assignKinds(items.map(x => x.body));
-      items.forEach((x, i) => { x.kind = r.kinds[i]; x.sure = r.basis === "repeat" ? "repeat" : "order"; });
+      items.forEach((x, i) => { x.kind = x.number && !(r.basis === "repeat" && /^(?:last)?chorus$/.test(r.kinds[i])) ? "verse" : r.kinds[i]; x.sure = r.basis === "repeat" ? "repeat" : "order"; });
       basis = r.basis; fam = r.fam;
     } else {
-      // 見出しがある歌詞で、見出しの前に書かれた部分だけを見当で決める
-      loose.forEach((x, i) => { x.kind = i === 0 ? "verse" : i === loose.length - 1 && items[loose.length] && /chorus$/.test(items[loose.length].kind) ? "prechorus" : "cont"; x.sure = "order"; });
-      items.filter(x => x.tagged).forEach(x => { x.sure = "tag"; });
+      // 見出しがある歌詞で、見出しの無い部分（いちばん上と、「1番」「2番」の下）だけを見当で決める
+      items.forEach((x, i) => {
+        if (x.tagged) { x.sure = "tag"; return; }
+        const first = i === 0 || x.number || items[i - 1].tagged, next = items[i + 1];
+        x.kind = first ? "verse" : next && next.tagged && /chorus$/.test(next.kind) ? "prechorus" : "cont"; x.sure = first && x.number ? "tag" : "order";
+      });
+      if (again) note = "見出しの「×2」や「繰り返し」は外しました。くり返して歌わせたい所には、同じ歌詞をもう一度書いてください。";
       fam = items.map((_, i) => i);
     }
     const seen = {};
     const blocks = items.map((x, i) => {
       const id = x.body ? bare(x.body).slice(0, 80) : `-${x.kind}`;
       seen[id] = (seen[id] || 0) + 1;
-      return { key: `${id}#${seen[id]}`, kind: x.kind, name: x.name, cueText: x.cueText, cues: x.cues || [], body: x.body, tagged: x.tagged, sure: x.sure, fam: fam[i] };
+      return { key: `${id}#${seen[id]}`, kind: x.kind, name: x.name, cueText: x.cueText, cues: x.cues || [], tagWho: x.tagWho || "", body: x.body, tagged: x.tagged, sure: x.sure, fam: fam[i] };
     });
     return { blocks, head, basis, note };
+  }
+
+  const GAP = /\n[^\S\n]*\n/;
+  /** 見出しの付いた区切りの中に空行があるか（「空行の所で分ける」を出すか） */
+  const canSplit = b => b.tagged && GAP.test(b.body);
+  /** 「空行の所で分ける」を選んだ区切りを、分ける。分けた分は、種類を選ぶまで「前の続き」にして、出る文は変えない */
+  function splitBlocks(found, edits) {
+    if (!found.blocks.some(b => canSplit(b) && ((edits || {})[b.key] || {}).split)) return found;
+    const seen = {}; found.blocks.forEach(b => { seen[b.key] = true; });
+    const blocks = found.blocks.flatMap(b => {
+      if (!canSplit(b) || !((edits || {})[b.key] || {}).split) return [b];
+      return b.body.split(/\n(?:[^\S\n]*\n)+/).filter(s => s.trim()).map((body, i) => {
+        if (!i) return Object.assign({}, b, { body, parted: true });
+        let n = 1, key; do key = `${bare(body).slice(0, 80)}#p${n++}`; while (seen[key]); seen[key] = true;
+        return Object.assign({}, b, { key, body, kind: "cont", name: "", cueText: "", cues: [], tagWho: "", sure: "order", fam: key });
+      });
+    });
+    return Object.assign({}, found, { blocks });
   }
 
   /** 手で選び直したものを重ねる。同じ歌詞のくり返しには、同じ種類を当てる */
@@ -324,8 +379,9 @@
       // 歌がある所の「楽器ソロ」は、歌に重ねず、その後ろに置く
       const after = sung && cues.some(c => c.id === "solo");
       const usable = cues.filter(c => !(c.id === "solo" && (after || /solo/i.test(b.name))) && !(inst && c.only === "vocal"));
-      if (b.who && !hasParts(b.body)) usedWho.push(b.who);
-      const text = [whoText(b.who, usable.filter(c => c.voice).map(c => c.voice)), b.cueText, ...usable.map(c => c.text), ...kinds.flatMap(notesFor), b.note]
+      const who = b.who || b.tagWho || ""; // 選び直していなければ、見出しに書いてあった「（女性）」を使う
+      if (who && !hasParts(b.body)) usedWho.push(who);
+      const text = [whoText(who, usable.filter(c => c.voice).map(c => c.voice)), b.cueText, ...usable.map(c => c.text), ...kinds.flatMap(notesFor), b.note]
         .map(s => String(s || "").trim().replace(/[[\]]/g, "")).filter(Boolean).filter((s, i, l) => l.findIndex(x => x.toLowerCase() === s.toLowerCase()) === i);
       if (b.kind === "verse") verse++;
       const tag = (W.KINDS.find(k => k.id === b.kind) || {}).tag;
@@ -364,11 +420,12 @@
       if (!b.body || b.kind === "cont" || hasParts(b.body)) return;
       const who = /chorus$/.test(b.kind) && b.kind !== "prechorus" ? "both" : b.kind === "prechorus" ? (now === "female" ? "male" : "female") : b.kind === "bridge" || b.kind === "outro" ? "both" : now;
       out[b.key] = Object.assign({}, out[b.key]);
-      if (!out[b.key].who) out[b.key].who = who;
+      if (!out[b.key].who && !b.tagWho) out[b.key].who = who;
+      if (!Object.keys(out[b.key]).length) delete out[b.key];
     });
     return out;
   }
 
-  const api = { readHeading, kindOfName, detectSections, applyEdits, carryEdits, renderLyrics, metaTags, suggestWho, cueInfo, similarity, hasParts };
+  const api = { readHeading, kindOfName, detectSections, canSplit, splitBlocks, applyEdits, carryEdits, renderLyrics, metaTags, suggestWho, cueInfo, similarity, hasParts };
   if (node) module.exports = api; else root.KOUBOU_LYRICS = api;
 })(typeof window !== "undefined" ? window : globalThis);

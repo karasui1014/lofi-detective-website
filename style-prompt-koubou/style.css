@@ -964,6 +964,7 @@ select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px
 .sec-text em { padding: 0 8px; border-radius: 999px; background: rgba(167,139,250,.18); color: #c4b1ff; font-size: .7rem; font-style: normal; }
 .sec-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .sec-controls label { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; }
+.sec-split { width: auto; margin-top: 8px; padding: 8px 14px; font-size: .84rem; }
 .sec-head { margin: 8px 0 0; color: var(--orange); font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .8rem; overflow-wrap: anywhere; }
 .sec-row details > summary { display: flex; align-items: center; min-height: 44px; color: var(--text-dim); font-size: .82rem; cursor: pointer; }
 .sec-row details > summary::before { content: "＋"; margin-right: 6px; }

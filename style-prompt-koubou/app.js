@@ -21,7 +21,7 @@ const view = {
   last: null,         // いま画面に出している結果（履歴はこれを保存する）
   version: "tags",    // タグ版 / 文章版
   goal: "exact", plan: "",
-  found: null,        // 歌詞の区切り（選び直す前）
+  found: null, cut: null, // 歌詞の区切り（選び直す前と、空行の所で分けたあと）
   editorOpen: false, intro: true, meta: false
 };
 
@@ -364,7 +364,10 @@ function readSections() {
   const found = LYRICS.detectSections($("#lyrics-input").value);
   if (view.found) state.lyricEdits = LYRICS.carryEdits(view.found.blocks, found.blocks, state.lyricEdits);
   view.found = found;
-  return LYRICS.applyEdits(found, state.lyricEdits);
+  const cut = LYRICS.splitBlocks(found, state.lyricEdits);
+  if (view.cut) state.lyricEdits = LYRICS.carryEdits(view.cut, cut.blocks, state.lyricEdits); // 分けた分の選び直しも、歌詞を書き直したあとに引きつぐ
+  view.cut = cut.blocks;
+  return LYRICS.applyEdits(cut, state.lyricEdits);
 }
 
 function compute() {
@@ -387,7 +390,8 @@ function compute() {
 
 /** 下のボタン。結果のところまで動く */
 function generate() {
-  if (!refresh().built.parts.length) { toast("まず、どんな曲にしたいかを書くか、ジャンルを選んでください"); $("#start-panel").scrollIntoView({ behavior: "smooth" }); return; }
+  refresh();
+  if (!view.generated) { toast("まず、どんな曲にしたいかを書くか、ジャンルを選んでください"); $("#start-panel").scrollIntoView({ behavior: "smooth" }); return; }
   $("#output-panel").scrollIntoView({ behavior: "smooth" });
 }
 
@@ -395,7 +399,8 @@ function generate() {
 function refresh() {
   clearTimeout(liveTimer);
   const res = compute();
-  if (!res.built.parts.length) { view.generated = false; view.last = null; render(); return res; }
+  // スタイルがまだ空でも、歌詞欄に貼る文ができていれば見せる（「サビは激しく」だけを書いたときなど）
+  if (!res.built.parts.length && !res.lyrics.text) { view.generated = false; view.last = null; render(); return res; }
   view.last = res;
   view.generated = true;
   $("#output-body").hidden = false;
@@ -425,7 +430,9 @@ function renderStyle() {
   $("#version-note").hidden = view.version !== "sentence";
   const res = view.last;
   if (!res) return;
-  const text = res[view.version], out = $("#style-output");
+  const text = res[view.version], out = $("#style-output"), some = !!res.built.parts.length;
+  $("#style-meter").hidden = $("#copy-style").hidden = $("#meaning-fold").hidden = !some;
+  if (!some) { out.innerHTML = `<span class="placeholder">スタイルは、まだ空です。ジャンルやムードを選ぶと、ここに出ます</span>`; $("#legend").hidden = true; return; }
   if (view.version === "tags") {
     const core = res.built.parts.filter(p => p.core).map(p => p.tag).join(", "), at = text.toLowerCase().indexOf(core.toLowerCase());
     const cut = core && at === 0 ? core.length : 0;
@@ -544,7 +551,7 @@ function renderLyricsOut() {
   setMade("#styled-lyrics", "#restore-lyrics", lyrics.text);
   $("#lyrics-note").textContent = lyrics.template
     ? "歌詞が入っていないので、曲の骨組みだけです。" + (inst ? "Instrumental をオンにしたまま歌詞欄が使えるかは、確かめられていません。使えないときは、スタイル欄だけで作ってください。" : "[ ] の下に歌詞を書き足して使えます。")
-    : view.found.basis === "order" ? "同じ歌詞のくり返しが無いので、区切りの種類は順番からの見当です。違っていたら、選び直してください。" : "";
+    : view.found.basis === "order" ? "同じ歌詞のくり返しが無いので、区切りの種類は順番からの見当です。違っていたら、選び直してください。" : view.found.basis === "tag" ? view.found.note : "";
   $("#edit-sections-btn").hidden = lyrics.template;
   $("#lyrics-count").textContent = `${num(lyrics.text.length)}字（目安 ${num(LIMITS.lyrics)}字まで）`;
 }
@@ -592,6 +599,7 @@ function renderSectionEditor() {
   if (!blocks.length) return;
   $("#section-note").textContent = view.found.note || EDIT_BASIS[view.found.basis] || "";
   // 「歌なし」のときも、区切りだけは直せるようにしておく
+  if (blocks.some(LYRICS.canSplit)) $("#section-note").textContent += "1つの区切りの中に空行がある所は、「空行の所で分ける」を押すと、別々に選べます。";
   const made = LYRICS.renderLyrics(LIST, Object.assign({}, state, { singer: state.singer === "inst" ? null : state.singer }), blocks, { intro: view.intro, head: view.found.head });
   const duet = state.singer === "duet" || blocks.some(b => b.who);
   $("#suggest-who-btn").hidden = state.singer !== "duet";
@@ -618,8 +626,9 @@ function sectionRow(b, i, head, duet, open) {
     <p class="sec-text">${lines.length ? `<span>${escapeHtml(lines[0])}</span><small>${lines.length > 1 ? `ほか${lines.length - 1}行` : "1行"}</small>` : "<span>（歌なし）</span>"}${b.sure === "order" && !b.edited && view.found.basis !== "single" ? `<em>見当</em>` : ""}</p>
     <div class="sec-controls">
       <label>種類<select class="sec-kind" aria-label="${n}番目の区切りの種類">${WORDS.KINDS.filter(k => i > 0 || k.id !== "cont").map(k => optionHtml(k.id, k.label, k.id === b.kind)).join("")}</select></label>
-      ${duet && b.kind !== "cont" ? `<label>歌う人<select class="sec-who" aria-label="${n}番目の区切りを歌う人">${WORDS.WHO.map(w => optionHtml(w.id, w.label, w.id === b.who)).join("")}</select></label>` : ""}
+      ${duet && b.kind !== "cont" ? `<label>歌う人<select class="sec-who" aria-label="${n}番目の区切りを歌う人">${WORDS.WHO.map(w => optionHtml(w.id, w.label, w.id === (b.who || b.tagWho))).join("")}</select></label>` : ""}
     </div>
+    ${LYRICS.canSplit(b) || b.parted ? `<button type="button" class="btn sub sec-split">${b.parted ? "分けるのをやめる" : "✂️ 空行の所で分ける"}</button>` : ""}
     ${b.kind === "cont" ? "" : `<p class="sec-head">${escapeHtml(head || "")}</p>
     <details data-key="${escapeHtml(b.key)}"${open ? " open" : ""}><summary>ここだけの指示を足す${b.ownCues.length || b.note ? `（${b.ownCues.length + (b.note ? 1 : 0)}）` : ""}</summary>
       <div class="note-chips"></div>
@@ -629,6 +638,7 @@ function sectionRow(b, i, head, duet, open) {
       <input type="text" class="sec-free" maxlength="120" value="${escapeHtml(b.note)}" placeholder="英語で自由に（例: soft strings only）" aria-label="${n}番目の区切りへの、自由な指示">
     </details>`}`;
   row.querySelector(".sec-kind").addEventListener("change", e => editBlock(b.key, { kind: e.target.value }));
+  const cut = row.querySelector(".sec-split"); if (cut) cut.addEventListener("click", () => editBlock(b.key, { split: b.parted ? "" : true }));
   const who = row.querySelector(".sec-who"), cue = row.querySelector(".sec-cue"), free = row.querySelector(".sec-free");
   if (who) who.addEventListener("change", e => editBlock(b.key, { who: e.target.value }));
   if (cue) {

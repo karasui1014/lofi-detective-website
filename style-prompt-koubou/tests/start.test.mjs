@@ -39,6 +39,20 @@ test('共有リンク：同じ選択に戻る。歌詞・一言・自由に書�
   assert.equal(P.notShared(full, { excludes, lyrics: '夜' }).length, 5)
   for (const bad of ['', '#', '#r=1', '#r=2&g=jpop', '#r=1&g=%E0%A4%A', '#r=1&g=zzz&x=a.b_c', '#r=1&n=<script>', null]) assert.equal(P.decodeShare(FULL, bad, SECS, { excludes }), null, String(bad))
 })
+test('共有リンク：開いた先のスタイルが、元と同じ文字になる（速さの言葉・相談の英語も）', () => {
+  const EXTRAS = Object.keys(W.CONSULT), pickOf = (l, i) => l[i % l.length], tags = s => C.renderTags(C.buildParts(FULL, s, {})), I = C.allInst(FULL)
+  for (let i = 0; i < 600; i++) {
+    const t = pickOf([null, ...DB.tempoPresets], i), s = sel({ genres: [pickOf(FULL.genres, i).id], moods: [pickOf(DB.moods, i * 3).id], singer: pickOf([{ id: null }, ...DB.singers], i).id, tempoWord: t && t.id, bpm: t ? t.bpm : i % 2 ? 97 : null, inst: [pickOf(I, i * 7).id], prod: pickOf(DB.productions, i).id, era: pickOf(DB.eras, i * 5).id, extras: i % 3 ? [EXTRAS[i % EXTRAS.length]] : [], autoFill: i % 4 > 0 })
+    assert.equal(tags(P.decodeShare(FULL, P.encodeShare(s, {}), SECS, {}).sel), tags(s))
+  }
+  const old = P.decodeShare(FULL, '#r=1&g=jpop&m=melancholic.romantic&s=female&b=128', SECS, {}); assert.deepEqual([old.sel.bpm, old.sel.tempoWord], [128, null], '前のリンクも読める')
+})
+test('下書き：何も変えていないタブは、保存も削除もしない。別のタブの下書きは消さない', () => {
+  const A = { tab: 'A', at: 5 }, go = o => P.draftAction({ before: 'x', now: 'y', empty: false, stored: null, tab: 'B', loadedAt: 0, ...o })
+  assert.equal(go({ now: 'x', empty: true, stored: A }), 'none', '空のまま開いていたタブを閉じた'); assert.equal(go({ now: 'x', stored: A }), 'none', '前の続きを開いただけの古いタブを閉じた')
+  assert.equal(go({}), 'save'); assert.equal(go({ empty: true, stored: A }), 'none', '空にしても、別のタブの分は残す')
+  assert.equal(go({ empty: true, stored: { tab: 'B', at: 9 } }), 'remove'); assert.equal(go({ empty: true, stored: A, loadedAt: 5 }), 'remove', '自分が開いた続きは、空にしたら消す')
+})
 test('見比べ：同じ・近い・見当たらない・足された', () => {
   const same = 'J-pop, melancholic and uplifting, female vocals, 110 BPM, grand piano'
   assert.equal(Q.compareStyles(same, same).verdict, 'same'); assert.equal(Q.compareStyles(same.toUpperCase(), same.replace(/, /g, '\n')).verdict, 'same'); assert.equal(Q.compareStyles('', same), null)

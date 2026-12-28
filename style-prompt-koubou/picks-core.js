@@ -56,7 +56,7 @@
     secs.forEach(s => { out.sectionFX[s] = ids(obj(r.sectionFX)[s], DB.sectionFX, 3); const n = strs(obj(r.sectionNotes)[s], 8, 200); if (n.length) out.sectionNotes[s] = n; });
     out.lyricEdits = {};
     Object.keys(obj(r.lyricEdits)).slice(0, 80).forEach(k => {
-      const e = obj(r.lyricEdits[k]), c = {}; ["kind", "who", "note"].forEach(x => { if (typeof e[x] === "string" && e[x].length <= 200) c[x] = e[x]; }); const cues = strs(e.cues, 3, 40); if (cues.length) c.cues = cues;
+      const e = obj(r.lyricEdits[k]), c = {}; ["kind", "who", "note"].forEach(x => { if (typeof e[x] === "string" && e[x].length <= 200) c[x] = e[x]; }); const cues = strs(e.cues, 3, 40); if (cues.length) c.cues = cues; if (e.split === true) c.split = true;
       if (Object.keys(c).length) out.lyricEdits[k] = c;
     });
     out.answers = {};
@@ -76,15 +76,29 @@
   /** 同じ1件かどうか。古い形には id が無いので、日時と中身で見る */
   const sameItem = (a, b) => readable(a) && readable(b) && (a.id || b.id ? a.id === b.id : a.date === b.date && a.prompt === b.prompt);
 
+  /* ---------- 下書きを、書く・消す・さわらない ----------
+     タブは2つ以上開かれることがある。以前は、何もしていない空のタブを閉じただけで、
+     別のタブで書いた歌詞の下書きを消していた。ここで決めるのは次の2つ。
+       ・このタブで何も変えていなければ、保存も削除もしない
+       ・空にしたときに消してよいのは、このタブが書いた下書きか、このタブが開いた下書きだけ
+     before / now：最後に残したときと、いまの中身（文字にしたもの）　loadedAt：このタブが開いた・残した下書きの時刻 */
+  function draftAction(x) {
+    if (x.now === x.before) return "none";
+    if (!x.empty) return "save";
+    return !x.stored || x.stored.tab === x.tab || x.stored.at === x.loadedAt ? "remove" : "none";
+  }
+
   /* ---------- 共有リンク ----------
      入れるのは、選択肢の番号（id）だけ。歌詞・一言・自由に書いた言葉は、1文字も入れない。
      # の後ろはサーバーに送られないので、開いた先の記録にも残らない。 */
   const ONE = [["s", "singer", "singers"], ["q", "quality", "voiceQualities"], ["k", "key", "keys"], ["mt", "meter", "meters"], ["gr", "groove", "grooves"], ["p", "prod", "productions"], ["e", "era", "eras"], ["d", "dyn", "dynamicsOpts"]];
+  /** 相談モードや一言で入る、決まった英語。リンクには印だけを入れる */
+  const EXTRA = { v: "vocal-forward mix, clear diction", m: "strong memorable melody, catchy hooks", g: "groove-focused, tight rhythm section" };
   function encodeShare(sel, opt) {
     const o = opt || {}, base = CORE.createSelection(), q = ["r=1"], add = (k, v) => { if (v !== null && v !== undefined && v !== "") q.push(`${k}=${encodeURIComponent(v)}`); };
     add("g", sel.genres.join(".")); add("m", sel.moods.join("."));
     ONE.forEach(([k, f]) => { if (sel[f] !== base[f]) add(k, sel[f]); });
-    add("b", sel.bpm); add("i", sel.inst.join("."));
+    add("b", sel.bpm); add("t", sel.bpm ? sel.tempoWord : null); add("c", Object.keys(EXTRA).filter(k => sel.extras.includes(EXTRA[k])).join(".")); add("i", sel.inst.join("."));
     add("x", Object.keys(sel.sectionFX).filter(s => sel.sectionFX[s].length).map(s => [s].concat(sel.sectionFX[s]).join(".")).join("_"));
     add("n", (sel.excludeExtra || []).filter(x => (o.excludes || []).includes(x)).join("."));
     add("w", (o.entries || []).join("."));
@@ -103,14 +117,14 @@
     const o = opt || {}, q = {};
     String(hash || "").replace(/^#/, "").slice(0, 2000).split("&").forEach(p => { const at = p.indexOf("="); if (at > 0) { try { q[p.slice(0, at)] = decodeURIComponent(p.slice(at + 1)); } catch (e) { /* 壊れた部分は使わない */ } } });
     if (q.r !== "1") return null;
-    const l = k => (q[k] ? q[k].split(".") : []), raw = { genres: l("g"), moods: l("m"), inst: l("i"), bpm: q.b, autoFill: q.a !== "0", sectionFX: {}, excludeExtra: l("n").filter(x => (o.excludes || []).includes(x)) };
+    const l = k => (q[k] ? q[k].split(".") : []), raw = { genres: l("g"), moods: l("m"), inst: l("i"), bpm: q.b, tempoWord: q.t, extras: l("c").map(k => EXTRA[k]), autoFill: q.a !== "0", sectionFX: {}, excludeExtra: l("n").filter(x => (o.excludes || []).includes(x)) };
     ONE.forEach(([k, f]) => { if (q[k]) raw[f] = q[k]; });
     (q.x ? q.x.split("_") : []).forEach(s => { const [id, ...fx] = s.split("."); if (secs.includes(id)) raw.sectionFX[id] = fx; });
     const sel = cleanSelection(DB, raw, secs), entries = l("w").filter(x => (o.entries || []).includes(x)).slice(0, 30);
-    const base = CORE.createSelection(), empty = !entries.length && !sel.genres.length && !sel.moods.length && !sel.inst.length && !sel.bpm && !sel.excludeExtra.length && ONE.every(([, f]) => sel[f] === base[f]) && Object.values(sel.sectionFX).every(x => !x.length);
+    const base = CORE.createSelection(), empty = !entries.length && !sel.genres.length && !sel.moods.length && !sel.inst.length && !sel.bpm && !sel.extras.length && !sel.excludeExtra.length && ONE.every(([, f]) => sel[f] === base[f]) && Object.values(sel.sectionFX).every(x => !x.length);
     return empty ? null : { sel, entries, version: q.v === "s" ? "sentence" : "tags", goal: q.go === "e" ? "explore" : "exact" };
   }
 
-  const api = { HISTORY_MAX, applyAnswer, removeAnswer, cleanSelection, parseHistory, readable, sameItem, encodeShare, decodeShare, notShared };
+  const api = { HISTORY_MAX, applyAnswer, removeAnswer, cleanSelection, parseHistory, draftAction, readable, sameItem, encodeShare, decodeShare, notShared };
   if (node) module.exports = api; else root.KOUBOU_PICKS = api;
 })(typeof window !== "undefined" ? window : globalThis);
