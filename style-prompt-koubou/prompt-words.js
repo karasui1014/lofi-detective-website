@@ -46,8 +46,64 @@
     ambient:    { noun: "ambient piece",                    blend: "ambient music" },
     chiptune:   { noun: "chiptune track",                   blend: "chiptune" },
     kayoukyoku: { noun: "retro Showa-era kayoukyoku pop song", blend: "retro Showa-era kayoukyoku" },
-    drumnbass:  { noun: "drum and bass track",              blend: "drum and bass" }
+    drumnbass:  { noun: "drum and bass track",              blend: "drum and bass" },
+    /* ここから下は MORE_GENRES の分 */
+    pop:        { noun: "pop song",                         blend: "modern pop" },
+    rock:       { noun: "rock song",                        blend: "rock" },
+    kpop:       { noun: "K-pop song",                       blend: "K-pop" },
+    disco:      { noun: "disco song",                       blend: "disco" },
+    dubstep:    { noun: "dubstep track",                    blend: "dubstep" },
+    blues:      { noun: "blues song",                       blend: "blues" },
+    country:    { noun: "country song",                     blend: "country" },
+    latin:      { noun: "latin pop song",                   blend: "latin pop" },
+    celtic:     { noun: "Celtic folk song",                 blend: "Celtic folk" },
+    classical:  { noun: "classical piece",                  blend: "classical music" },
+    shoegaze:   { noun: "shoegaze song",                    blend: "shoegaze" },
+    prog:       { noun: "progressive rock song",            blend: "progressive rock" },
+    kids:       { noun: "children's song",                  blend: "children's music" },
+    lullaby:    { noun: "lullaby",                          blend: "a lullaby feel" }
   };
+
+  /* ---------- data.js に足す選択肢 ----------
+     data.js は作曲スキルも読むので変えず、画面で使うときに extendDB で合わせる。
+     ジャンル名と楽器名は、英語で広く使われている呼び名だけ。inst と prod は、日本語の意味がある言葉（AUTO_JA・AUTO_PROD）から選ぶ */
+  const MORE_GENRES = [
+    { id: "pop",       label: "洋楽ポップ",       tag: "pop",               bpm: [95, 130, 116],  inst: ["warm synth chords", "groovy bassline", "punchy drums"], prod: "polished radio-ready mix", excl: "lo-fi, heavy distortion", moods: ["uplifting", "romantic", "euphoric"] },
+    { id: "rock",      label: "洋楽ロック",       tag: "rock",              bpm: [100, 160, 128], inst: ["distorted guitar riffs", "tight drums", "melodic bass"], prod: "high-energy band sound", excl: "EDM, hip hop beat", moods: ["energetic", "aggressive", "triumphant"] },
+    { id: "kpop",      label: "K-POP",            tag: "K-pop",             bpm: [100, 140, 124], inst: ["bright synth", "deep sub bass", "punchy drums"], prod: "polished high-energy mix", excl: "lo-fi, muddy mix", moods: ["energetic", "playful", "euphoric"] },
+    { id: "disco",     label: "ディスコ",         tag: "disco",             bpm: [110, 128, 120], inst: ["clean funk guitar", "groovy bassline", "four-on-the-floor drums"], prod: "tight groovy band sound", excl: "lo-fi, heavy distortion", moods: ["euphoric", "playful", "energetic"] },
+    { id: "dubstep",   label: "ダブステップ",     tag: "dubstep",           bpm: [136, 146, 140], inst: ["glitchy synth", "deep sub bass", "electronic drums"], prod: "massive festival drop", excl: "acoustic, jazz", moods: ["aggressive", "dark", "energetic"] },
+    { id: "blues",     label: "ブルース",         tag: "blues",             bpm: [60, 120, 84],   inst: ["clean electric guitar", "hammond organ", "brush kit drums"], prod: "intimate room sound", excl: "EDM, autotune", moods: ["melancholic", "sensual", "nostalgic"] },
+    { id: "country",   label: "カントリー",       tag: "country",           bpm: [80, 130, 104],  inst: ["fingerstyle acoustic guitar", "upright bass", "light percussion"], prod: "organic natural recording", excl: "synth, autotune", moods: ["hopeful", "nostalgic", "playful"] },
+    { id: "latin",     label: "ラテン",           tag: "latin pop",         bpm: [90, 128, 104],  inst: ["nylon guitar", "brass section", "light percussion"], prod: "tight groovy band sound", excl: "EDM drop, heavy distortion", moods: ["playful", "sensual", "euphoric"] },
+    { id: "celtic",    label: "ケルト",           tag: "Celtic folk",       bpm: [80, 130, 108],  inst: ["fingerstyle acoustic guitar", "soft strings", "light percussion"], prod: "organic natural recording", excl: "synth, autotune", moods: ["mysterious", "peaceful", "epic"] },
+    { id: "classical", label: "クラシック",       tag: "classical",         bpm: [56, 130, 80],   inst: ["grand piano", "soft strings"], prod: "intimate room sound", excl: "pop drums, synth, autotune", moods: ["peaceful", "romantic", "epic"] },
+    { id: "shoegaze",  label: "シューゲイザー",   tag: "shoegaze",          bpm: [80, 130, 104],  inst: ["distorted guitar riffs", "atmospheric pads", "melodic bass"], prod: "wall of sound", excl: "trap, polished pop", moods: ["dreamy", "nostalgic", "melancholic"] },
+    { id: "prog",      label: "プログレ",         tag: "progressive rock",  bpm: [90, 160, 132],  inst: ["driving electric guitar", "hammond organ", "melodic bass"], prod: "wide cinematic mix", excl: "EDM, trap", moods: ["mysterious", "epic", "energetic"] },
+    { id: "kids",      label: "童謡・こどもの歌", tag: "children's song",   bpm: [90, 130, 112],  inst: ["grand piano", "light percussion"], prod: "organic natural recording", excl: "EDM, heavy distortion, trap", moods: ["playful", "cozy", "hopeful"] },
+    { id: "lullaby",   label: "子守唄",           tag: "lullaby",           bpm: [54, 80, 64],    inst: ["soft piano", "soft strings"], prod: "intimate room sound", excl: "EDM, heavy drums, distortion", moods: ["peaceful", "cozy", "dreamy"] }
+  ];
+  const MORE_INST = {
+    "鍵盤": [{ id: "pipeorg", label: "パイプオルガン", tag: "pipe organ" }, { id: "musicbox", label: "オルゴール", tag: "music box" }],
+    "ギター・ベース": [{ id: "eguitar", label: "エレキギター", tag: "electric guitar" }, { id: "ukulele", label: "ウクレレ", tag: "ukulele" }, { id: "bassg", label: "ベース", tag: "bass guitar" }],
+    "ドラム・リズム": [{ id: "livedr", label: "生ドラム", tag: "live drums" }, { id: "perc", label: "パーカッション", tag: "hand percussion" }],
+    "管弦・オーケストラ": [{ id: "harp", label: "ハープ", tag: "harp" }, { id: "timpani", label: "ティンパニ", tag: "timpani" }],
+    "質感・その他": [{ id: "harmonica", label: "ハーモニカ", tag: "harmonica" }, { id: "accordion", label: "アコーディオン", tag: "accordion" }, { id: "bells", label: "鈴（冬の曲に）", tag: "sleigh bells" }, { id: "rain", label: "雨の音", tag: "rain ambience" }, { id: "wave", label: "波の音", tag: "ocean wave ambience" }]
+  };
+  /* 44種を1列に並べると探せないので、近いものどうしでまとめて見せる */
+  const GENRE_GROUPS = [
+    ["ポップ・歌もの", ["jpop", "citypop", "ballad", "anison", "idol", "vocaloid", "kpop", "pop"]],
+    ["ロック・バンド", ["jrock", "rock", "metal", "punk", "shoegaze", "prog"]],
+    ["ヒップホップ・R&B", ["lofi", "hiphop", "trap", "rnb", "funk", "gospel"]],
+    ["ダンス・電子の音", ["edm", "house", "disco", "techno", "synthwave", "drumnbass", "dubstep", "chiptune"]],
+    ["ジャズ・アコースティック・世界の音楽", ["jazz", "bossa", "blues", "acoustic", "country", "latin", "reggae", "celtic"]],
+    ["映画・和・静かな曲", ["orchestral", "classical", "ambient", "wafu", "enka", "kayoukyoku", "kids", "lullaby"]]
+  ];
+  /** data.js の一覧に、上の分を足した写しを返す（元の DB は変えない） */
+  const extendDB = DB => Object.assign({}, DB, {
+    genres: DB.genres.concat(MORE_GENRES),
+    instrumentGroups: DB.instrumentGroups.map(g => ({ group: g.group, items: g.items.concat(MORE_INST[g.group] || []) }))
+  });
 
   /* ---------- 声：文章版 ---------- */
   const SINGER = {
@@ -255,7 +311,7 @@
   };
 
   const api = {
-    GENRE, SINGER, QUALITY, QUALITY_AFTER, TEMPO, METER, GROOVE, PROD, ERA, DYN, AUTO_JA, AUTO_PROD, CONSULT, FX_SUMMARY,
+    GENRE, MORE_GENRES, MORE_INST, GENRE_GROUPS, extendDB, SINGER, QUALITY, QUALITY_AFTER, TEMPO, METER, GROOVE, PROD, ERA, DYN, AUTO_JA, AUTO_PROD, CONSULT, FX_SUMMARY,
     FX_CUE, CUES, CUE_CLASH, WHO, KINDS, LAST_CHORUS_ROW, SUNO_NOTES
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
