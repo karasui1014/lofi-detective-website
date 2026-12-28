@@ -3,7 +3,7 @@
  * この sw.js の届く範囲はホームページ全体なので、絵コンテのファイル以外には手を出さない。
  * 絵コンテのファイルを1つでも変えたら、CACHE の数字を上げること。
  */
-const CACHE = 'sb-gen-v7';
+const CACHE = 'sb-gen-v8';
 const ASSETS = [
   './storyboard.html',
   './storyboard-words.js',
@@ -11,7 +11,9 @@ const ASSETS = [
   './storyboard-engine.js',
   './storyboard-send.js',
   './storyboard-sketch.js',
+  './storyboard-edit.js',
   './storyboard-board.js',
+  './storyboard-desk.js',
   './shared/ai-facts.js',
   './manifest.json?v=4',
   './favicon.ico?v=4',

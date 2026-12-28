@@ -241,7 +241,7 @@ function pack(o) {
   const rec = { app: FORMAT, version: VERSION, input: o.input, audio: o.audio, board: null };
   if (o.board) {
     rec.board = {
-      options: o.board.options, lyrics: o.board.lyrics, title: o.board.title, seconds: o.board.seconds, source: o.board.layout.source, tips: o.board.layout.tips, snapped: o.board.layout.snapped, edited: !!o.board.edited,
+      options: o.board.options, lyrics: o.board.lyrics, title: o.board.title, seconds: o.board.seconds, audioName: o.board.audioName || '', source: o.board.layout.source, tips: o.board.layout.tips, snapped: o.board.layout.snapped, edited: !!o.board.edited,
       blocks: o.board.layout.blocks, cuts: o.board.cuts.map(packCut), panels: o.panels.map((p) => ({ imageId: p.imageId || '', done: !!p.done })),
     };
   }
@@ -267,7 +267,7 @@ function unpack(data) {
   const options = { style: known(E.STYLES, op.style, 'story'), request: str(op.request, 4000), look: known(E.LOOKS, op.look, 'none'), ratio: cuts[0].ratio, seed: Math.max(0, Math.round(num(op.seed, 0))), refColor: words(op.refColor, null) };
   const ready = renumber(cuts); const again = E.design(bare(ready), options);
   out.board = {
-    cuts: ready.map((c, i) => Object.assign({}, c, { i, count: ready.length })), song: again.song, scenes: again.scenes, options, lyrics: str(b.lyrics, 40000), title: str(b.title, 300), seconds: num(b.seconds, cuts[cuts.length - 1].end), edited: !!b.edited,
+    cuts: ready.map((c, i) => Object.assign({}, c, { i, count: ready.length })), song: again.song, scenes: again.scenes, options, lyrics: str(b.lyrics, 40000), title: str(b.title, 300), seconds: cuts[cuts.length - 1].end, audioName: str(b.audioName, 300), edited: !!b.edited,
     layout: { source: ['timed', 'sound'].includes(b.source) ? b.source : str(b.source, 20), tips: (Array.isArray(b.tips) ? b.tips : []).map((t) => str(t)).filter(Boolean).slice(0, 12), snapped: !!b.snapped, cuts: ready, blocks: (Array.isArray(b.blocks) ? b.blocks : []).filter((x) => x && isFinite(x.start) && KINDS.includes(x.kind)).slice(0, 200).map((x) => ({ kind: x.kind, label: str(x.label, 60), start: num(x.start, 0), end: num(x.end, 0), lines: (Array.isArray(x.lines) ? x.lines : []).map((l) => str(l, 400)), note: str(x.note) })) },
     panels: cuts.map((_, i) => { const p = (Array.isArray(b.panels) && b.panels[i]) || {}; return { imageId: /^[\w-]{1,60}$/.test(p.imageId) ? p.imageId : '', done: !!p.done }; }),
   };

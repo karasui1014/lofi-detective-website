@@ -2,6 +2,7 @@
  * 絵コンテツール：画面の動きのうち、「曲を読みこむ → 絵コンテを作る → 動画AIに渡す」の部分。
  * 中身の計算は storyboard-timing.js（時刻）・storyboard-engine.js（カットとプロンプト）・storyboard-send.js（渡す文）にある。
  * storyboard.html の中のスクリプトと同じ画面で動くので、allPanels や savedState などはそちらの変数を使う。
+ * できたあとの「一覧・直す・保存・印刷」は storyboard-desk.js にある。
  */
 'use strict';
 
@@ -18,6 +19,9 @@ function titleFromFile(name) {
   const title = (pair ? pair[1] : stem).replace(/^\d{1,3}\s*[.\-)）]?\s+/, '').trim();
   return /^(?:audio|track|song|untitled|output|rec|recording|new|mix|master|no ?title|無題|名称未設定|[\d\s()（）\-.]*$)/i.test(title) ? '' : title;
 }
+
+/** 続きを開いたときの曲（音そのものは保存していない） */
+let resumedSong = null;
 
 function resetAudio() {
   audioDuration = 0;
@@ -67,6 +71,10 @@ async function loadAudio(file) {
     return;
   }
   audioDuration = seconds;
+  // 続きを開いたあとで同じ曲を選び直したときは、押してあったスタンプとカット数を残す
+  const again = resumedSong && resumedSong.name === file.name && Math.abs(resumedSong.seconds - seconds) < 0.5;
+  const keep = again ? { stamps: stampMarks.slice(), count: $id('panel-count').value } : null;
+  resumedSong = null;
   audioFileName = file.name;
   // 前の曲の時刻データのまま作ると、ちがう時刻に歌詞が来る。曲より先に読んだデータは、この曲のものとみなす
   if (timedSong && timedSong !== file.name) { timedData = null; timedBeats = null; timedSong = ''; timedStatus('曲が変わったので、前の曲の時刻データを外しました。この曲の時刻データがあれば、もう一度入れてください。'); }
@@ -81,6 +89,10 @@ async function loadAudio(file) {
   $id('panel-count').value = SB_TIMING.suggestCount(seconds);
   $id('drop-zone').classList.add('loaded');
   initStampUI(file);
+  if (keep) {
+    if (keep.stamps.length) { stampMarks = keep.stamps; renderStampMarkers(); renderStampChips(); updateStampCountLabel(); }
+    $id('panel-count').value = keep.count;
+  }
   updateGenBtn();
   await startAudioAnalysis(file);
 }
@@ -109,6 +121,8 @@ async function startAudioAnalysis(file) {
     audioFeatures = f;
     renderAnalysisResults(f);
     setBeats(f.bpm);
+    touchInput();
+    if (board) renderTimeline();
   } catch (e) {
     console.warn('音の分析に失敗しました', e);
     if (my === audioLoadNo) status.textContent = '音の大きさを調べられませんでした。歌詞の量と曲の長さだけで割りつけます。';
@@ -135,6 +149,7 @@ function timedStatus(text, bad) {
   el.textContent = text;
   el.style.color = bad ? '#fda4af' : '';
   $id('timed-clear').hidden = !timedData && !timedBeats;
+  touchInput();
 }
 const linesToText = (t) => t.lines.map((l) => (l.tag ? '\n[' + l.tag + ']\n' : '') + l.text).join('\n').trim();
 
@@ -196,8 +211,8 @@ const lrcStamp = (t) => { const c = Math.round(t * 100); const m = Math.floor(c 
 /* ════ 3. 絵コンテを作る ════ */
 let board = null;        // SB_ENGINE.design の結果
 let boardLayout = null;  // SB_TIMING.layout の結果
-let boardHistory = [];   // 前の絵コンテ。「前の絵コンテに戻す」で使う
-const HISTORY_MAX = 12;
+let boardHistory = [];   // 直す前の絵コンテ。「元に戻す」で使う
+const HISTORY_MAX = 40;
 
 const SECTION_EN = { intro: 'intro', verse: 'verse', pre: 'pre_chorus', chorus: 'chorus', post: 'chorus', bridge: 'bridge', interlude: 'interlude', outro: 'outro' };
 /** 1カットを、画面・保存・画像の書き出しが読む形にする */
@@ -206,7 +221,7 @@ function toPanel(c, keep) {
   return {
     idx: c.i, time: c.start, end: c.end, lines: c.lines.slice(), section: SECTION_EN[c.kind], sectionLabel: c.label, shot: SB_SKETCH.shotOf(c), jaDesc: c.ja,
     prompt: img.ja, promptEn: img.en, bgPrompt: bg.ja, bgPromptEn: bg.en, styleKey: board.song.styleKey, isIntro: c.kind === 'intro', isOutro: c.kind === 'outro', isInterlude: c.kind === 'interlude',
-    stampDriven: c.stamped, cut: c, image: keep ? keep.image : null, done: keep ? keep.done : false,
+    stampDriven: c.stamped, cut: c, image: (keep && keep.image) || null, imageId: (keep && keep.imageId) || '', done: !!(keep && keep.done),
   };
 }
 const refColor = () => { const r = referencePromptHints(); return r.ja ? { ja: r.tempJa + '、' + r.satJa, en: r.tempEn + ', ' + r.satEn } : null; };
@@ -216,9 +231,9 @@ function designOptions(seed) {
 }
 
 /** いまの絵コンテを取っておく。作り直しは、いつでも1つ前に戻せるようにする */
-function rememberBoard() {
+function rememberBoard(label) {
   if (!board) return;
-  boardHistory.push({ board, boardLayout, panels: allPanels, saved: savedState });
+  boardHistory.push({ board, boardLayout, panels: allPanels, saved: savedState, work, touched: boardTouched, label: label || '' });
   if (boardHistory.length > HISTORY_MAX) boardHistory.shift();
 }
 
@@ -252,12 +267,15 @@ async function generate() {
     await delay(60);
     const o = designOptions(0);
     const next = SB_ENGINE.design(made.cuts, o);
-    rememberBoard();
+    rememberBoard('絵コンテの作り直し');
+    const kept = startWork(savedState && savedState.audioName !== audioFileName);
     board = next;
     boardLayout = made;
-    savedState = { lyrics, genre: o.request, artist: $id('artist-input').value.trim(), duration: audioDuration, styleKey: selectedStyle, panelCount: made.cuts.length, seed: 0 };
+    savedState = { lyrics, genre: o.request, artist: $id('artist-input').value.trim(), duration: audioDuration, styleKey: selectedStyle, panelCount: made.cuts.length, seed: 0, options: o, audioName: audioFileName };
     allPanels = board.cuts.map((c) => toPanel(c));
     renderStoryboard();
+    touchBoard(false);
+    if (kept) sdToast('新しい絵コンテを作りました。前の絵コンテは「前回の続き」に残してあります。');
     $id('storyboard-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
     console.error(err);
@@ -277,6 +295,7 @@ function renderStoryboard() {
   const grid = $id('sb-grid');
   grid.innerHTML = '';
   appendPanels(allPanels, 0);
+  document.body.classList.add('has-board');
   renderScenario(SB_ENGINE.outline(board, SB_TIMING.stampText));
   renderNotes();
   $id('storyboard-area').classList.add('visible');
@@ -284,7 +303,7 @@ function renderStoryboard() {
   const n = allPanels.length;
   $id('dl-range-from').value = 1; $id('dl-range-from').max = n;
   $id('dl-range-to').value = Math.min(10, n); $id('dl-range-to').max = n;
-  $id('scenario-back-btn').disabled = !boardHistory.length;
+  renderDesk();
 }
 
 /** どうやって割りつけたか・要望のどこを使ったかを、短く伝える */
@@ -306,39 +325,40 @@ function renderScenario(script) { $id('scenario-text').innerHTML = escapeHtml(sc
 function regenerateScenario() {
   if (!board) return;
   const seed = (savedState.seed || 0) + 1;
-  rememberBoard();
+  rememberBoard('全部を別の案に');
+  const kept = startWork(false);
   const o = Object.assign(designOptions(seed), { style: savedState.styleKey, request: savedState.genre });
-  board = SB_ENGINE.design(boardLayout.cuts, o);
-  savedState = Object.assign({}, savedState, { seed });
+  // カット割りとメモは、自分で直したものをそのまま使う
+  board = SB_ENGINE.design(SB_EDIT.bare(board.cuts), o);
+  savedState = Object.assign({}, savedState, { seed, options: o });
   allPanels = board.cuts.map((c) => toPanel(c));
+  closeDock();
   renderStoryboard();
-  sdToast('別の案にしました。気に入らなければ「前の絵コンテに戻す」で戻れます。');
+  touchBoard(kept);
+  sdToast('全部の絵を別の案にしました。' + (kept ? '付けた画像や直した絵は、前の絵コンテに残っています。' : '') + '「元に戻す」で戻れます。');
 }
+/** 1つ前の状態に戻す。作り直しも、1枚ずつの直しも、ここで戻る */
 function previousScenario() {
   const h = boardHistory.pop();
   if (!h) return;
-  board = h.board; boardLayout = h.boardLayout; allPanels = h.panels; savedState = h.saved;
-  renderStoryboard();
-  sdToast('1つ前の絵コンテに戻しました。');
+  const left = work; const reproducible = !boardTouched;
+  const old = allPanels; const sameBoard = h.saved === savedState;
+  board = h.board; boardLayout = h.boardLayout; allPanels = h.panels; savedState = h.saved; work = h.work; boardTouched = h.touched;
+  $id('ratio-select').value = $id('sb-ratio').value = board.song.ratio;
+  // 作り直したばかりで手を入れていない絵コンテは、同じ入力からいつでも作れるので、保存からも外す
+  if (left !== work && reproducible) dropWork(left);
+  if (sameBoard) refreshBoard(old); else { closeDock(); renderStoryboard(); }
+  touchBoard(boardTouched);
+  sdToast('元に戻しました' + (h.label ? '（' + h.label + '）' : '') + '。');
 }
 
 /** 1カットだけ作り直す。時刻・歌詞・付けた画像・チェックは変えない */
 function regeneratePanel(btn) {
-  if (!board) return;
   const el = btn.closest('.sb-panel');
   const i = Number(el.dataset.panelIdx);
-  const old = allPanels[i];
-  const turn = (old.cut.retake || 0) + 1;
-  const cut = SB_ENGINE.retake(board, i, turn);
-  // 履歴に残した前の絵コンテまで書きかわらないように、配列ごと新しくする
-  board = Object.assign({}, board, { cuts: board.cuts.map((c, j) => (j === i ? cut : c)) });
-  allPanels = allPanels.map((p, j) => (j === i ? toPanel(cut, old) : p));
-  const next = buildPanelEl(allPanels[i], i + 1);
-  el.replaceWith(next);
-  renderScenario(SB_ENGINE.outline(board, SB_TIMING.stampText));
-  const b = next.querySelector('.regen-btn');
+  retakeCut(i);
+  const b = $id('sb-grid').children[i].querySelector('.regen-btn');
   if (b) b.focus({ preventScroll: true });
-  if (old.image) sdToast('文と下絵を変えました。付けた画像はそのまま残しています。');
 }
 
 /* ════ 4. カット1枚の表示 ════ */
@@ -359,17 +379,21 @@ function buildPanelEl(p, num) {
   el.dataset.panelIdx = p.idx;
   const c = p.cut; const lang = promptLang === 'en' ? 'en' : 'ja';
   const move = SB_ENGINE.motionPrompt(c);
-  const box = (cls, label, ja, en, extra) => '<div class="panel-prompt-label' + (extra || '') + '">' + label + '<button class="copy-inline-btn" onclick="copyPanelPrompt(this,\'.' + cls + '\')">⧉ コピー</button></div><div class="panel-prompt ' + cls + '" data-ja="' + escapeAttr(ja) + '" data-en="' + escapeAttr(en) + '">' + escapeHtml(lang === 'en' ? en : ja) + '</div>';
+  // せまい画面では、文を畳んで一覧しやすくする。コピーは畳んだままでもできる
+  const open = window.matchMedia('(max-width:600px)').matches ? '' : ' open';
+  const box = (cls, label, ja, en) => '<div class="panel-fold"><button class="copy-inline-btn" onclick="copyPanelPrompt(this,\'.' + cls + '\')">⧉ コピー</button><details class="panel-more"' + open + '><summary>' + label + '</summary><div class="panel-prompt ' + cls + '" data-ja="' + escapeAttr(ja) + '" data-en="' + escapeAttr(en) + '">' + escapeHtml(lang === 'en' ? en : ja) + '</div></details></div>';
   el.innerHTML = '<div class="panel-top"><span class="panel-num">' + String(num).padStart(3, '0') + '</span><span class="panel-shot">' + escapeHtml(SB_ENGINE.CAMS[c.cam].name) + '</span><span class="panel-time">' + (p.stampDriven ? '🎬 ' : '') + SB_TIMING.stampText(p.time) + '</span></div>'
-    + '<div class="panel-art">' + renderPanelSVG(p) + '<label class="panel-img-upload" title="画像を付ける">📎<input type="file" accept="image/*" style="display:none" onchange="attachPanelImage(this)"></label><button class="panel-dl-btn jpeg" title="この絵を JPEG で保存" onclick="downloadPanelJPEG(this)">J</button><button class="panel-dl-btn" title="この絵を PNG で保存" onclick="downloadPanelPNG(this)">↓</button></div>'
+    + '<div class="panel-art' + (ratioOf(c.ratio) < 1.3 ? ' tall' : '') + '" style="aspect-ratio:' + Math.max(1.3, ratioOf(c.ratio)).toFixed(3) + '">' + renderPanelSVG(p) + '</div>'
+    + '<div class="panel-tools"><label class="panel-img-upload">📎 ' + (p.image ? '画像を替える' : '画像を付ける') + '<input type="file" accept="image/*" onchange="attachPanelImage(this)"></label>' + (p.image ? '<button type="button" onclick="removePanelImage(this)">外す</button>' : '') + '<button type="button" class="panel-dl-btn jpeg" aria-label="この絵を JPEG で保存" onclick="downloadPanelJPEG(this)">↓ JPEG</button><button type="button" class="panel-dl-btn" aria-label="この絵を PNG で保存" onclick="downloadPanelPNG(this)">↓ PNG</button></div>'
     + '<div class="panel-body">' + songPositionHtml(p)
     + '<div class="panel-scene">' + escapeHtml(p.jaDesc) + '</div>'
     + (c.sing ? '<div class="panel-note">歌うカット（口を曲に合わせる）</div>' : '') + (c.caution ? '<div class="panel-note">気をつける所：' + escapeHtml(c.caution) + '</div>' : '')
-    + box('panel-image-prompt', '画像プロンプト', p.prompt, p.promptEn) + box('panel-move-prompt', '動きのプロンプト（この絵を動かすとき）', move.ja, move.en, ' second')
-    + '<details class="panel-more"><summary>背景だけのプロンプト</summary><div class="panel-bg-label">人物や物を後から重ねるとき用<button class="copy-inline-btn bg" onclick="copyPanelPrompt(this,\'.panel-bg-prompt\')">⧉ コピー</button></div><div class="panel-bg-prompt" data-ja="' + escapeAttr(p.bgPrompt) + '" data-en="' + escapeAttr(p.bgPromptEn) + '">' + escapeHtml(lang === 'en' ? p.bgPromptEn : p.bgPrompt) + '</div></details>'
+    + (c.memo ? '<div class="panel-memo">メモ：' + escapeHtml(c.memo) + '</div>' : '')
+    + box('panel-image-prompt', '画像プロンプト', p.prompt, p.promptEn) + box('panel-move-prompt', '動きのプロンプト', move.ja, move.en)
+    + '<div class="panel-fold"><button class="copy-inline-btn bg" onclick="copyPanelPrompt(this,\'.panel-bg-prompt\')">⧉ コピー</button><details class="panel-more"><summary>背景だけのプロンプト</summary><div class="panel-bg-label">人物や物を後から重ねるとき用</div><div class="panel-bg-prompt" data-ja="' + escapeAttr(p.bgPrompt) + '" data-en="' + escapeAttr(p.bgPromptEn) + '">' + escapeHtml(lang === 'en' ? p.bgPromptEn : p.bgPrompt) + '</div></details></div>'
     + '<label class="panel-done"><input type="checkbox" class="panel-check"' + (p.done ? ' checked' : '') + '> 完了チェック</label>'
-    + '<button class="regen-btn" onclick="regeneratePanel(this)">🔄 この1枚だけ別の案にする' + (c.retake ? '（いま：' + escapeHtml(c.retakeLabel) + '）' : '') + '</button></div>';
-  el.querySelector('.panel-check').addEventListener('change', (e) => { allPanels[p.idx].done = e.target.checked; });
+    + '<div class="panel-acts"><button type="button" class="regen-btn edit" onclick="openDock(' + p.idx + ')">✎ 長さ・順番を直す</button><button type="button" class="regen-btn" onclick="regeneratePanel(this)">🔄 この1枚だけ別の案にする' + (c.retake ? '（いま：' + escapeHtml(c.retakeLabel) + '）' : '') + '</button></div></div>';
+  el.querySelector('.panel-check').addEventListener('change', (e) => { allPanels[p.idx].done = e.target.checked; touchBoard(true); renderTimeline(); });
   if (p.image) showPanelImage(el.querySelector('.panel-art'), p.image);
   return el;
 }
@@ -381,16 +405,16 @@ function showPanelImage(art, src) {
   img.src = src; img.className = 'panel-ai-img'; img.alt = '付けた画像';
   art.insertBefore(img, art.firstChild);
 }
-function putPanelImage(art, file) {
-  const r = new FileReader();
-  r.onload = () => { const i = Number(art.closest('.sb-panel').dataset.panelIdx); if (allPanels[i]) allPanels[i].image = String(r.result); showPanelImage(art, String(r.result)); };
-  r.onerror = () => showError('「' + file.name + '」を画像として開けませんでした。');
-  r.readAsDataURL(file);
-}
 
-function renderPanelSVG(p) {
-  const c = p.cut; const k = SB_SKETCH.draw(c, { ratio: c.ratio });
-  return '<svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + escapeAttr('カット' + (p.idx + 1) + 'の下絵：' + p.jaDesc) + '"><defs>' + k.defs + '</defs><rect width="320" height="180" fill="#f7f0e2"/>' + k.body + cameraArrowSketch(SB_ENGINE.CAMS[c.cam].draw, 320, 180) + '</svg>';
+/** 画面の比率を、横÷縦の数にする */
+const ratioOf = (r) => { const [w, h] = String(r).split(':').map(Number); return w / h || 16 / 9; };
+/** o = { plain:一覧用の軽い絵, id:同じ絵を別の場所にも出すときの名前, width:画像にするときの横幅 } */
+function renderPanelSVG(p, o) {
+  // 内がわにもう1つ枠を重ねて、選んだ比率の外を切る（置き場所の形がちがうと、写らない所まで見えてしまうため）
+  const c = p.cut; const k = SB_SKETCH.draw(c, Object.assign({ ratio: c.ratio }, o)); const [x, y, w, h] = SB_SKETCH.boxOf(c.ratio);
+  const size = o && o.width ? ' width="' + o.width + '" height="' + Math.round((o.width * h) / w) + '"' : '';
+  return '<svg' + size + ' viewBox="' + [x, y, w, h].join(' ') + '" xmlns="http://www.w3.org/2000/svg"' + (o && o.plain ? ' aria-hidden="true"' : ' role="img" aria-label="' + escapeAttr('カット' + (p.idx + 1) + 'の下絵：' + p.jaDesc) + '"') + '><defs>' + k.defs + '</defs><svg x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" viewBox="' + [x, y, w, h].join(' ') + '"><rect width="320" height="180" fill="#f7f0e2"/>' + k.body
+    + (o && o.plain ? '' : '<g transform="translate(' + x + ' ' + y + ')">' + cameraArrowSketch(SB_ENGINE.CAMS[c.cam].draw, w, h) + '</g>') + '</svg></svg>';
 }
 
 function togglePromptLang() {
@@ -519,10 +543,11 @@ function locOverlayClose(e) { if (e.target === $id('loc-overlay')) closeLocation
 
 document.addEventListener('DOMContentLoaded', () => {
   $id('look-select').innerHTML = Object.keys(SB_ENGINE.LOOKS).map((k) => '<option value="' + k + '">' + SB_ENGINE.LOOKS[k].name + '</option>').join('');
-  $id('ratio-select').innerHTML = [['16:9', '16:9（横・YouTube）'], ['9:16', '9:16（縦・ショート）'], ['1:1', '1:1（正方形）'], ['4:3', '4:3'], ['21:9', '21:9（映画の横長）']].map((r) => '<option value="' + r[0] + '">' + r[1] + '</option>').join('');
+  const RATIO_NAME = { '2.39:1': '2.39:1（映画の横長）', '16:9': '16:9（YouTube の横）', '9:16': '9:16（縦・ショート）', '1:1': '1:1（正方形）', '4:5': '4:5（少し縦長）' };
+  $id('ratio-select').innerHTML = $id('sb-ratio').innerHTML = SB_ENGINE.RATIOS.map((r) => '<option value="' + r + '">' + (RATIO_NAME[r] || r) + '</option>').join('');
   $id('bpm-row').addEventListener('click', (e) => { const b = e.target.closest('[data-bpm]'); if (b) setBeats(audioFeatures.bpmNow * Number(b.dataset.bpm)); });
   $id('send-options').addEventListener('change', onSendChange);
   $id('send-overlay').addEventListener('click', (e) => { if (e.target === $id('send-overlay')) closeSendModal(); else onSendClick(e); });
   $id('lyrics-input').addEventListener('paste', () => setTimeout(absorbTimedLyrics, 0));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSendModal(); closeLocationModal(); } });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (!$id('send-overlay').classList.contains('hidden') || !$id('loc-overlay').classList.contains('hidden')) { closeSendModal(); closeLocationModal(); } else closeDock(); });
 });
