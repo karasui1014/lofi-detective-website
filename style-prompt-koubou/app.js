@@ -207,6 +207,9 @@ function init() {
   $("#copy-style").addEventListener("click", () => {
     copyText(view.last[view.version], `${view.version === "tags" ? "タグ版" : "文章版"}のスタイルをコピーしました🎵`);
   });
+  $("#copy-ai").addEventListener("click", () => copyText(
+    KoubouAI.consultText({ style: view.last[view.version], exclude: $("#exclude-output").value, wish: $("#ai-wish").value }),
+    "AIに渡す文をコピーしました。AIを開いて貼ってください"));
   $("#copy-exclude").addEventListener("click", () => copyText($("#exclude-output").value, "除外をコピーしました"));
   $("#copy-styled-lyrics").addEventListener("click", () => copyText($("#styled-lyrics").value, "歌詞欄に入れる文をコピーしました🎼"));
   $("#copy-lyrics").addEventListener("click", () => copyText($("#lyrics-tagged").value, "目印つきの歌詞をコピーしました"));

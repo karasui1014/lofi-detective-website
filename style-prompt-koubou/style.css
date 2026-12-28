@@ -1084,3 +1084,8 @@ textarea:focus-visible, input:focus-visible { outline: 2px solid var(--pink); ou
 /* 何も無いうちの「できあがり」は、スマホでは場所を取るだけなので出さない */
 @media (max-width: 1099px) { body:not(.made) .output-panel { display: none; } body:not(.made) { padding-bottom: 20px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* ほかのAIに相談する */
+#ai-fold label { display: block; margin-top: 10px; font-size: .88rem; font-weight: 700; }
+#ai-fold textarea { width: 100%; margin-top: 6px; }
+.output-panel a.ai-open { display: inline-flex; align-items: center; justify-content: center; color: inherit; text-decoration: none; }

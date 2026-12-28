@@ -20,7 +20,7 @@
 <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=20261228e">
+<link rel="stylesheet" href="style.css?v=20261229a">
 </head>
 <body>
 
@@ -313,6 +313,20 @@
         <p class="panel-note"><span id="settings-checked"></span>出典：<a href="https://help.suno.com/en/articles/13924481" target="_blank" rel="noopener noreferrer">Suno v6 の説明</a>・<a href="https://suno.com/blog/v6-1-and-v6-1-wild-crisper-vocals-more-control-and-bigger-exploration" target="_blank" rel="noopener noreferrer">v6.1 の説明</a>・<a href="https://help.suno.com/en/articles/3161921" target="_blank" rel="noopener noreferrer">Exclude の説明</a>（どれも英語）。文字数の目安は、Suno の公式の接続口（MCP）の数字です。サイトの入力欄が同じかは、確かめられていません。</p>
       </div>
 
+      <details class="fold" id="ai-fold">
+        <summary>ほかのAIに相談して、もっと良くする</summary>
+        <p class="panel-note">いまのスタイルをまとめて渡すと、言葉の意味を聞いたり、別の案を出してもらったりできます。返ってきたスタイルは、そのまま Suno に貼れます。</p>
+        <label for="ai-wish">相談したいこと（空でも大丈夫です）</label>
+        <textarea id="ai-wish" rows="2" placeholder="例：サビをもっと明るく、でも声はやさしいままにしたい"></textarea>
+        <div class="btn-row">
+          <button type="button" id="copy-ai" class="btn main">📋 AIに渡す文をコピー</button>
+          <a class="btn sub ai-open" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">ChatGPTを開く ↗</a>
+          <a class="btn sub ai-open" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Claudeを開く ↗</a>
+          <a class="btn sub ai-open" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Geminiを開く ↗</a>
+        </div>
+        <p class="panel-note">スタイル・除外・相談したいことだけが入ります（歌詞は入りません）。貼った文は、そのAIの会社に送られます。この工房から勝手に送ることはありません。</p>
+      </details>
+
       <div class="next-box">
         <p><strong>貼ったあとは</strong>Suno で2〜3回作って、いちばん近いものを選んでください。直したい所は、1つずつ変えるのがおすすめです。</p>
         <p class="panel-note">歌詞を見てほしい・曲名や MV の案がほしいときは、<a href="https://karasui1014.github.io/studio-next/" target="_blank" rel="noopener noreferrer">AI音楽部 Studio</a> もあります（別のページで開きます）。</p>
@@ -373,21 +387,22 @@
 
 <!-- 版・文字数の目安・確認日。Studio の各ツールで共通 -->
 <script src="../shared/ai-facts.js"></script>
-<script src="data.js?v=20261228e"></script>
-<script src="style-dictionary.js?v=20261228e"></script>
-<script src="instrument-techniques.js?v=20261228e"></script>
-<script src="prompt-words.js?v=20261228e"></script>
-<script src="prompt-core.js?v=20261228e"></script>
-<script src="wish-words.js?v=20261228e"></script>
-<script src="wish-sound.js?v=20261228e"></script>
-<script src="wish-core.js?v=20261228e"></script>
-<script src="picks-core.js?v=20261228e"></script>
-<script src="compare-core.js?v=20261228e"></script>
-<script src="lyrics-core.js?v=20261228e"></script>
-<script src="app.js?v=20261228e"></script>
-<script src="techniques.js?v=20261228e"></script>
-<script src="start.js?v=20261228e"></script>
+<script src="data.js?v=20261229a"></script>
+<script src="style-dictionary.js?v=20261229a"></script>
+<script src="instrument-techniques.js?v=20261229a"></script>
+<script src="prompt-words.js?v=20261229a"></script>
+<script src="prompt-core.js?v=20261229a"></script>
+<script src="wish-words.js?v=20261229a"></script>
+<script src="wish-sound.js?v=20261229a"></script>
+<script src="wish-core.js?v=20261229a"></script>
+<script src="picks-core.js?v=20261229a"></script>
+<script src="compare-core.js?v=20261229a"></script>
+<script src="lyrics-core.js?v=20261229a"></script>
+<script src="ai-core.js?v=20261229a"></script>
+<script src="app.js?v=20261229a"></script>
+<script src="techniques.js?v=20261229a"></script>
+<script src="start.js?v=20261229a"></script>
 <!-- 制作者証明（タイトルを5回連続クリックで表示。無断転用時の対抗用） -->
-<script src="provenance.js?v=20261228e"></script>
+<script src="provenance.js?v=20261229a"></script>
 </body>
 </html>
