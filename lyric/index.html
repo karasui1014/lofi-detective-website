@@ -295,7 +295,7 @@ input[type=text].tm{width:7.4rem;min-height:44px;background:var(--surface3);colo
 .tap-next{font-size:.98rem;line-height:1.6;margin:.5rem 0;display:flex;flex-direction:column;} .tap-next b{color:var(--accent2);}
 details.adv>summary{font-size:.84rem;color:var(--text);} .dest>summary b{font-weight:700;} .dest>summary small{display:block;color:var(--text-sec);font-size:.74rem;line-height:1.6;padding-left:1.1rem;}
 .dest-main{border:1px solid rgba(155,124,255,.45);border-radius:12px;padding:.85rem;margin-top:.6rem;} .dest-ttl{font-weight:700;font-size:.95rem;margin-bottom:.2rem;}
-.cut-row{display:flex;gap:.5rem;align-items:center;margin-top:.45rem;font-size:.82rem;} .cut-row label{flex:0 0 3.2rem;}
+.cut-row{display:flex;gap:.5rem;align-items:center;margin-top:.45rem;font-size:.82rem;} .cut-row label{flex:0 0 3.2rem;} .cut-row .btn{white-space:nowrap;padding:.4rem .7rem;} .cut-row input[type=text].tm{flex:0 1 7.4rem;min-width:0;} #timesSummary.warn{color:#fcd34d;} .dest .linkish{font-size:.76rem;text-align:left;line-height:1.6;}
 .guide-tab{min-height:44px;color:var(--text);} .guide-tab.on{background:#4c2a9c;color:#fff;} .guide-steps li::before{background:#6d28d9;}
 .toast{max-width:min(92vw,520px);width:max-content;line-height:1.6;display:flex;align-items:center;gap:.7rem;font-size:.84rem;} .toast.show{pointer-events:auto;} .toast button{flex-shrink:0;}
 .veil{position:fixed;inset:0;z-index:200;background:rgba(10,8,6,.88);display:flex;align-items:center;justify-content:center;padding:1rem;} .veil-box{background:var(--surface);border:1px solid var(--border-hi);border-radius:16px;padding:1.2rem;width:min(440px,100%);} .veil-box .ttl{font-weight:700;margin-bottom:.6rem;} .veil-box canvas{display:block;margin:0 auto .6rem;max-width:100%;max-height:40vh;border-radius:8px;background:#000;} .veil-box .row{margin-top:.8rem;}
@@ -313,6 +313,7 @@ details.adv>summary{font-size:.84rem;color:var(--text);} .dest>summary b{font-we
   .toast{bottom:calc(80px + env(safe-area-inset-bottom));}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto;} *{transition:none !important;}}
+body:not(.tall) #bigBtn{display:none;}   /* 横長は、はじめから幅いっぱいに出ている */
 </style>
 <!-- いまの事実（Suno の確認日など）・時刻合わせの頭脳・渡し先ごとのファイル作り・MP4 作り。index.html を直したら ?v= も必ず上げる（古い組み合わせで動くのを防ぐ） -->
 <script src="../shared/ai-facts.js?v=62"></script>
@@ -2032,7 +2033,7 @@ function renderLines(){
   const host=$('linesList'), fa=document.activeElement, focusKey=fa&&host.contains(fa)&&fa.closest('.line-item.sel, .line-item')?(fa.dataset.a?`[data-a="${fa.dataset.a}"]`:fa.dataset.place!=null?`[data-place="${fa.dataset.place}"]`:fa.matches('.line-txt')?'.line-txt':null):null; host.innerHTML='';
   const rows=lyrics.filter(l=>l.text.trim()), chk=rows.filter(l=>l.t!=null&&l.conf==='check').length, none=rows.filter(l=>l.t==null).length, any=rows.length>none;
   if(!chk) onlyCheck=false;
-  $('timesSummary').textContent = !rows.length||!any ? '' : chk||none ? `（${chk?`要確認 ${chk}行`:''}${chk&&none?'・':''}${none?`時刻なし ${none}行`:''}）` : `（${rows.length}行すべて時刻あり）`;
+  $('timesSummary').classList.toggle('warn',!!any&&!!(chk||none)); $('timesSummary').textContent = !rows.length||!any ? '' : chk||none ? `（${chk?`要確認 ${chk}行`:''}${chk&&none?'・':''}${none?`時刻なし ${none}行`:''}）` : `（${rows.length}行すべて時刻あり）`;
   $('nextCheckBtn').disabled=!chk; $('onlyCheckBtn').disabled=!chk; $('onlyCheckBtn').setAttribute('aria-pressed',onlyCheck); $('onlyCheckBtn').textContent=onlyCheck?'全部の行を見る':'要確認だけ見る';
   const fb=$('fillBtn'); fb.hidden=!(any&&none); if(!fb.hidden) fb.textContent=`時刻のない${none}行を、前後から推定して入れる`;
   let no=0;
@@ -2834,7 +2835,7 @@ function bindControls(){
   // タブ復帰・bfcache・canvasコンテキスト喪失からの自動復帰（黒画面→要リロードを防止）
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
-      saveWork(true);   // タブを離れる瞬間に必ず保存（ページ破棄されても作業が残る）
+      saveWork(false);   // タブを離れる瞬間に保存（ページ破棄されても作業が残る）。変えていないタブは書かない＝別のタブの作業を古い中身で消さない
       if(recorder && recorder.state==='recording' && bgDrawTimer==null){
         // バックグラウンドでは描画ループが止まるので、低頻度でも描き続けて録画の完全フリーズを防ぐ
         bgDrawTimer=setInterval(()=>{ try{ draw(); }catch(_){} }, 500);
@@ -2848,8 +2849,9 @@ function bindControls(){
     }
   });
   window.addEventListener('pageshow', recoverView);
-  window.addEventListener('pagehide', ()=>saveWork(true));
-  document.addEventListener('freeze', ()=>saveWork(true));    // モバイルのページ凍結直前にも保存
+  window.addEventListener('pagehide', ()=>saveWork(false));
+  let toldTab=false; window.addEventListener('storage',e=>{ if(e.key!==SAVE_KEY||toldTab||!e.newValue) return; toldTab=true; toast('別のタブでもこの道具を使っています。次に開いたときに残るのは、最後に直したほうです。残したいものは、1の「作品を保存」でファイルにしてください'); });
+  document.addEventListener('freeze', ()=>saveWork(false));    // モバイルのページ凍結直前にも保存
   document.addEventListener('resume', recoverView);           // 凍結からの復帰で描画を立て直す
   canvas.addEventListener('contextlost', e=>{ e.preventDefault(); });
   canvas.addEventListener('contextrestored', recoverView);
