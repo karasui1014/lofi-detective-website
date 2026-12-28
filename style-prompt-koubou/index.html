@@ -5,50 +5,160 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="スタイルプロンプト工房 ── 歌詞を入れて、ジャンル・ムード・BPM・調・拍子・楽器を選ぶだけ。Suno対応の高精度スタイルプロンプトを自動で組み立てる無料の非公式ツール。タグ版と文章版、除外、歌詞の角かっこの指示、Suno の設定まで1画面でそろいます。">
+<meta name="description" content="どんな曲にしたいかを日本語で書くか選ぶだけで、Suno にそのまま貼れるスタイル・除外・歌詞の指示・設定がそろう無料ツール（非公式）。登録なし、入力した内容は外に送りません。">
 <meta name="theme-color" content="#0b0b0f">
-<meta property="og:title" content="スタイルプロンプト工房 | 選ぶだけで高精度スタイルプロンプト">
-<meta property="og:description" content="歌詞×選択式でAI音楽用のスタイルプロンプトを作り込む無料ツール(Suno対応・非公式)。前半重視の最適語順・BPM・調・変拍子・楽器指定に対応。">
+<meta property="og:title" content="スタイルプロンプト工房 | 書くか選ぶだけで、Suno に貼れるスタイル">
+<meta property="og:description" content="「雨の夜に聴く、切ないけど前向きなポップ」のように日本語で書くと、Suno に貼れる一式ができます。無料・登録なし・非公式。">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://karasui1014.github.io/lofi-detective-website/style-prompt-koubou/">
+<meta property="og:image" content="https://karasui1014.github.io/lofi-detective-website/style-prompt-koubou/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>スタイルプロンプト工房 | Suno対応・選ぶだけで高精度スタイルプロンプト作成(非公式)</title>
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=20261228a">
+<link rel="stylesheet" href="style.css?v=20261228b">
 </head>
 <body>
 
 <header class="site-header">
   <div class="header-inner">
-    <p class="header-badge">STYLE PROMPT BUILDER</p>
     <h1 class="site-title">スタイルプロンプト工房<span class="no-transfer-badge">※第三者への無断譲渡・公開はNGです</span></h1>
-    <p class="site-lead">
-      歌詞を入れて、ポチポチ選ぶだけ。<br>
-      AIが一番聴いてくれる語順で、スタイルプロンプトを組み上げます。<br>
-      <small>Suno対応・非公式のファン制作ツールです</small>
-    </p>
+    <p class="site-lead">どんな曲にしたいかを書くか選ぶだけで、<strong>Suno にそのまま貼れる一式</strong>ができます。</p>
+    <ol class="how-to">
+      <li>書く・選ぶ</li><li>コピー</li><li>Suno に貼る</li>
+    </ol>
+    <p class="site-facts">無料・登録なし。入力は外に送りません。<span id="facts-line"></span>非公式のツールです。</p>
   </div>
 </header>
 
 <main>
+<div class="col-left">
 
-  <!-- ══════════ タブ ══════════
-       表示の出し分けだけを行う。各セクションはDOMに残したまま hidden を付け外しする
-       (app.js が getElementById で掴んでいるため、消すと既存機能が壊れる) -->
-  <div class="tab-bar" id="tab-bar" role="tablist" aria-label="工程の切り替え"></div>
+  <!-- ══════════ はじめ方 ══════════ -->
+  <section class="panel start-panel" id="start-panel" aria-label="はじめ方">
+    <div id="shared-bar" class="soft-box" hidden></div>
+    <div class="switch-row start-modes" role="group" aria-label="はじめ方">
+      <button type="button" class="switch-btn" data-mode="wish">書く</button>
+      <button type="button" class="switch-btn" data-mode="recipe">レシピから</button>
+      <button type="button" class="switch-btn" data-mode="consult">質問に答える</button>
+    </div>
 
-  <!-- ══════════ レシピ ══════════ -->
-  <section class="panel" id="recipe-panel" aria-label="人気レシピ">
-    <h2 class="panel-title"><span class="step-num">0</span>人気レシピから始める<span class="opt">(任意・あとから調整OK)</span></h2>
-    <p class="panel-note">みんながSunoでよく使っている定番の組み合わせです。近いものを選んでから微調整すると速い!</p>
-    <div class="recipe-grid" id="recipe-cards"></div>
+    <div id="mode-wish">
+      <h2 class="wish-title"><label for="wish-input">どんな曲にしたい？</label></h2>
+      <textarea id="wish-input" rows="3" maxlength="600" placeholder="例：雨の夜に聴く、切ないけど前向きな女性ボーカルのポップ"></textarea>
+      <button type="button" id="wish-btn" class="btn main wide-btn">✨ この内容で作る</button>
+      <div id="wish-examples">
+        <p class="panel-note">書き方の例（押すと、そのまま試せます）</p>
+        <div class="chip-row" id="wish-example-chips"></div>
+      </div>
+      <div id="wish-result" hidden></div>
+    </div>
+
+    <div id="recipe-panel" hidden>
+      <p class="panel-note">よく使われる組み合わせです。選ぶとすぐにできあがります。あとから変えられます。</p>
+      <div class="recipe-grid" id="recipe-cards"></div>
+    </div>
+
+    <div id="consult-panel" hidden>
+      <p class="panel-note">答えた分だけ、足りない所をおぎないます。もう一度押すと、取り消せます。</p>
+      <div id="consult-box"></div>
+    </div>
+
+    <div id="undo-bar" class="soft-box undo-bar" hidden>
+      <p id="undo-text" role="status"></p>
+      <button type="button" id="undo-btn" class="btn sub">↩ 前の選択に戻す</button>
+    </div>
+    <p id="draft-note" class="panel-note" hidden></p>
   </section>
 
-  <!-- ══════════ 歌詞 ══════════ -->
+  <!-- ══════════ くわしく変える ══════════
+       表示の出し分けだけを行う。app.js が各セクションを掴んでいるので、DOM からは消さず hidden で隠す -->
+  <section class="detail-area" id="detail-area" aria-label="くわしく変える">
+    <h2 class="area-title">くわしく変える<span class="opt">（選ぶと、できあがりもすぐ変わります）</span></h2>
+    <div class="tab-bar" id="tab-bar" role="tablist" aria-label="変えるもの"></div>
+    <div class="tab-panel" id="panel-genre" role="tabpanel" aria-labelledby="tab-genre">
+  <section class="panel" id="step-genre" aria-label="ジャンルの選択">
+    <h2 class="panel-title">ジャンル<span class="opt">(最大2つ・最初に選んだ方が主軸)</span></h2>
+    <p class="panel-note">スタイルのいちばん前に入ります。よく効く場所です。</p>
+    <div id="genre-chips"></div>
+  </section>
+
+  <section class="panel" id="step-mood" aria-label="ムードの選択">
+    <h2 class="panel-title">ムード・イメージ<span class="opt">(最大3つ)</span></h2>
+    <div class="chip-row" id="mood-chips"></div>
+  </section>
+    </div>
+
+    <div class="tab-panel" id="panel-vocal" role="tabpanel" aria-labelledby="tab-vocal" hidden>
+  <section class="panel" id="step-vocal" aria-label="ボーカルの選択">
+    <h2 class="panel-title">ボーカル</h2>
+    <div class="chip-row" id="singer-chips"></div>
+    <div id="quality-row" hidden>
+      <p class="panel-note">声質:</p>
+      <div class="chip-row" id="quality-chips"></div>
+    </div>
+  </section>
+    </div>
+
+    <div class="tab-panel" id="panel-inst" role="tabpanel" aria-labelledby="tab-inst" hidden>
+  <section class="panel" id="step-inst" aria-label="楽器の選択">
+    <h2 class="panel-title">楽器<span class="opt">(最大5つ・未選択ならおまかせ)</span></h2>
+    <div id="inst-groups"></div>
+  </section>
+    </div>
+
+    <div class="tab-panel" id="panel-arr" role="tabpanel" aria-labelledby="tab-arr" hidden>
+  <section class="panel" id="step-tempo" aria-label="テンポとBPM">
+    <h2 class="panel-title">テンポ / BPM</h2>
+    <div class="chip-row" id="tempo-chips"></div>
+    <div class="bpm-line">
+      <label for="bpm-input">ピッタリ指定したい人はこちら:</label>
+      <input type="number" id="bpm-input" min="40" max="240" placeholder="例: 128">
+      <span class="bpm-unit">BPM</span>
+    </div>
+  </section>
+
+  <section class="panel" id="step-key" aria-label="キー(調)の選択">
+    <h2 class="panel-title">キー(調)<span class="opt">(長調=明るい / 短調=切ない)</span></h2>
+    <div class="chip-row key-row" id="key-chips"></div>
+  </section>
+
+  <section class="panel" id="step-meter" aria-label="拍子の選択">
+    <h2 class="panel-title">拍子・グルーヴ<span class="opt">(変拍子もここ)</span></h2>
+    <div class="chip-row" id="meter-chips"></div>
+    <p class="panel-note">ノリの質感:</p>
+    <div class="chip-row" id="groove-chips"></div>
+  </section>
+
+  <section class="panel" id="step-prod" aria-label="仕上がりの選択">
+    <h2 class="panel-title">音の仕上がり・年代感・展開<span class="opt">(任意)</span></h2>
+    <p class="panel-note">仕上がり(プロダクション):</p>
+    <div class="chip-row" id="prod-chips"></div>
+    <p class="panel-note">年代感:</p>
+    <div class="chip-row" id="era-chips"></div>
+    <p class="panel-note">曲の展開:</p>
+    <div class="chip-row" id="dyn-chips"></div>
+    <label for="extra-input">自由に追加（英語がおすすめ・カンマで区切る）</label>
+    <input type="text" id="extra-input" placeholder="例: airy backing harmonies, warm tape texture">
+    <p class="panel-note">アーティスト名を入れると、Suno では曲が作れないことがあります。時代・声・楽器の言葉に置き換えてください（「〇〇風」などの書き方は見つけてお知らせしますが、名前だけの場合は見つけられません）。「サビだけ」「イントロだけ」の指示は、下のセクション演出か、歌詞の区切りで選べます。</p>
+  </section>
+
+  <section class="panel" id="step-sections" aria-label="セクション演出">
+    <h2 class="panel-title">セクション演出<span class="opt">(任意・それぞれ3つまで)</span></h2>
+    <p class="panel-note">「Bメロから7/8に変拍子、サビで4/4に戻す」「ラスサビで転調」のような曲の途中の仕掛けをここで。歌詞欄の角かっこの指示になります。1か所だけに入れたいときは、歌詞の区切りで選んでください。</p>
+    <div id="section-fx-rows"></div>
+  </section>
+    </div>
+
+    <div class="tab-panel" id="panel-lyrics" role="tabpanel" aria-labelledby="tab-lyrics" hidden>
   <section class="panel" id="step-lyrics" aria-label="歌詞の入力">
-    <h2 class="panel-title"><span class="step-num">1</span>歌詞を入力<span class="opt">(任意)</span></h2>
-    <textarea id="lyrics-input" rows="7" placeholder="ここに歌詞を貼り付け(サビやAメロの前に空行を入れてください。[Chorus] や「サビ」と書いてあれば、そのまま使います)&#10;&#10;例:&#10;夜の街を歩いた&#10;君の影を探して&#10;&#10;もう戻れない日々に&#10;手を振った"></textarea>
+    <h2 class="panel-title">歌詞<span class="opt">（無くても作れます）</span></h2>
+    <p class="panel-note">入れると、[Verse 1] や [Chorus] の目印を付けた、歌詞欄に貼る文もできます。</p>
+    <textarea id="lyrics-input" rows="7" aria-label="歌詞" placeholder="ここに歌詞を貼り付け(サビやAメロの前に空行を入れてください。[Chorus] や「サビ」と書いてあれば、そのまま使います)&#10;&#10;例:&#10;夜の街を歩いた&#10;君の影を探して&#10;&#10;もう戻れない日々に&#10;手を振った"></textarea>
     <div class="btn-row">
       <button type="button" id="analyze-btn" class="btn sub">🔍 歌詞から雰囲気を提案してもらう</button>
       <button type="button" id="tag-lyrics-btn" class="btn sub">🏷️ 歌詞に区切りの目印を付ける</button>
@@ -69,64 +179,14 @@
       <p class="panel-note">デュエットの歌詞は、行の頭に「男：」「女：」「ふたり：」と書いても、歌い分けの目印になります。</p>
     </div>
   </section>
-
-  <!-- ══════════ ジャンル ══════════ -->
-  <section class="panel" id="step-genre" aria-label="ジャンルの選択">
-    <h2 class="panel-title"><span class="step-num">2</span>ジャンル<span class="opt">(最大2つ・最初に選んだ方が主軸)</span></h2>
-    <p class="panel-note">プロンプトの先頭=一番強く反映される場所。ここに入ります。</p>
-    <div class="chip-row" id="genre-chips"></div>
-  </section>
-
-  <!-- ══════════ ムード ══════════ -->
-  <section class="panel" id="step-mood" aria-label="ムードの選択">
-    <h2 class="panel-title"><span class="step-num">3</span>ムード・イメージ<span class="opt">(最大3つ)</span></h2>
-    <div class="chip-row" id="mood-chips"></div>
-  </section>
-
-  <!-- ══════════ ボーカル ══════════ -->
-  <section class="panel" id="step-vocal" aria-label="ボーカルの選択">
-    <h2 class="panel-title"><span class="step-num">4</span>ボーカル</h2>
-    <div class="chip-row" id="singer-chips"></div>
-    <div id="quality-row" hidden>
-      <p class="panel-note">声質:</p>
-      <div class="chip-row" id="quality-chips"></div>
     </div>
-  </section>
 
-  <!-- ══════════ テンポ ══════════ -->
-  <section class="panel" id="step-tempo" aria-label="テンポとBPM">
-    <h2 class="panel-title"><span class="step-num">5</span>テンポ / BPM</h2>
-    <div class="chip-row" id="tempo-chips"></div>
-    <div class="bpm-line">
-      <label for="bpm-input">ピッタリ指定したい人はこちら:</label>
-      <input type="number" id="bpm-input" min="40" max="240" placeholder="例: 128">
-      <span class="bpm-unit">BPM</span>
-    </div>
-  </section>
-
-  <!-- ══════════ キー ══════════ -->
-  <section class="panel" id="step-key" aria-label="キー(調)の選択">
-    <h2 class="panel-title"><span class="step-num">6</span>キー(調)<span class="opt">(長調=明るい / 短調=切ない)</span></h2>
-    <div class="chip-row key-row" id="key-chips"></div>
-  </section>
-
-  <!-- ══════════ 拍子 ══════════ -->
-  <section class="panel" id="step-meter" aria-label="拍子の選択">
-    <h2 class="panel-title"><span class="step-num">7</span>拍子・グルーヴ<span class="opt">(変拍子もここ)</span></h2>
-    <div class="chip-row" id="meter-chips"></div>
-    <p class="panel-note">ノリの質感:</p>
-    <div class="chip-row" id="groove-chips"></div>
-  </section>
-
-  <!-- ══════════ 楽器 ══════════ -->
-  <section class="panel" id="step-inst" aria-label="楽器の選択">
-    <h2 class="panel-title"><span class="step-num">8</span>楽器<span class="opt">(最大5つ・未選択ならおまかせ)</span></h2>
-    <div id="inst-groups"></div>
-  </section>
-
-  <!-- ══════════ Suno スタイルプロンプト辞典 ══════════ -->
+    <div class="tab-panel" id="panel-dict" role="tabpanel" aria-labelledby="tab-dict" hidden>
   <section class="panel" id="tech-lab" aria-label="Suno スタイルプロンプト辞典">
-    <h2 class="panel-title"><span class="step-num">📖</span>Suno スタイルプロンプト辞典<span class="opt">(任意)</span></h2>
+    <h2 class="panel-title">Suno スタイルプロンプト辞典<span class="opt">(任意)</span></h2>
+
+    <!-- 追加済み（下まで行かなくても見えるように、上に置く） -->
+    <div id="tech-added" hidden></div>
 
     <p class="tech-disclaimer">
       掲載されているプロンプトはSunoでの表現を補助する参考情報です。指定した要素が必ず同じ形で生成されることを保証するものではありません。
@@ -134,13 +194,13 @@
 
     <!-- 逆引き / 検索 -->
     <div class="tech-search-wrap">
-      <label for="tech-search" class="tech-search-label">どんな曲にしたい?</label>
+      <label for="tech-search" class="tech-search-label">辞典の中をさがす</label>
       <div class="tech-search-row">
         <input type="text" id="tech-search" autocomplete="off"
-               placeholder="例: 切ないけど明るいJ-POP / 80年代っぽい迫力のあるドラム / トロンボーンをうにょ〜っと">
+               placeholder="例: キラキラ / テープの質感 / うにょ〜">
         <button type="button" id="tech-search-clear" class="btn sub tech-btn">クリア</button>
       </div>
-      <p class="panel-note">雰囲気・ジャンル・楽器・奏法・効果・擬音、どの言い方でも探せます。</p>
+      <p class="panel-note">雰囲気・効果・奏法・擬音でさがせます。ジャンルや楽器の選択肢も、いっしょに見つけます。</p>
     </div>
     <div id="tech-search-result" hidden></div>
 
@@ -149,44 +209,18 @@
     <div class="chip-row" id="tech-category-chips"></div>
     <div id="tech-category-body"></div>
 
-    <!-- 追加済み -->
-    <div id="tech-added" hidden></div>
+  </section>
+    </div>
+
   </section>
 
-  <!-- ══════════ 仕上がり ══════════ -->
-  <section class="panel" id="step-prod" aria-label="仕上がりの選択">
-    <h2 class="panel-title"><span class="step-num">9</span>音の仕上がり・年代感・展開<span class="opt">(任意)</span></h2>
-    <p class="panel-note">仕上がり(プロダクション):</p>
-    <div class="chip-row" id="prod-chips"></div>
-    <p class="panel-note">年代感:</p>
-    <div class="chip-row" id="era-chips"></div>
-    <p class="panel-note">曲の展開:</p>
-    <div class="chip-row" id="dyn-chips"></div>
-    <label for="extra-input">自由に追加（英語がおすすめ・カンマで区切る）</label>
-    <input type="text" id="extra-input" placeholder="例: airy backing harmonies, warm tape texture">
-    <p class="panel-note">アーティスト名を入れると、Suno では曲が作れないことがあります。時代・声・楽器の言葉に置き換えてください（「〇〇風」などの書き方は見つけてお知らせしますが、名前だけの場合は見つけられません）。「サビだけ」「イントロだけ」の指示は、下のセクション演出か、歌詞の区切りで選べます。</p>
-  </section>
+</div>
+<div class="col-right">
 
-  <!-- ══════════ セクション演出 ══════════ -->
-  <section class="panel" id="step-sections" aria-label="セクション演出">
-    <h2 class="panel-title"><span class="step-num">10</span>セクション演出<span class="opt">(任意・それぞれ3つまで)</span></h2>
-    <p class="panel-note">「Bメロから7/8に変拍子、サビで4/4に戻す」「ラスサビで転調」のような曲の途中の仕掛けをここで。歌詞欄の角かっこの指示になります。1か所だけに入れたいときは、歌詞の区切りで選んでください。</p>
-    <div id="section-fx-rows"></div>
-  </section>
-
-  <!-- ══════════ 相談モード ══════════ -->
-  <section class="panel consult-panel" id="consult-panel" aria-label="相談モード">
-    <h2 class="panel-title"><span class="step-num">💬</span>相談モード<span class="opt">(迷ったらここ)</span></h2>
-    <p class="panel-note">5つの質問に答えると、足りない要素を自動で補います。</p>
-    <div id="consult-box"></div>
-  </section>
-
-  <!-- ══════════ 出力 ══════════ -->
   <section class="panel output-panel" id="output-panel" aria-label="できあがった一式">
-    <h2 class="panel-title"><span class="step-num">✨</span>Suno に貼る一式</h2>
+    <h2 class="panel-title">Suno に貼る一式</h2>
     <p id="pick-count" class="pick-count">まだ何も選ばれていません</p>
-    <p id="stale-note" class="stale-note" hidden>🔄 選択が変わりました。「スタイルを生成」を押すと反映されます</p>
-
+    
     <h3 class="field-title">スタイル欄に貼る</h3>
     <div class="switch-row" role="group" aria-label="スタイルの書き方">
       <button type="button" class="switch-btn" data-version="tags">タグ版<small>単語を並べる</small></button>
@@ -194,7 +228,7 @@
     </div>
     <p id="version-note" class="ref-note" hidden><span class="ref-badge">参考（v6.1 では未確認）</span>v6.1 は長くてくわしい文に従いやすくなったと、公式が説明しています。タグ版とどちらが良いかは、まだ聴き比べていません。同じ設定で1回ずつ作って、比べてみてください。</p>
     <div class="output-box">
-      <p id="style-output"><span class="placeholder">選んだら、下の「スタイルを生成」ボタンを押してください</span></p>
+      <p id="style-output"><span class="placeholder">書くか選ぶと、ここにスタイルが出ます</span></p>
     </div>
 
     <label class="autofill-label">
@@ -215,7 +249,12 @@
       <div class="btn-row">
         <button type="button" id="copy-style" class="btn main">📋 スタイルをコピー</button>
         <button type="button" id="save-history" class="btn sub">💾 履歴に保存</button>
+        <button type="button" id="share-btn" class="btn sub">🔗 設定を共有</button>
         <button type="button" id="reset-btn" class="btn sub danger">🗑 リセット</button>
+      </div>
+      <div id="share-box" class="soft-box" hidden>
+        <p id="share-note"></p>
+        <input type="text" id="share-url" readonly aria-label="共有リンク">
       </div>
 
       <details class="fold">
@@ -271,18 +310,38 @@
         <p class="panel-note">Weirdness と Style Influence は、まず動かさずに試すのがおすすめです。公式のおすすめの数字は見つかっていません。プランによって、出ない欄があります。</p>
         <p class="panel-note"><span id="settings-checked"></span>出典：<a href="https://help.suno.com/en/articles/13924481" target="_blank" rel="noopener noreferrer">Suno v6 の説明</a>・<a href="https://suno.com/blog/v6-1-and-v6-1-wild-crisper-vocals-more-control-and-bigger-exploration" target="_blank" rel="noopener noreferrer">v6.1 の説明</a>・<a href="https://help.suno.com/en/articles/3161921" target="_blank" rel="noopener noreferrer">Exclude の説明</a>（どれも英語）。文字数の目安は、Suno の公式の接続口（MCP）の数字です。サイトの入力欄が同じかは、確かめられていません。</p>
       </div>
+
+      <div class="next-box">
+        <p><strong>貼ったあとは</strong>Suno で2〜3回作って、いちばん近いものを選んでください。直したい所は、1つずつ変えるのがおすすめです。</p>
+        <p class="panel-note">歌詞を見てほしい・曲名や MV の案がほしいときは、<a href="https://karasui1014.github.io/studio-next/" target="_blank" rel="noopener noreferrer">AI音楽部 Studio</a> もあります（別のページで開きます）。</p>
+      </div>
     </div>
   </section>
 
-  <!-- ══════════ 履歴 ══════════ -->
+</div>
+<div class="col-left col-more">
+
   <section class="panel" id="history-panel" aria-label="保存した履歴" hidden>
-    <h2 class="panel-title"><span class="step-num">📁</span>保存した履歴</h2>
+    <h2 class="panel-title">保存した履歴</h2>
+    <p class="panel-note">この端末の中だけに残ります。「開く」で、選んだ内容ごと戻せます。</p>
     <div id="history-list"></div>
   </section>
 
-  <!-- ══════════ 使い方のコツ ══════════ -->
-  <section class="panel tips-panel" aria-label="使い方のコツ">
-    <h2 class="panel-title"><span class="step-num">💡</span>Sunoに効かせるコツ</h2>
+  <!-- ══════════ 書いたスタイルと、Suno のスタイルを比べる ══════════ -->
+  <details class="panel fold-panel" id="compare-panel">
+    <summary><h2 class="panel-title">書いたスタイルと、Suno のスタイルを比べる</h2></summary>
+    <p class="panel-note">Suno の曲ページに出ているスタイルが、自分の書いたものと違うことがあります。両方を貼ると、言葉の違いが分かります。比べるのは文字だけで、曲の音は聴いていません。</p>
+    <label for="compare-mine">自分が書いたスタイル</label>
+    <textarea id="compare-mine" rows="4"></textarea>
+    <div id="compare-fill-row"><button type="button" id="compare-fill" class="btn sub">いまのスタイルを入れる</button></div>
+    <label for="compare-theirs">Suno の曲ページに出ているスタイル</label>
+    <textarea id="compare-theirs" rows="4"></textarea>
+    <button type="button" id="compare-btn" class="btn main wide-btn">比べる</button>
+    <div id="compare-result" hidden></div>
+  </details>
+
+  <details class="panel fold-panel tips-panel" id="tips-panel">
+    <summary><h2 class="panel-title">Sunoに効かせるコツ</h2></summary>
     <ul class="tips-list">
       <li><strong>大事なものほど前に。</strong>AI音楽部の経験では、スタイル欄の前のほう（とくに最初の言葉）がよく効きます。このツールは、ジャンル→ムード→声→速さ→キー→拍子の順に並べます。</li>
       <li><strong>欲ばりすぎない。</strong>要素が多いと、どれを効かせたいかが分かりにくくなります。迷ったら、外してもよいものから減らしてください。</li>
@@ -293,8 +352,9 @@
       <li><strong>曲の一部だけの指示は、歌詞欄の角かっこへ。</strong>「サビで転調」「2番は静かに」は、[Chorus: key change up] のように、その場所に書きます。</li>
       <li><strong>1回で決めない。</strong>同じ指示でも、作るたびに変わります。2〜3回作って、直したい所を1つずつ変えてください。</li>
     </ul>
-  </section>
+  </details>
 
+</div>
 </main>
 
 <footer class="site-footer">
@@ -302,7 +362,7 @@
   <p>本ツールは非公式のファン制作ツールであり、Suno, Inc.とは提携・承認・後援関係にありません。<br>「Suno」はSuno, Inc.の商標です。名称は互換性の説明のためにのみ使用しています。</p>
 </footer>
 
-<div class="generate-bar">
+<div class="generate-bar" id="generate-bar">
   <button type="button" id="generate-btn" class="btn generate">✨ スタイルを生成</button>
 </div>
 
@@ -310,15 +370,20 @@
 
 <!-- 版・文字数の目安・確認日。Studio の各ツールで共通 -->
 <script src="../shared/ai-facts.js"></script>
-<script src="data.js?v=20261228a"></script>
-<script src="style-dictionary.js?v=20261228a"></script>
-<script src="instrument-techniques.js?v=20261228a"></script>
-<script src="prompt-words.js?v=20261228a"></script>
-<script src="prompt-core.js?v=20261228a"></script>
-<script src="lyrics-core.js?v=20261228a"></script>
-<script src="app.js?v=20261228a"></script>
-<script src="techniques.js?v=20261228a"></script>
+<script src="data.js?v=20261228b"></script>
+<script src="style-dictionary.js?v=20261228b"></script>
+<script src="instrument-techniques.js?v=20261228b"></script>
+<script src="prompt-words.js?v=20261228b"></script>
+<script src="prompt-core.js?v=20261228b"></script>
+<script src="wish-words.js?v=20261228b"></script>
+<script src="wish-core.js?v=20261228b"></script>
+<script src="picks-core.js?v=20261228b"></script>
+<script src="compare-core.js?v=20261228b"></script>
+<script src="lyrics-core.js?v=20261228b"></script>
+<script src="app.js?v=20261228b"></script>
+<script src="techniques.js?v=20261228b"></script>
+<script src="start.js?v=20261228b"></script>
 <!-- 制作者証明（タイトルを5回連続クリックで表示。無断転用時の対抗用） -->
-<script src="provenance.js?v=20261228a"></script>
+<script src="provenance.js?v=20261228b"></script>
 </body>
 </html>

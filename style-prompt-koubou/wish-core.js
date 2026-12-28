@@ -205,7 +205,7 @@
   const INST_GENRE = { shamisen: "wafu", koto: "wafu", shakuhachi: "wafu", taiko: "wafu", distg: "jrock", piano: "ballad", strings: "ballad", sax: "jazz", upright: "jazz", trumpet: "jazz", b808: "trap", aguitar: "acoustic", synthpad: "synthwave", synthlead: "edm", fourfloor: "house", slapb: "funk", funkg: "funk", vinyl: "lofi", musicbox: "lullaby", steel: "reggae", harmonica: "blues", accordion: "celtic", brass: "funk", epiano: "citypop", chipwave: "chiptune", ukulele: "acoustic" };
   const QUIET = ["ballad", "lofi", "ambient", "lullaby", "acoustic", "bossa", "classical"], LOUD = ["edm", "metal", "jrock", "rock", "punk", "anison", "dubstep", "drumnbass", "house", "disco"];
 
-  function planWish(DB, text) {
+  function planWish(DB, text, opts) {
     const r = readWish(text), byId = (l, id) => l.find(x => x.id === id), I = CORE.allInst(DB);
     const sel = { genres: [], moods: [], singer: null, quality: null, bpm: null, tempoWord: null, inst: [], prod: "none", era: "none", dyn: "none", meter: "44", groove: "none", extras: [], free: [], excludeExtra: [], sectionFX: {}, sectionNotes: {} };
     const rows = [], out = [], flow = [], unused = [], info = [];
@@ -319,6 +319,12 @@
         whole.forEach(h => { if ((why[g] || []).includes(h.word)) mark(h); });
         row("genre", g, words, { weak: true });
       }
+    }
+    // 仮のジャンルや、ほかの案から選び直したとき。速さと楽器も、そのジャンルに合わせて決め直す
+    const forced = opts && opts.genre && byId(DB.genres, opts.genre) && !gs.length ? opts.genre : null;
+    if (forced) {
+      const weak = rows.findIndex(x => x.kind === "genre"); if (weak >= 0) { alts = [rows[weak].value].concat(alts).filter(x => x !== forced); rows.splice(weak, 1); }
+      sel.genres = [forced]; row("genre", forced, []);
     }
     if (!sel.genres.length && (rows.length || r.places.length)) alts = ["jpop", "jrock", "ballad", "edm"];
     const G0 = byId(DB.genres, sel.genres[0]);

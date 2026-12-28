@@ -46,7 +46,8 @@
     return {
       genres: [], moods: [], singer: null, quality: null, bpm: null, tempoWord: null, key: "none", meter: "44", groove: "none",
       inst: [], prod: "none", era: "none", dyn: "none", extras: [], free: "", autoFill: true,
-      sectionFX: {}, sectionNotes: {}, excludeExtra: [], lyricEdits: {}, addBridge: false
+      sectionFX: {}, sectionNotes: {}, excludeExtra: [], lyricEdits: {}, addBridge: false,
+      answers: {} // 相談や歌詞の提案の答え。取り消すときのための控えで、文の組み立てには使わない
     };
   }
 

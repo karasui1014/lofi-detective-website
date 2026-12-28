@@ -16,8 +16,7 @@
 
    ■ 既存機能との関係
    タブは「表示の出し分け」だけを行い、DOMからは何も外しません。
-   app.js は getElementById で各セクションを掴んでいるため、
-   要素を消すと既存機能が壊れます。hidden を付け外しするだけにしてあります。
+   app.js は各セクションを掴んでいるため、要素を消すと壊れます。
    ============================================================ */
 "use strict";
 
@@ -25,11 +24,12 @@
    タブ
    ============================================================ */
 const TECH_TABS = [
-  { id: "genre", label: "ジャンル",   panels: ["recipe-panel", "step-lyrics", "step-genre", "step-mood"] },
-  { id: "vocal", label: "ボーカル",   panels: ["step-vocal"] },
-  { id: "inst",  label: "楽器",       panels: ["step-inst"] },
-  { id: "arr",   label: "構成・演出", panels: ["step-tempo", "step-key", "step-meter", "step-prod", "step-sections", "consult-panel"] },
-  { id: "dict",  label: "辞典",       panels: ["tech-lab"] }
+  { id: "genre",  label: "ジャンル" },
+  { id: "vocal",  label: "声" },
+  { id: "inst",   label: "楽器" },
+  { id: "arr",    label: "速さ・構成" },
+  { id: "lyrics", label: "歌詞" },
+  { id: "dict",   label: "辞典" }
 ];
 
 let activeTab = "genre";
@@ -37,33 +37,34 @@ let activeTab = "genre";
 function showTab(id) {
   activeTab = id;
   TECH_TABS.forEach(t => {
-    const on = t.id === id;
-    t.panels.forEach(pid => {
-      const el = document.getElementById(pid);
-      if (el) el.hidden = !on;
-    });
-    const btn = document.querySelector(`.tab-btn[data-tab="${t.id}"]`);
-    if (btn) {
-      btn.classList.toggle("on", on);
-      btn.setAttribute("aria-selected", on ? "true" : "false");
-    }
+    const on = t.id === id, btn = document.getElementById(`tab-${t.id}`);
+    document.getElementById(`panel-${t.id}`).hidden = !on;
+    if (!btn) return;
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+    btn.tabIndex = on ? 0 : -1;
   });
 }
 
 function buildTabs() {
   const bar = document.getElementById("tab-bar");
-  if (!bar) return;
   bar.innerHTML = "";
-  TECH_TABS.forEach(t => {
+  const open = id => { showTab(id); document.getElementById("detail-area").scrollIntoView({ behavior: "smooth", block: "start" }); };
+  TECH_TABS.forEach((t, i) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "tab-btn";
-    b.dataset.tab = t.id;
+    b.id = `tab-${t.id}`;
     b.setAttribute("role", "tab");
+    b.setAttribute("aria-controls", `panel-${t.id}`);
     b.textContent = t.label;
-    b.addEventListener("click", () => {
-      showTab(t.id);
-      bar.scrollIntoView({ behavior: "smooth", block: "start" });
+    b.addEventListener("click", () => open(t.id));
+    // 左右の矢印キーでも移れるように（タブの決まった操作）
+    b.addEventListener("keydown", e => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!step) return;
+      e.preventDefault();
+      const next = TECH_TABS[(i + step + TECH_TABS.length) % TECH_TABS.length].id;
+      open(next); document.getElementById(`tab-${next}`).focus({ preventScroll: true });
     });
     bar.appendChild(b);
   });
@@ -80,6 +81,9 @@ function buildTabs() {
 
    ⚠️ これは「表示の出し分け」であって、権限の検証ではありません。
    本当に隠さなければいけない本文は、ここではなく Worker 側から配るべきです。 */
+/* 名前で1つずつ比べると、プランが増えたときに取りこぼす（Creator の人が無料あつかいになっていた）。
+   Studio 本体の ROLE_RANK と同じ並びで、順位を比べる。 */
+const ROLE_RANK = { free: 0, premium: 1, creator: 2, master: 3 };
 function readStudioRole() {
   let token = null;
   try { token = localStorage.getItem("studio-next:session"); } catch { return "free"; }
@@ -96,15 +100,14 @@ function readStudioRole() {
       )
     );
     if (json.exp && json.exp * 1000 < Date.now()) return "free";
-    return json.role === "master" || json.role === "premium" ? json.role : "free";
+    return json.role in ROLE_RANK ? json.role : "free";
   } catch {
     return "free";
   }
 }
 
 function isPremium() {
-  const r = readStudioRole();
-  return r === "premium" || r === "master";
+  return ROLE_RANK[readStudioRole()] >= ROLE_RANK.premium;
 }
 
 /* ============================================================
@@ -156,22 +159,33 @@ function findEntryByPrompt(name) {
    英語・日本語・ジャンル・楽器・奏法・効果・擬音・雰囲気のどれでも当たるようにする。
    「うにょ」で "うにょ〜" に当てたいので、含む/含まれるの両方向で見る。
    「切ないけど明るいJ-POP」のような文章でも、含まれるタグを拾って当たる。 */
-function normalize(s) {
-  return String(s || "").toLowerCase().replace(/[\s　、。,.！!？?〜~ー・]/g, "");
+const wordsOf = s => String(s || "").normalize("NFKC").toLowerCase().replace(/[〜~ー]+$/g, "").trim();
+const flatOf = s => wordsOf(s).replace(/[\s、。,.！!？?〜~・]/g, "");
+const isKatakana = c => /[ァ-ヶー]/.test(c || "");
+/** 長い文の中に、その言葉があるか。
+    「スラップ」の中の「ラップ」、"space" の中の "ace" のように、続きの一部には当てない */
+function holds(text, word) {
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+    const p = text[at - 1], q = text[at + word.length], a = word[0], z = word[word.length - 1];
+    if (isKatakana(a) && isKatakana(p)) continue;
+    if (isKatakana(z) && isKatakana(q)) continue;
+    if (/[a-z0-9]/.test(a) && /[a-z0-9]/.test(p || "")) continue;
+    if (/[a-z0-9]/.test(z) && /[a-z0-9]/.test(q || "") && !/^s(?![a-z])/.test(text.slice(at + word.length))) continue;
+    return true;
+  }
+  return false;
 }
 
 function scoreEntry(entry, rawQuery) {
-  const q = normalize(rawQuery);
-  if (!q) return 0;
+  const q = wordsOf(rawQuery), flat = flatOf(rawQuery);
+  if (!flat) return 0;
   let score = 0;
-
   const hit = (field, weight) => {
-    const f = normalize(field);
-    if (!f) return;
-    // 「うにょ」で "うにょ〜" に当てたいので両方向で見る。
-    // ただし正規化後1文字の語（「キー」→「キ」など）を文章側から拾うと
-    // 無関係な候補が大量に混ざるため、そちら向きは2文字以上に限る。
-    if (f.includes(q) || (f.length >= 2 && q.includes(f))) score += weight;
+    const f = wordsOf(field), ff = flatOf(field);
+    if (!ff) return;
+    if (ff === flat) score += weight * 3;
+    // 「うにょ」で "うにょ〜" に当てたいので、含む・含まれるの両方向で見る。1文字の語は、文の側からは拾わない
+    else if (holds(f, q) || (!isKatakana(flat[0]) && !/[a-z]/.test(flat[0]) && ff.includes(flat)) || (isKatakana(flat[0]) && ff.startsWith(flat)) || (ff.length >= 2 && holds(q, f))) score += weight;
   };
 
   (entry.tags || []).forEach(t => hit(t, 3));
@@ -196,6 +210,20 @@ function searchEntries(rawQuery) {
     .filter(x => x.score > 0)
     .sort((a, b) => b.score - a.score)
     .map(x => x.entry);
+}
+
+/** 画面の選択肢（ジャンル・ムード・声・楽器など）からも探す。
+    「サックス」は辞典に無いが、楽器の選択肢にはある、というときに案内するため。読み方は「どんな曲にしたい？」と同じ */
+function searchChoices(rawQuery) {
+  const from = { genre: ["genre", "ジャンル", LIST.genres], mood: ["genre", "ムード", LIST.moods], singer: ["vocal", "声", LIST.singers], quality: ["vocal", "声の感じ", LIST.voiceQualities], tempo: ["arr", "速さ", LIST.tempoPresets], inst: ["inst", "楽器", allInstruments], prod: ["arr", "仕上がり", LIST.productions], era: ["arr", "年代感", LIST.eras], dyn: ["arr", "展開", LIST.dynamicsOpts], meter: ["arr", "拍子", LIST.meters], groove: ["arr", "ノリ", LIST.grooves] };
+  const out = [], add = (k, id) => { const [tab, name, list] = from[k], x = list.find(y => y.id === id); if (x && !out.some(o => o.id === id && o.name === name)) out.push({ tab, name, id, label: `${name}：${x.label}` }); };
+  KOUBOU_WISH.readWish(rawQuery).hits.forEach(h => h.eff.forEach(e => {
+    if (e.weak) return;
+    if (from[e.k]) add(e.k, e.v);
+    // 「ギター」のように幅のある言葉は、当てはまる楽器をぜんぶ出す
+    if (e.k === "gen") allInstruments.filter(x => CORE.family(x.tag) === e.v).forEach(x => add("inst", x.id));
+  }));
+  return out.slice(0, 12);
 }
 
 /* ============================================================
@@ -255,7 +283,15 @@ function addToStylePrompt(entry) {
     toast("この表現はすでに追加されています");
     return;
   }
+  pushEntry(entry);
+  markStale();
+  render();
+  renderAdded();
+  toast("スタイルに追加しました🎵");
+}
 
+/** 辞典の1件を、選択に入れる（知らせは出さない。共有リンクから入れるときも使う） */
+function pushEntry(entry) {
   const bpm = !isInstrumentEntry(entry) && BPM_RE.exec(promptTextOf(entry));
   if (bpm) {
     const prev = techState.added.find(a => a.kind === "bpm");
@@ -267,11 +303,15 @@ function addToStylePrompt(entry) {
     techState.added.push({ id: entry.id, text: phraseFor(entry), order: categoryOrder(entry), kind: "text" });
     syncExtras();
   }
-
-  markStale();
-  render();
+}
+/** 保存してあった印（id）から、札を作り直す。辞典に無いものは使わない */
+function restoreAdded(ids) {
+  techState.added = [];
+  (ids || []).map(findEntryById).filter(Boolean).forEach(e => {
+    const bpm = !isInstrumentEntry(e) && BPM_RE.exec(promptTextOf(e));
+    techState.added.push(bpm ? { id: e.id, text: "", order: categoryOrder(e), kind: "bpm", label: promptTextOf(e) } : { id: e.id, text: phraseFor(e), order: categoryOrder(e), kind: "text" });
+  });
   renderAdded();
-  toast("スタイルプロンプトに追加しました🎵");
 }
 
 function removeFromStylePrompt(id) {
@@ -294,7 +334,7 @@ function renderAdded() {
     a.kind === "bpm" ? `${state.bpm} BPM` === a.label : state.extras.includes(a.text));
   if (!techState.added.length) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
-  box.innerHTML = `<p class="tech-added-title">スタイルプロンプトに追加済み（${techState.added.length}件）</p>`;
+  box.innerHTML = `<p class="tech-added-title">スタイルに追加済み（${techState.added.length}件）</p>`;
   const row = document.createElement("div");
   row.className = "tech-added-row";
   techState.added.slice().sort((a, b) => a.order - b.order).forEach(a => {
@@ -303,7 +343,7 @@ function renderAdded() {
     chip.innerHTML = `<span>${escapeHtml(a.label || a.text)}</span>`;
     const x = document.createElement("button");
     x.type = "button";
-    x.setAttribute("aria-label", "この表現を外す");
+    x.setAttribute("aria-label", `「${a.label || a.text}」を外す`);
     x.textContent = "×";
     x.addEventListener("click", () => removeFromStylePrompt(a.id));
     chip.appendChild(x);
@@ -341,15 +381,16 @@ function promptIndex() {
 }
 
 function linkifyPrompts(text) {
-  let html = escapeHtml(String(text || ""));
-  promptIndex().forEach(({ name, id }) => {
-    const safe = escapeHtml(name);
-    if (!html.includes(safe)) return;
-    // 既にリンク化した部分を二重に囲まないよう、プレースホルダを挟む
-    html = html.split(safe).join(` ${id}${safe}`);
-  });
-  return html.replace(/ (.+?)(.+?)/g, (m, id, label) =>
-    `<button type="button" class="tech-link" data-goto="${escapeHtml(id)}">${label}</button>`);
+  // 1つずつ置きかえると、先に作ったリンクの中（soft tape saturation の中の tape saturation）をまた囲んでしまう。
+  // 長い名前から並べて、1回で置きかえる
+  const list = promptIndex(), byName = new Map(list.map(x => [x.name.toLowerCase(), x.id]));
+  const re = new RegExp(list.map(x => x.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi"), src = String(text || "");
+  let out = "", at = 0;
+  for (let m = re.exec(src); m; m = re.exec(src)) {
+    out += escapeHtml(src.slice(at, m.index)) + `<button type="button" class="tech-link" data-goto="${escapeHtml(byName.get(m[0].toLowerCase()))}">${escapeHtml(m[0])}</button>`;
+    at = m.index + m[0].length;
+  }
+  return out + escapeHtml(src.slice(at));
 }
 
 function gotoEntry(id) {
@@ -593,8 +634,9 @@ function renderCategoryBody() {
   const cats = [{ id: "all", ja: "すべて" }].concat(TECHNIQUE_CATEGORIES);
   cats.forEach(c => {
     const n = c.id === "all"
-      ? TECHNIQUE_INSTRUMENTS.length
-      : TECHNIQUE_INSTRUMENTS.filter(i => i.category === c.id).length;
+      ? TECHNIQUE_ENTRIES.length
+      : TECHNIQUE_INSTRUMENTS.filter(i => i.category === c.id).reduce((s, i) => s + countFor(i.id), 0);
+    if (!n && c.id !== "all") return; // 中身が無い分類は、押しても何も出ないので並べない
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chip tech-cat-chip" + (techState.instrumentCategory === c.id ? " on" : "");
@@ -613,16 +655,17 @@ function renderCategoryBody() {
   const list = techState.instrumentCategory === "all"
     ? TECHNIQUE_INSTRUMENTS
     : TECHNIQUE_INSTRUMENTS.filter(i => i.category === techState.instrumentCategory);
-  list.forEach(inst => {
+  // データのある楽器だけを並べる。まだのものは名前だけを、畳んで見せる
+  const waiting = list.filter(i => !countFor(i.id));
+  list.filter(i => countFor(i.id)).forEach(inst => {
     const n = countFor(inst.id);
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "tech-inst-card" + (techState.instrumentId === inst.id ? " on" : "") + (n ? "" : " empty");
+    b.className = "tech-inst-card" + (techState.instrumentId === inst.id ? " on" : "");
     b.innerHTML =
       `<strong>${escapeHtml(inst.instrumentJa)}</strong>` +
       `<small>${escapeHtml(inst.instrument)}</small>` +
-      (n ? `<span class="tech-inst-count">${n}件</span>`
-         : `<span class="tech-inst-count none">未登録</span>`);
+      `<span class="tech-inst-count">${n}件</span>`;
     b.addEventListener("click", () => {
       techState.instrumentId = techState.instrumentId === inst.id ? null : inst.id;
       renderCategoryBody();
@@ -630,6 +673,12 @@ function renderCategoryBody() {
     grid.appendChild(b);
   });
   box.appendChild(grid);
+  if (waiting.length) {
+    const fold = document.createElement("details");
+    fold.className = "fold";
+    fold.innerHTML = `<summary>奏法の表現を準備中の楽器（${waiting.length}種）</summary><p class="panel-note">まだ、奏法の表現はありません。楽器そのものは「楽器」のタブで選ぶか、「自由に追加」に英語の名前を書くと使えます。</p><p class="waiting-list">${waiting.map(i => `<span>${escapeHtml(i.instrumentJa)}</span>`).join("")}</p>`;
+    box.appendChild(fold);
+  }
 
   if (!techState.instrumentId) return;
 
@@ -656,11 +705,8 @@ function renderCategoryBody() {
 }
 
 /* ============================================================
-   「どんな曲にしたい？」
-   ============================================================
-   このツールは端末内だけで動く方針（外部送信なし）なので、
-   推定は tags を使った日本語マッチで行う。
-   「切ないけど明るいJ-POP」→ 切ない / 明るい / j-pop が当たる。 */
+   辞典の検索結果
+   ============================================================ */
 function renderSearchResult(query) {
   const box = techEl("tech-search-result");
   const body = techEl("tech-category-body");
@@ -676,8 +722,24 @@ function renderSearchResult(query) {
   if (catLabel) catLabel.hidden = active;
   if (!active) return;
 
+  // ジャンルや楽器の選択肢にあるものは、そこで選べるように案内する
+  const choices = searchChoices(query);
+  if (choices.length) {
+    const p = document.createElement("p"), row = document.createElement("div");
+    p.className = "tech-result-label"; p.textContent = "選択肢にあります（押すと、その場所を開きます）";
+    row.className = "chip-row";
+    choices.forEach(c => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.innerHTML = `<span>${escapeHtml(c.label)}</span>`;
+      b.addEventListener("click", () => { showTab(c.tab); const t = document.querySelector(`#panel-${c.tab} .chip[data-id="${CSS.escape(String(c.id))}"]`); (t || document.getElementById("detail-area")).scrollIntoView({ behavior: "smooth", block: "center" }); if (t) t.focus({ preventScroll: true }); });
+      row.appendChild(b);
+    });
+    box.append(p, row);
+  }
+
   const hits = searchEntries(query);
   if (!hits.length) {
+    if (choices.length) return;
     box.innerHTML =
       `<p class="tech-empty">「${escapeHtml(query)}」に当たる表現は見つかりませんでした。` +
       `別の言い方（雰囲気・楽器名・擬音・英語）でも試してみてください。</p>`;
@@ -686,7 +748,7 @@ function renderSearchResult(query) {
 
   const p = document.createElement("p");
   p.className = "tech-result-label";
-  p.textContent = `${hits.length}件の候補が見つかりました`;
+  p.textContent = `辞典の表現：${hits.length}件` + (hits.length > 24 ? "（近い順に24件まで出しています）" : "");
   box.appendChild(p);
 
   const grid = document.createElement("div");
@@ -724,10 +786,6 @@ function initTechniques() {
   renderCategoryChips();
   renderCategoryBody();
   renderAdded();
-
-  // リセットで state.extras が空になったとき、追加済み表示も追随させる
-  const resetBtn = document.getElementById("reset-btn");
-  if (resetBtn) resetBtn.addEventListener("click", () => setTimeout(renderAdded, 0));
 
   // Premium表示は Studio のセッション次第で変わるため、戻ってきたら描き直す
   document.addEventListener("visibilitychange", () => {

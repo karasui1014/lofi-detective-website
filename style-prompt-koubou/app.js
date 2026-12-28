@@ -2,21 +2,22 @@
    スタイルプロンプト工房 - 画面
    文の組み立ては prompt-core.js（スタイル・除外・設定・矛盾）と lyrics-core.js（歌詞の区切り）。
    ここは、選択を受け取って、結果を見せるだけにする。
+   一言・下書き・履歴・共有・見比べは start.js。
    ============================================================ */
 "use strict";
 
-const CORE = KOUBOU_CORE, LYRICS = KOUBOU_LYRICS, WORDS = KOUBOU_WORDS;
+const CORE = KOUBOU_CORE, LYRICS = KOUBOU_LYRICS, WORDS = KOUBOU_WORDS, PICKS = KOUBOU_PICKS;
+const LIST = WORDS.extendDB(DB); // 選択肢。data.js の一覧に、画面だけの分（洋楽ポップ・ハーモニカなど）を足したもの
 const FACTS = window.STUDIO_FACTS || null; // 版・上限・確認日。読めなかったときも、画面は動くようにする
 const LIMITS = (FACTS && FACTS.suno.limits) || WORDS.SUNO_NOTES.fallbackLimits;
-const SECTION_ROWS = DB.sections.flatMap(s => (s.id === "chorus" ? [s, WORDS.LAST_CHORUS_ROW] : [s]));
+const SECTION_ROWS = LIST.sections.flatMap(s => (s.id === "chorus" ? [s, WORDS.LAST_CHORUS_ROW] : [s]));
 
 /* ---------- 状態 ----------
    state：選んだもの（組み立ての部品にそのまま渡す）　view：画面だけのこと */
 const state = CORE.createSelection();
 SECTION_ROWS.forEach(s => { state.sectionFX[s.id] = []; });
 const view = {
-  generated: false,   // 生成ボタンを押したか
-  stale: false,       // 生成後に選択が変わったか
+  generated: false,   // 結果が出ているか（何か選ぶと、すぐに作る）
   last: null,         // いま画面に出している結果（履歴はこれを保存する）
   version: "tags",    // タグ版 / 文章版
   goal: "exact", plan: "",
@@ -28,9 +29,9 @@ const $  = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
 /* ---------- ヘルパー ---------- */
-const findGenre = (id) => DB.genres.find(g => g.id === id);
-const findMood  = (id) => DB.moods.find(m => m.id === id);
-const allInstruments = DB.instrumentGroups.flatMap(g => g.items);
+const findGenre = (id) => LIST.genres.find(g => g.id === id);
+const findMood  = (id) => LIST.moods.find(m => m.id === id);
+const allInstruments = LIST.instrumentGroups.flatMap(g => g.items);
 const findInst  = (id) => allInstruments.find(i => i.id === id);
 
 function toggleArr(arr, val, max) {
@@ -61,46 +62,53 @@ function buildChips(containerSel, items, getLabel, getHint, onClick) {
 }
 
 function init() {
-  buildChips("#genre-chips", DB.genres, g => g.label, null, g => {
-    if (!toggleArr(state.genres, g.id, 2)) toast("ジャンルは2つまで(混ぜすぎると軸がぶれます)");
+  // ジャンル（44種を1列に並べると探せないので、近いものどうしでまとめる）
+  WORDS.GENRE_GROUPS.forEach(([title, ids], n) => {
+    const h = document.createElement("p"), row = document.createElement("div");
+    h.className = "inst-group-title"; h.textContent = title;
+    row.className = "chip-row"; row.id = `genre-group-${n}`;
+    $("#genre-chips").append(h, row);
+    buildChips(`#genre-group-${n}`, ids.map(findGenre), g => g.label, null, g => {
+      if (!toggleArr(state.genres, g.id, 2)) toast("ジャンルは2つまでです。先にどれかを外してください");
+    });
   });
-  buildChips("#mood-chips", DB.moods, m => m.label, null, m => {
-    if (!toggleArr(state.moods, m.id, 3)) toast("ムードは3つまで(相反すると打ち消し合います)");
+  buildChips("#mood-chips", LIST.moods, m => m.label, null, m => {
+    if (!toggleArr(state.moods, m.id, 3)) toast("ムードは3つまでです。先にどれかを外してください");
   });
-  buildChips("#singer-chips", DB.singers, s => s.label, null, s => {
+  buildChips("#singer-chips", LIST.singers, s => s.label, null, s => {
     state.singer = state.singer === s.id ? null : s.id;
     if (state.singer === "inst") state.quality = null;
   });
-  buildChips("#quality-chips", DB.voiceQualities, q => q.label, null, q => {
+  buildChips("#quality-chips", LIST.voiceQualities, q => q.label, null, q => {
     state.quality = state.quality === q.id ? null : q.id;
   });
-  buildChips("#tempo-chips", DB.tempoPresets, t => t.label, t => `${t.range} BPM`, t => {
+  buildChips("#tempo-chips", LIST.tempoPresets, t => t.label, t => `${t.range} BPM`, t => {
     if (state.tempoWord === t.id) { state.tempoWord = null; state.bpm = null; $("#bpm-input").value = ""; }
     else { state.tempoWord = t.id; state.bpm = t.bpm; $("#bpm-input").value = t.bpm; }
   });
-  buildChips("#key-chips", DB.keys, k => k.label, k => k.hint, k => {
+  buildChips("#key-chips", LIST.keys, k => k.label, k => k.hint, k => {
     state.key = state.key === k.id ? "none" : k.id;
   });
-  buildChips("#meter-chips", DB.meters, m => m.label, m => m.hint, m => {
+  buildChips("#meter-chips", LIST.meters, m => m.label, m => m.hint, m => {
     state.meter = m.id;
   });
-  buildChips("#groove-chips", DB.grooves, g => g.label, null, g => {
+  buildChips("#groove-chips", LIST.grooves, g => g.label, null, g => {
     state.groove = state.groove === g.id ? "none" : g.id;
   });
-  buildChips("#prod-chips", DB.productions, p => p.label, null, p => {
+  buildChips("#prod-chips", LIST.productions, p => p.label, null, p => {
     state.prod = state.prod === p.id ? "none" : p.id;
   });
-  buildChips("#era-chips", DB.eras, e => e.label, null, e => {
+  buildChips("#era-chips", LIST.eras, e => e.label, null, e => {
     state.era = state.era === e.id ? "none" : e.id;
   });
-  buildChips("#dyn-chips", DB.dynamicsOpts, d => d.label, null, d => {
+  buildChips("#dyn-chips", LIST.dynamicsOpts, d => d.label, null, d => {
     state.dyn = state.dyn === d.id ? "none" : d.id;
   });
 
   // 楽器(グループ見出し付き)
   const instBox = $("#inst-groups");
   instBox.innerHTML = "";
-  DB.instrumentGroups.forEach(grp => {
+  LIST.instrumentGroups.forEach(grp => {
     const h = document.createElement("p");
     h.className = "inst-group-title";
     h.textContent = grp.group;
@@ -114,7 +122,7 @@ function init() {
       b.dataset.id = item.id;
       b.innerHTML = `<span>${item.label}</span>`;
       b.addEventListener("click", () => {
-        if (!toggleArr(state.inst, item.id, 5)) toast("楽器は5つまで(多すぎると反映されにくくなります)");
+        if (!toggleArr(state.inst, item.id, 5)) toast("楽器は5つまでです。先にどれかを外してください");
         markStale();
         render();
       });
@@ -135,7 +143,7 @@ function init() {
     wrap.appendChild(h);
     const row = document.createElement("div");
     row.className = "chip-row";
-    DB.sectionFX.forEach(fx => {
+    LIST.sectionFX.forEach(fx => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "chip";
@@ -158,7 +166,7 @@ function init() {
 
   // レシピ
   const recipeBox = $("#recipe-cards");
-  DB.recipes.forEach(r => {
+  LIST.recipes.forEach(r => {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "recipe-card";
@@ -173,7 +181,7 @@ function init() {
     state.bpm = (v >= 40 && v <= 240) ? v : null;
     state.tempoWord = null;
     if (state.bpm) {
-      DB.tempoPresets.forEach(t => {
+      LIST.tempoPresets.forEach(t => {
         const [lo, hi] = t.range.split("〜").map(Number);
         if (state.bpm >= lo && state.bpm <= hi) state.tempoWord = t.id;
       });
@@ -194,19 +202,14 @@ function init() {
 
   $("#generate-btn").addEventListener("click", generate);
   $("#copy-style").addEventListener("click", () => {
-    if (!view.generated) { toast("先に「スタイルを生成」を押してください"); return; }
     copyText(view.last[view.version], `${view.version === "tags" ? "タグ版" : "文章版"}のスタイルをコピーしました🎵`);
   });
   $("#copy-exclude").addEventListener("click", () => copyText($("#exclude-output").value, "除外をコピーしました"));
   $("#copy-styled-lyrics").addEventListener("click", () => copyText($("#styled-lyrics").value, "歌詞欄に入れる文をコピーしました🎼"));
   $("#copy-lyrics").addEventListener("click", () => copyText($("#lyrics-tagged").value, "目印つきの歌詞をコピーしました"));
-  $("#save-history").addEventListener("click", saveHistory);
   $("#analyze-btn").addEventListener("click", analyzeLyrics);
   $("#tag-lyrics-btn").addEventListener("click", openSectionEditor);
   $("#edit-sections-btn").addEventListener("click", openSectionEditor);
-  $("#reset-btn").addEventListener("click", () => {
-    if (confirm("すべての選択をリセットしますか？\n入力した歌詞は残ります。")) resetState();
-  });
 
   // タグ版 / 文章版、目的、プラン
   $$("[data-version]").forEach(b => b.addEventListener("click", () => { view.version = b.dataset.version; renderStyle(); }));
@@ -235,16 +238,14 @@ function init() {
   $("#exclude-output").addEventListener("input", renderExcludeNote);
 
   buildConsult();
-  renderHistory();
   render();
 }
 
 function resetState() {
   Object.assign(state, CORE.createSelection());
   SECTION_ROWS.forEach(s => { state.sectionFX[s.id] = []; });
-  Object.assign(view, { generated: false, stale: false, last: null });
+  Object.assign(view, { generated: false, last: null, wishFree: [] });
   syncInputs();
-  $$("#consult-box .chip").forEach(c => c.classList.remove("on"));
   $("#output-body").hidden = true;
   [["#exclude-output", "#restore-exclude"], ["#styled-lyrics", "#restore-lyrics"]].forEach(([t, b]) => { const el = $(t); el.value = ""; el.dataset.made = ""; $(b).hidden = true; });
   $("#lyrics-suggest").innerHTML = "";
@@ -260,67 +261,48 @@ function syncInputs() {
 }
 
 function applyRecipe(r) {
-  const s = r.set;
-  state.genres = [...s.genres];
-  state.moods = [...s.moods];
-  state.singer = s.singer; state.quality = s.quality;
-  state.bpm = s.bpm; state.tempoWord = null;
-  state.key = s.key; state.meter = s.meter; state.groove = s.groove;
-  state.inst = [...s.inst]; state.prod = s.prod; state.era = s.era; state.dyn = s.dyn;
-  SECTION_ROWS.forEach(sec => { state.sectionFX[sec.id] = (s.sfx && s.sfx[sec.id]) ? [...s.sfx[sec.id]] : []; });
-  state.sectionNotes = {}; state.addBridge = false;
-  if (view.editorOpen) renderSectionEditor();
-  $("#bpm-input").value = s.bpm;
-  toast(`レシピ「${r.label}」を読み込みました。ここから自由に調整OK!`);
-  markStale();
-  render();
-  $("#step-genre").scrollIntoView({ behavior:"smooth" });
+  const s = Object.assign({}, r.set, { sectionFX: r.set.sfx || {} }); delete s.sfx;
+  swapSelection(s, `レシピ「${r.label}」にしました。`);
 }
 
 /* ============================================================
    相談モード
    ============================================================ */
+/** 選択肢の日本語の名前（足せなかったときに知らせる） */
+const pickName = (kind, id) => {
+  const l = { genres: LIST.genres, moods: LIST.moods, singer: LIST.singers, prod: LIST.productions, key: LIST.keys, era: LIST.eras, dyn: LIST.dynamicsOpts }[kind], x = l && l.find(y => y.id === id);
+  return x ? `「${CORE.shortLabel(x.label)}」` : "ほかの選択";
+};
+/** 答えを1つ、足すか取り消す。同じ質問のほかの答えは、先に取り消す */
+function answer(key, apply, group) {
+  const was = !!(state.answers || {})[key];
+  (group || [key]).forEach(k => PICKS.removeAnswer(state, k));
+  const res = was ? { missed: [], changed: true, off: true } : PICKS.applyAnswer(state, key, apply, pickName);
+  if (state.singer === "inst") state.quality = null;
+  markStale(); render();
+  return res;
+}
+
 function buildConsult() {
   const box = $("#consult-box");
-  DB.consult.forEach((cq, qi) => {
-    const div = document.createElement("div");
-    div.className = "consult-q";
-    const p = document.createElement("p");
-    p.textContent = cq.q;
-    div.appendChild(p);
-    const row = document.createElement("div");
-    row.className = "chip-row";
-    cq.opts.forEach(opt => {
+  LIST.consult.forEach((cq, qi) => {
+    const div = document.createElement("div"), p = document.createElement("p"), row = document.createElement("div"), note = document.createElement("p");
+    div.className = "consult-q"; row.className = "chip-row"; note.className = "consult-note";
+    p.textContent = cq.q; note.setAttribute("role", "status");
+    const keys = cq.opts.map((_, oi) => `consult:${qi}:${oi}`);
+    cq.opts.forEach((opt, oi) => {
       const b = document.createElement("button");
-      b.type = "button";
-      b.className = "chip";
+      b.type = "button"; b.className = "chip"; b.dataset.answer = keys[oi];
       b.innerHTML = `<span>${opt.label}</span>`;
       b.addEventListener("click", () => {
-        row.querySelectorAll(".chip").forEach(c => c.classList.remove("on"));
-        b.classList.add("on");
-        applyConsult(opt.apply);
-        markStale();
-        render();
+        const res = answer(keys[oi], opt.apply, keys);
+        note.textContent = res.missed.length ? `入れられなかったもの：${res.missed.join("、")}` : !res.changed ? "もう同じ内容が選ばれています" : "";
       });
       row.appendChild(b);
     });
-    div.appendChild(row);
+    div.append(p, row, note);
     box.appendChild(div);
   });
-}
-
-function applyConsult(apply) {
-  if (apply.moods) {
-    apply.moods.forEach(m => { if (!state.moods.includes(m) && state.moods.length < 3) state.moods.push(m); });
-  }
-  if (apply.genres) {
-    apply.genres.forEach(g => { if (!state.genres.includes(g) && state.genres.length < 2) state.genres.push(g); });
-  }
-  if (apply.singer && !state.singer) state.singer = apply.singer;
-  if (apply.prod && state.prod === "none") state.prod = apply.prod;
-  if (apply.era) state.era = apply.era;
-  if (apply.dyn) state.dyn = apply.dyn;
-  if (apply.extra && !state.extras.includes(apply.extra)) state.extras.push(apply.extra);
 }
 
 /* ============================================================
@@ -333,20 +315,20 @@ function analyzeLyrics() {
   if (!text) { toast("先に歌詞を入力してください"); return; }
 
   const hits = [];
-  DB.lyricRules.forEach(rule => {
+  LIST.lyricRules.forEach(rule => {
     const m = text.match(rule.re);
     if (m) hits.push({ rule, count: m.length });
   });
   hits.sort((a, b) => b.count - a.count);
 
   if (!hits.length) {
-    box.innerHTML = `<p class="suggest-none">はっきりした情景ワードは見つかりませんでした。ジャンルとムードを自分で選んでみてください!</p>`;
+    box.innerHTML = `<p class="suggest-none">歌詞からは、雰囲気の手がかりが見つかりませんでした。「どんな曲にしたい？」に書くか、ジャンルとムードを選んでください。</p>`;
     return;
   }
 
   const p = document.createElement("p");
   p.className = "suggest-label";
-  p.textContent = "歌詞から読み取った提案(タップで反映):";
+  p.textContent = "歌詞から読み取った提案（押すと入り、もう一度押すと取り消せます）:";
   box.appendChild(p);
 
   hits.slice(0, 4).forEach(({ rule }) => {
@@ -356,18 +338,17 @@ function analyzeLyrics() {
     const gLabels = (rule.apply.genres || []).map(id => findGenre(id)?.label).filter(Boolean).join("・");
     const mLabels = (rule.apply.moods || []).map(id => findMood(id)?.label).filter(Boolean).join("・");
     b.innerHTML = `<span>${rule.hint}</span><small>${[gLabels, mLabels].filter(Boolean).join(" / ")}</small>`;
+    const key = `lyric:${LIST.lyricRules.indexOf(rule)}`, apply = Object.assign({}, rule.apply);
+    if (apply.keyPref) apply.key = apply.keyPref === "minor" ? "amin" : "cmaj";
+    b.dataset.answer = key;
     b.addEventListener("click", () => {
-      applyConsult(rule.apply);
-      if (rule.apply.keyPref && state.key === "none") {
-        state.key = rule.apply.keyPref === "minor" ? "amin" : "cmaj";
-      }
-      b.classList.add("on");
-      markStale();
-      render();
-      toast("歌詞の雰囲気を選択に反映しました");
+      const res = answer(key, apply);
+      // 押した結果を見てから、知らせの言葉を選ぶ
+      toast(res.off ? "この提案を取り消しました" : res.missed.length ? `入れられなかったもの：${res.missed.join("、")}` : res.changed ? "歌詞の雰囲気を、選択に入れました" : "もう同じ内容が選ばれています");
     });
     box.appendChild(b);
   });
+  render();
 }
 
 /* ============================================================
@@ -389,40 +370,34 @@ function readSections() {
 function compute() {
   const blocks = readSections(), head = view.found.head, hasLyrics = blocks.some(b => b.body);
   const use = state.singer === "inst" ? [] : blocks, opt = { intro: view.intro, head: use.length ? head : [] };
-  let lyrics = LYRICS.renderLyrics(DB, state, use, opt);
-  const built = CORE.buildParts(DB, state, { activeFx: lyrics.usedFx, extraJa });
+  let lyrics = LYRICS.renderLyrics(LIST, state, use, opt);
+  const built = CORE.buildParts(LIST, state, { activeFx: lyrics.usedFx, extraJa });
   if (view.meta && lyrics.text) {
     const meta = LYRICS.metaTags(built, state).filter(m => !head.some(h => h.split(":")[0] === m.split(":")[0]));
-    lyrics = LYRICS.renderLyrics(DB, state, use, Object.assign({ meta }, opt));
+    lyrics = LYRICS.renderLyrics(LIST, state, use, Object.assign({ meta }, opt));
   }
   const tags = CORE.renderTags(built), sentence = CORE.renderSentence(built);
-  const exclude = CORE.buildExclude(DB, state, built, LIMITS.exclude);
-  const conflicts = CORE.checkConflicts(DB, state, built, {
+  const exclude = CORE.buildExclude(LIST, state, built, LIMITS.exclude);
+  const conflicts = CORE.checkConflicts(LIST, state, built, {
     hasLyrics, usesWho: lyrics.usedWho, cueClash: lyrics.clash, missing: lyrics.missing, needless44: lyrics.needless44,
     styleLength: Math.max(tags.length, sentence.length), lyricsLength: lyrics.text.length, limits: LIMITS
   });
   return { built, tags, sentence, exclude, lyrics, conflicts, blocks, hasLyrics };
 }
 
+/** 下のボタン。結果のところまで動く */
 function generate() {
-  if (!CORE.buildParts(DB, state, {}).parts.length) {
-    toast("まずジャンルかムードを選んでください🎧");
-    if (typeof showTab === "function") showTab("genre");
-    $("#step-genre").scrollIntoView({ behavior: "smooth" });
-    return;
-  }
-  refresh();
+  if (!refresh().built.parts.length) { toast("まず、どんな曲にしたいかを書くか、ジャンルを選んでください"); $("#start-panel").scrollIntoView({ behavior: "smooth" }); return; }
   $("#output-panel").scrollIntoView({ behavior: "smooth" });
-  toast("スタイルプロンプトを生成しました✨");
 }
 
 /** 結果を作り直して、画面に出す */
 function refresh() {
+  clearTimeout(liveTimer);
   const res = compute();
   if (!res.built.parts.length) { view.generated = false; view.last = null; render(); return res; }
   view.last = res;
   view.generated = true;
-  view.stale = false;
   $("#output-body").hidden = false;
   renderStyle();
   renderConflicts();
@@ -593,7 +568,7 @@ function renderMeanings() {
    ============================================================ */
 function openSectionEditor() {
   if (!$("#lyrics-input").value.trim()) { toast("先に歌詞を入力してください"); return; }
-  if (typeof showTab === "function") showTab("genre");
+  showTab("lyrics");
   view.editorOpen = true;
   renderSectionEditor();
   $("#section-editor").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -617,7 +592,7 @@ function renderSectionEditor() {
   if (!blocks.length) return;
   $("#section-note").textContent = view.found.note || EDIT_BASIS[view.found.basis] || "";
   // 「歌なし」のときも、区切りだけは直せるようにしておく
-  const made = LYRICS.renderLyrics(DB, Object.assign({}, state, { singer: state.singer === "inst" ? null : state.singer }), blocks, { intro: view.intro, head: view.found.head });
+  const made = LYRICS.renderLyrics(LIST, Object.assign({}, state, { singer: state.singer === "inst" ? null : state.singer }), blocks, { intro: view.intro, head: view.found.head });
   const duet = state.singer === "duet" || blocks.some(b => b.who);
   $("#suggest-who-btn").hidden = state.singer !== "duet";
   const opened = [...box.querySelectorAll("details[open]")].map(d => d.dataset.key);
@@ -650,14 +625,14 @@ function sectionRow(b, i, head, duet, open) {
       <div class="note-chips"></div>
       <select class="sec-cue" aria-label="${n}番目の区切りに足す指示"><option value="">指示を選ぶ</option>
         <optgroup label="声と伴奏">${WORDS.CUES.map(c => optionHtml(c.id, c.label)).join("")}</optgroup>
-        <optgroup label="拍子・転調・展開">${DB.sectionFX.map(f => optionHtml(f.id, f.label)).join("")}</optgroup></select>
+        <optgroup label="拍子・転調・展開">${LIST.sectionFX.map(f => optionHtml(f.id, f.label)).join("")}</optgroup></select>
       <input type="text" class="sec-free" maxlength="120" value="${escapeHtml(b.note)}" placeholder="英語で自由に（例: soft strings only）" aria-label="${n}番目の区切りへの、自由な指示">
     </details>`}`;
   row.querySelector(".sec-kind").addEventListener("change", e => editBlock(b.key, { kind: e.target.value }));
   const who = row.querySelector(".sec-who"), cue = row.querySelector(".sec-cue"), free = row.querySelector(".sec-free");
   if (who) who.addEventListener("change", e => editBlock(b.key, { who: e.target.value }));
   if (cue) {
-    const labels = b.ownCues.map(id => LYRICS.cueInfo(id, DB).label);
+    const labels = b.ownCues.map(id => LYRICS.cueInfo(id, LIST).label);
     fillNoteChips(row.querySelector(".note-chips"), labels, x => editBlock(b.key, { cues: b.ownCues.filter((_, k) => labels[k] !== x) }));
     cue.addEventListener("change", e => {
       const id = e.target.value;
@@ -693,94 +668,56 @@ function render() {
   $$("#era-chips .chip").forEach(c => c.classList.toggle("on", state.era === c.dataset.id));
   $$("#dyn-chips .chip").forEach(c => c.classList.toggle("on", state.dyn === c.dataset.id));
 
+  $$("[data-answer]").forEach(c => c.classList.toggle("on", !!(state.answers || {})[c.dataset.answer]));
+
   // 押せるものの選択状態を、読み上げにも伝える
   $$(".chip-row .chip").forEach(c => c.setAttribute("aria-pressed", c.classList.contains("on") ? "true" : "false"));
 
   // セクション演出の見出しに、選んだものを出す
   $$("#section-fx-rows .section-fx-row").forEach(row => {
     const id = row.dataset.sec, notes = state.sectionNotes[id] || [];
-    const picked = state.sectionFX[id].map(x => DB.sectionFX.find(f => f.id === x).label).concat(notes);
+    const picked = state.sectionFX[id].map(x => LIST.sectionFX.find(f => f.id === x).label).concat(notes);
     row.querySelector("small").textContent = picked.length ? picked.join("・") : "";
     fillNoteChips(row.querySelector(".note-chips"), notes, x => { state.sectionNotes[id] = notes.filter(n => n !== x); if (view.editorOpen) renderSectionEditor(); });
   });
 
-  // 生成後に選択が変わったら「作り直してね」の目印
-  $("#stale-note").hidden = !(view.generated && view.stale);
   if (!view.generated) {
-    $("#style-output").innerHTML = `<span class="placeholder">選んだら、下の「スタイルを生成」ボタンを押してください</span>`;
+    $("#style-output").innerHTML = `<span class="placeholder">書くか選ぶと、ここにスタイルが出ます</span>`;
     $("#output-body").hidden = true;
   }
 
   renderSummary();
+  if (typeof onRender === "function") onRender(); // start.js（下書きの保存・読み取り結果・下のボタン）
 }
 
-/* 選択が変わったときに呼ぶ(チップのclickハンドラ経由) */
+/* 選択が変わったときに呼ぶ。押すたびに作り直すと重いので、少し待ってからまとめて作る。
+   手で直した欄は setMade が守る（直した文は「戻す」で取り出せる）。 */
+let liveTimer = null;
 function markStale() {
-  if (view.generated) view.stale = true;
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(refresh, 200);
 }
 
 function renderSummary() {
-  const items = [];
-  state.genres.forEach((id, i) => items.push((i === 0 && state.genres.length > 1 ? "主軸: " : "") + findGenre(id).label));
-  state.moods.forEach(id => items.push(findMood(id).label));
-  const singer = DB.singers.find(s => s.id === state.singer);
+  const items = pickedLabels();
+  $("#pick-count").textContent = items.length ? `選択中：${items.join(" / ")}` : "まだ何も選ばれていません";
+}
+/** 選んだものの、日本語の一覧 */
+function pickedLabels(from) {
+  const s = from || state, items = [];
+  s.genres.forEach((id, i) => items.push((i === 0 && s.genres.length > 1 ? "主軸: " : "") + findGenre(id).label));
+  s.moods.forEach(id => items.push(findMood(id).label));
+  const singer = LIST.singers.find(x => x.id === s.singer);
   if (singer) items.push(singer.label);
-  if (state.bpm) items.push(`${state.bpm} BPM`);
-  const key = DB.keys.find(k => k.id === state.key);
+  if (s.bpm) items.push(`${s.bpm} BPM`);
+  const key = LIST.keys.find(k => k.id === s.key);
   if (key && key.tag) items.push(key.label);
-  const meter = DB.meters.find(m => m.id === state.meter);
+  const meter = LIST.meters.find(m => m.id === s.meter);
   if (meter && meter.tag) items.push(meter.label.split("(")[0]);
-  state.inst.forEach(id => items.push(findInst(id).label));
-  const fxCount = Object.values(state.sectionFX).flat().length;
-  if (fxCount) items.push(`セクション演出×${fxCount}`);
-  $("#pick-count").textContent = items.length ? `選択中: ${items.join(" / ")}` : "まだ何も選ばれていません";
-}
-
-/* ============================================================
-   履歴 (localStorage)
-   ============================================================ */
-const LS_KEY = "sunoKoubouHistory";
-
-/** 保存データが壊れていても、画面全体は動くようにする */
-function readHistory() {
-  try { const l = JSON.parse(localStorage.getItem(LS_KEY) || "[]"); return Array.isArray(l) ? l.filter(h => h && typeof h.prompt === "string") : []; } catch { return []; }
-}
-
-function saveHistory() {
-  if (!view.generated) { toast("先に「スタイルを生成」を押してください"); return; }
-  const list = readHistory();
-  // 画面に出ているものを、そのまま残す（作り直すと、押す前に選択を変えた場合に中身がずれる）
-  list.unshift({ date: new Date().toLocaleString("ja-JP"), prompt: view.last[view.version], exclude: $("#exclude-output").value });
-  try { localStorage.setItem(LS_KEY, JSON.stringify(list.slice(0, 20))); } catch { toast("この端末に保存できませんでした。空き容量か、プライベートモードでないかを確かめてください"); return; }
-  renderHistory();
-  toast(view.stale ? "いま画面に出ている内容を、履歴に保存しました📁（変えた選択は入っていません）" : "履歴に保存しました📁");
-}
-
-function renderHistory() {
-  const list = readHistory();
-  const box = $("#history-list");
-  box.innerHTML = "";
-  $("#history-panel").hidden = !list.length;
-  list.forEach((h, i) => {
-    const div = document.createElement("div");
-    div.className = "history-item";
-    div.innerHTML = `<time>${escapeHtml(String(h.date || ""))}</time><p>${escapeHtml(h.prompt)}</p>`;
-    const row = document.createElement("div");
-    row.className = "history-actions";
-    const copyBtn = document.createElement("button");
-    copyBtn.textContent = "コピー";
-    copyBtn.addEventListener("click", () => copyText(h.prompt, "コピーしました"));
-    const delBtn = document.createElement("button");
-    delBtn.textContent = "削除";
-    delBtn.addEventListener("click", () => {
-      list.splice(i, 1);
-      localStorage.setItem(LS_KEY, JSON.stringify(list));
-      renderHistory();
-    });
-    row.append(copyBtn, delBtn);
-    div.appendChild(row);
-    box.appendChild(div);
-  });
+  s.inst.forEach(id => items.push(findInst(id).label));
+  const fxCount = Object.values(s.sectionFX).flat().length + Object.values(s.sectionNotes).flat().length;
+  if (fxCount) items.push(`曲の途中の指示×${fxCount}`);
+  return items;
 }
 
 /* ---------- ユーティリティ ---------- */
