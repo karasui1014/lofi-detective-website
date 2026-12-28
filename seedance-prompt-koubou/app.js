@@ -59,7 +59,7 @@ const FACTS = window.STUDIO_FACTS || null;
 const TAB_ID = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 let state = blankState();
-let lang = "mix";
+const langNow = () => Builder.langOf(state);   /* プロンプトのことば。作品といっしょに残す */
 let st = null;            /* 保存（store.js） */
 let issues = [];
 let simpleInfo = null;
@@ -356,6 +356,8 @@ function markStep() {
   /* 見出しが、画面の上のほうまで来たら「いまここ」 */
   const line = PHONE.matches ? 110 : 160;
   steps.forEach((x, i) => { if (x.el.getBoundingClientRect().top <= line) at = i; });
+  /* 設定を1行に畳んでいるスマホでは、すぐ下の1番目の段にいる */
+  if (!at && PHONE.matches && steps[1] && steps[1].no && !$("step-setup").classList.contains("open")) at = 1;
   /* ページのいちばん下では、最後の段にいることにする（短い画面だと見出しが上まで来ない） */
   if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) at = steps.length - 1;
   stepAt = at;
@@ -380,6 +382,7 @@ function calm() { return window.matchMedia("(prefers-reduced-motion: reduce)").m
 function goTo(el) {
   const p = el.closest(".panel[data-pro]");
   if (p && folded[p.id]) { folded[p.id] = false; renderFolds(); }
+  if (PHONE.matches && el.closest("#setup-body")) openSetup(true);
   el.scrollIntoView({ behavior: calm(), block: "start" });
 }
 function sheet(open) {
@@ -442,6 +445,10 @@ function renderSetup() {
     "・参照の素材は合計" + o.lim.total + "まで。";
   $("setup-basic-now").textContent = [(STYLES.find(x => x.v === state.meta.style) || {}).l === "指定しない" ? "画風は指定なし" : STYLES.find(x => x.v === state.meta.style).l,
     edit ? "長さと画面比は元の動画と同じ" : shownDuration(state) + "秒・" + (extend || strict ? "画面比は自動" : aspectName(shownAspect(state)))].join("・");
+
+  const styleName = { anime: "アニメ", real: "実写風", "3d": "3DCG" }[state.meta.style] || "画風なし";
+  $("setup-line-now").textContent = [o.model.l.replace("Seedance ", ""), styleName].concat(edit ? ["長さは元の動画と同じ"] : [shownDuration(state) + "秒", extend || strict || shownAspect(state) === "auto" ? "比率は自動" : shownAspect(state)]).join("・");
+  $("setup-line").setAttribute("aria-label", "版と基本の設定：" + $("setup-line-now").textContent + "。押すと変えられます");
 
   putButtons("style-picks", STYLES.map(x =>
     '<button type="button" class="pick' + (state.meta.style === x.v ? " on" : "") + '" data-style="' + esc(x.v) + '" title="' + esc(x.hint) +
@@ -536,6 +543,15 @@ function renderBars() {
     btn.dataset.sec = String(r.sec);
   }
   $("bars-result").textContent = t;
+}
+
+/* スマホだけ。設定を1行に畳む・開く（広い画面では、いつも全部出ている） */
+function openSetup(open) {
+  $("step-setup").classList.toggle("open", open);
+  $("setup-line").setAttribute("aria-expanded", String(open));
+  $("setup-line-do").textContent = open ? "閉じる" : "変える";
+  if (open) $("setup-basic").open = true;
+  markStep();
 }
 
 /* 長さを決める。作れない数字は近い数に直し、直したことを伝える */
@@ -639,6 +655,7 @@ function renderSimpleReadout() {
   if (simpleInfo.lines > simpleInfo.beats) {
     msg += "\n" + simpleInfo.lines + "行あるので、" + simpleInfo.beats + "カットにまとめました。1カットに動きを詰めると崩れやすいので、長さを伸ばすか、2本に分けるのもおすすめです。";
   }
+  if (simpleInfo.noFace) msg += "\n人が出てこない台本なので、「顔と髪型」「衣装」の固定は入れていません。";
   const other = state.refs.filter(r => r.kind !== "image").length;
   if (other) msg += "\n「こだわり」で足した動画・音声の素材も入っています。";
   readout("simple-readout", msg);
@@ -894,25 +911,36 @@ function renderOutput() {
   /* AIにおまかせは、返事を読み込むまで右側に前の作品を出さない（読み込んだ結果と見間違えるため） */
   const waiting = state.ui === "ai" && state.source !== "ai";
   document.querySelector(".preview").classList.toggle("is-waiting", waiting);
-  const text = Builder.build(state, lang);
+  const text = Builder.build(state, langNow());
   const empty = isUntouched(state);
   $("output").textContent = waiting
     ? "AIの返事を読み込むと、できたプロンプトがここに出ます。\n\n1. やりたいことを書く\n2. 頼む文をコピーして、ChatGPT か Claude に送る\n3. 返ってきた答えを、全部貼り付けて読み込む"
     : empty ? "書いた内容が、ここにプロンプトになって出ます。" : text;
   $("charcount").textContent = empty ? "" : text.length + "字";
   renderExplain(waiting || empty);
-  $("form-now").textContent = [lang === "ja" ? "全部日本語" : "日英ミックス", state.output.symbols ? "" : "音の記号なし", state.output.timestamps ? "" : "時刻なし"].filter(Boolean).join("・");
+  $("form-now").textContent = [state.output.symbols ? "" : "音の記号なし", state.output.timestamps ? "" : "時刻なし"].filter(Boolean).join("・");
+  renderLang(waiting || empty ? "" : text);
   $("settings-output").textContent = Builder.settings(state);
 
   const two = !waiting && Builder.twoStage(state);
   $("stage1-label").hidden = !two;
   $("output2-block").hidden = !two;
-  if (two) $("output2").textContent = Builder.buildStage2(state, lang);
+  if (two) $("output2").textContent = Builder.buildStage2(state, langNow());
 
   renderVerify();
   if (state.ui === "pro") renderFolds();
   renderBarSub();
   saveSoon();
+}
+
+/* プロンプトのことば（日英ミックス・日本語・英語） */
+function renderLang(text) {
+  const now = PROMPT_LANGS.find(x => x.v === langNow());
+  putButtons("lang-toggle", PROMPT_LANGS.map(x =>
+    '<button type="button" data-lang="' + x.v + '" class="' + (x === now ? "on" : "") + '" aria-pressed="' + (x === now) + '">' + esc(x.l) + "</button>").join(""));
+  $("lang-why").textContent = now.why;
+  $("lang-ask").hidden = !(now.v === "en" && text && Builder.hasJapanese(text));
+  $("lang-facts").innerHTML = "Seedance 2.6 と 2.5 は、日本語でも英語でも書けます。どれがいちばんよいかは、公式の説明には書かれていません（" + esc(dateLabel(LANG_FACTS.checkedAt)) + 'に<a href="' + esc(LANG_FACTS.sources[0]) + '" target="_blank" rel="noopener noreferrer">公式の説明</a>で確認）。';
 }
 
 /* 同じ中身を、日本語で確かめる */
@@ -1223,7 +1251,6 @@ function syncControls() {
   CHECKS.forEach(c => { $(c[0]).checked = !!getAt(c[1]); });
   $("stage2-duration").value = String(state.stage2.duration);
   syncTags();
-  document.querySelectorAll("#lang-toggle button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
   readout("ai-readout", "");
   readout("setup-notice", "");
 }
@@ -1281,6 +1308,7 @@ function bindEvents() {
 }
 
 function bindSetup() {
+  $("setup-line").addEventListener("click", () => openSetup(!$("step-setup").classList.contains("open")));
   on("model-grid", "click", "[data-model]", b => {
     const notes = chooseModel(state, b.dataset.model);
     applyIfSimple();
@@ -1355,12 +1383,14 @@ function bindAi() {
 function bindSimple() {
   const again = full => { applyIfSimple(); if (full) renderStructure(); else renderOutput(); };
   on("purpose-grid", "click", "[data-purpose]", b => {
-    const p = SIMPLE_PURPOSES.find(x => x.id === b.dataset.purpose);
+    const p = SIMPLE_PURPOSES.find(x => x.id === b.dataset.purpose), before = [state.meta.duration, state.meta.aspect].join();
     state.simple.purpose = p.id;
     state.simple.fixes = p.fixes.slice();
     if (state.source === "simple") {
       setDuration(state, p.duration);
       setAspect(state, nearestAspect(p.aspect, optionsFor(state).aspects));
+      /* スマホでは設定が畳まれているので、変わったことを伝える */
+      if ([state.meta.duration, state.meta.aspect].join() !== before) toast("「" + p.name + "」に合わせて、長さを" + state.meta.duration + "秒、画面比を" + aspectName(state.meta.aspect) + "にしました");
     }
     again(true);
   });
@@ -1680,9 +1710,12 @@ function bindBeatList(which, boxId) {
 
 function bindOutput() {
   on("lang-toggle", "click", "[data-lang]", b => {
-    lang = b.dataset.lang;
-    document.querySelectorAll("#lang-toggle button").forEach(x => x.classList.toggle("on", x === b));
+    state.output.lang = b.dataset.lang;
     renderOutput();
+  });
+  $("btn-ask-en").addEventListener("click", e => {
+    const text = Builder.build(state, "en") + (Builder.twoStage(state) ? "\n\n----------------\n\n" + Builder.buildStage2(state, "en") : "");
+    copyText(Builder.askEnglish(text)).then(ok => { if (ok) flash(e.target); toast(ok ? "コピーしました。ChatGPT か Claude に貼ってください" : "コピーできませんでした。もう一度押してください"); });
   });
   on("verify", "click", "[data-fix-no]", b => {
     const x = issues[Number(b.dataset.fixNo)];
@@ -1703,11 +1736,11 @@ function bindOutput() {
     if (ok) flash(btn);
   };
   $("btn-copy-settings").addEventListener("click", e => copyText(Builder.settings(state)).then(copied(e.currentTarget)));
-  $("btn-copy2").addEventListener("click", e => copyText(Builder.buildStage2(state, lang)).then(copied(e.currentTarget)));
+  $("btn-copy2").addEventListener("click", e => copyText(Builder.buildStage2(state, langNow())).then(copied(e.currentTarget)));
   $("btn-txt").addEventListener("click", () => {
     if (isUntouched(state)) { toast("まだ何も書かれていません"); return; }
-    let body = Builder.build(state, lang);
-    if (Builder.twoStage(state)) body = "【プロンプト1（編集）】\n" + body + "\n\n----------------\n【プロンプト2（延長）】\n" + Builder.buildStage2(state, lang);
+    let body = Builder.build(state, langNow());
+    if (Builder.twoStage(state)) body = "【プロンプト1（編集）】\n" + body + "\n\n----------------\n【プロンプト2（延長）】\n" + Builder.buildStage2(state, langNow());
     download((state.meta.name || "seedance-prompt") + ".txt", body + "\n\n----------------\n" + Builder.settings(state), "text/plain");
   });
 }
@@ -1730,7 +1763,7 @@ function copyMain(btn) {
   if (state.ui === "ai" && state.source !== "ai") { toast("まだAIの返事を読み込んでいません。先に、頼む文をコピーしてAIに送ってください"); return; }
   const list = checking ? TextCheck.run(state.check.text, checkNow()).issues : issues;
   const left = list.filter(i => i.level === "error").length;
-  copyText(checking ? state.check.text : Builder.build(state, lang)).then(ok => {
+  copyText(checking ? state.check.text : Builder.build(state, langNow())).then(ok => {
     if (!ok) { toast("コピーできませんでした。文を長押しして、選んでコピーしてください"); return; }
     flash(btn);
     toast(left ? "コピーしました。ただ、「直す」が " + left + "つ残っています" : "コピーしました。" + (checking ? "" : nextStep()));

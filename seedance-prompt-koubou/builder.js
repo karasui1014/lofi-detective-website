@@ -18,6 +18,15 @@ const Builder = (function () {
     simple: { refs: "参考", unused: "使わない素材", summary: "内容", chars: "登場人物", events: "展開", look: "映像", audio: "音", guards: "固定" }
   };
 
+  const HEADS_EN = { refs: "References", unused: "Unused assets", summary: "Summary", chars: "Characters", events: "Shots", look: "Visuals", audio: "Audio", guards: "Consistency" };
+  const isEn = lang => lang === "en";
+  const JA_CHAR = /[ぁ-んァ-ヶ一-龠々]/;
+  /* このツールが用意した決まり文句は英語に、あなたが書いた文はそのまま */
+  const tr = (v, lang) => { const t = bare(v); return isEn(lang) && Object.prototype.hasOwnProperty.call(JA_EN, t) ? JA_EN[t] : t; };
+  /* 英語の文の終わり。日本語のまま残った文は「。」で終える */
+  const stop = v => { const t = String(v || "").trim(); return !t ? "" : /[。．.！!？?」』]$/.test(t) ? t : t + (JA_CHAR.test(t.slice(-1)) ? "。" : "."); };
+  const cap = v => v.charAt(0).toUpperCase() + v.slice(1);
+
   /* 語彙タグ（en値で保持）を表示用に変換 */
   function term(enValue, dict, lang) {
     const hit = dict.find(d => d.en === enValue);
@@ -25,7 +34,7 @@ const Builder = (function () {
     return lang === "ja" ? hit.ja : hit.en;
   }
   function terms(list, dict, lang) {
-    return (list || []).map(v => term(v, dict, lang)).join("、");
+    return (list || []).map(v => term(v, dict, lang)).join(isEn(lang) ? ", " : "、");
   }
 
   /* 参照素材のラベル（@Image 1 など）を種別ごとに採番 */
@@ -82,17 +91,18 @@ const Builder = (function () {
   }
 
   /* ---------- 順番どおりのコマ（公式：プロンプトの最初の一文に書く） ---------- */
-  function secKeyframes(s) {
+  function secKeyframes(s, lang) {
     const k = keyframeRange(s);
     if (!k || k.list.length < 2) return "";
-    return "Use Images " + k.from + " to " + k.to + " in order as keyframes.\n" +
-      "@Image " + k.from + " から @Image " + k.to + " を、並べた順にコマとして通る。";
+    return "Use Images " + k.from + " to " + k.to + " in order as keyframes." + (isEn(lang) ? "" : "\n" +
+      "@Image " + k.from + " から @Image " + k.to + " を、並べた順にコマとして通る。");
   }
 
   /* ---------- 素材参照 ----------
      skipId: 編集元・延長元など、別の節で書いた素材を除く。
      番号は常に全素材から数える（除いたせいで番号がずれないように）。 */
-  function secRefs(s, skipId, H) {
+  function secRefs(s, skipId, H, lang) {
+    const en = isEn(lang);
     const map = labelsOf(s.refs);
     const key = keyframeRange(s);
     const isKey = r => !!key && key.list.indexOf(r) !== -1;
@@ -107,6 +117,11 @@ const Builder = (function () {
       /* コマとして使う画像は、役目がほかの行で伝わっている */
       if ((isKey(r) || isFrame(r)) && !uses) return;
       const target = (r.boundTo || "").trim();
+      if (en) {
+        const who = target && target !== "全体" ? target + ": " : "", no = tr(r.notUses, lang);
+        rows.push("Use " + map.get(r.id) + (uses ? " only as a reference for " + who + tr(r.uses, lang) : " as a reference" + (who ? " for " + target : "")) + "." + (no ? " Do not take its " + no + "." : ""));
+        return;
+      }
       let t = map.get(r.id) + " は、" + (target && target !== "全体" ? target + "の" : "");
       /* 役割が空でも、貼り付ける文に「未記入」のような作業用の言葉は入れない（空なのは点検で知らせる） */
       t = uses ? t + uses + "だけの参考。" : t.replace(/ は、$/, " を参考にする。");
@@ -122,6 +137,7 @@ const Builder = (function () {
     });
     Object.keys(groups).forEach(g => {
       if (groups[g].length < 2) return;
+      if (en) { rows.push(groups[g].join(" and ") + " show the same single object (" + g + "). Only one " + g + " appears in the video."); return; }
       rows.push(groups[g].join(" と ") + " はどれも同じ「" + g + "」1個を写したもの。映像の中に " + g + " は1個だけ。");
     });
 
@@ -129,19 +145,24 @@ const Builder = (function () {
     if (mode === "semantic") {
       const f = labelById(s, s.frames.first);
       const l = labelById(s, s.frames.last);
-      if (f && l) rows.push(f + " is the first frame, and " + l + " is the last frame. 最初と最後の構図をこの絵に合わせる。");
-      else if (f) rows.push(f + " is the first frame. 最初の構図をこの絵に合わせる。");
-      else if (l) rows.push(l + " is the last frame. 最後の構図をこの絵に合わせる。");
+      if (f && l) rows.push(f + " is the first frame, and " + l + " is the last frame." + (en ? "" : " 最初と最後の構図をこの絵に合わせる。"));
+      else if (f) rows.push(f + " is the first frame." + (en ? "" : " 最初の構図をこの絵に合わせる。"));
+      else if (l) rows.push(l + " is the last frame." + (en ? "" : " 最後の構図をこの絵に合わせる。"));
     }
     used.forEach(r => {
       const at = bare(keyAtOf(s, r));
-      if (at !== "") rows.push(map.get(r.id) + " を " + at + "秒の時点の画として参照する。");
+      if (at !== "") rows.push(en ? "Use " + map.get(r.id) + " as the reference image at " + at + "s." : map.get(r.id) + " を " + at + "秒の時点の画として参照する。");
     });
 
     /* ストーリーボード：読み順＋各コマの役割を列挙する */
     used.filter(r => r.specialty === "storyboard").forEach(r => {
       const order = (r.sbOrder || "").trim();
       const panels = String(r.sbPanels || "").split("\n").map(x => x.trim()).filter(Boolean);
+      if (en) {
+        rows.push(map.get(r.id) + " is a storyboard." + (order ? " Reading order: " + stop(order) : ""));
+        if (panels.length) rows.push("Panels: " + panels.map((p, i) => (i + 1) + ") " + p).join(", "));
+        return;
+      }
       rows.push(map.get(r.id) + " はストーリーボード。" + (order ? "読み順: " + order + "。" : ""));
       if (panels.length) rows.push("各コマの役割: " + panels.map((p, i) => (i + 1) + ") " + p).join("、"));
     });
@@ -150,6 +171,11 @@ const Builder = (function () {
     used.filter(r => r.specialty === "blockout-rough" || r.specialty === "blockout-fine").forEach(r => {
       const kindName = r.specialty === "blockout-rough" ? "粗い3Dブロックアウト" : "精細な3Dブロックアウト";
       const carry = bare(r.boCarry);
+      if (en) {
+        rows.push(map.get(r.id) + " is a " + (r.specialty === "blockout-rough" ? "rough" : "detailed") + " 3D blockout." + (carry ? " Keep: " + stop(tr(carry, lang)) : "") +
+          " Replace its appearance (" + tr(bare(r.boDiscard) || "白模型の質感・色・素材", lang) + ") with " + styleOf(s).skinEn + ".");
+        return;
+      }
       let t = map.get(r.id) + " は" + kindName + "。";
       if (carry) t += "引き継ぐ情報: " + carry + "。";
       t += "見た目（" + (bare(r.boDiscard) || "白模型の質感・色・素材") + "）は捨てて、" + styleOf(s).skin + "に置き換える。";
@@ -158,7 +184,7 @@ const Builder = (function () {
 
     let out = rows.length ? "[" + H.refs + "]\n" + rows.join("\n") : "";
     if (unused.length) {
-      const line = "[" + H.unused + "]\n" + unused.map(r => map.get(r.id)).join("、") + " は今回使わない。";
+      const line = "[" + H.unused + "]\n" + (en ? "Do not use " + unused.map(r => map.get(r.id)).join(", ") + "." : unused.map(r => map.get(r.id)).join("、") + " は今回使わない。");
       out = out ? out + "\n\n" + line : line;
     }
     return out;
@@ -169,20 +195,28 @@ const Builder = (function () {
     const rows = [];
     const st = styleOf(s);
     if (st.lead) rows.push(lang === "ja" ? st.lead.ja + "。" : st.lead.en + ".");
-    const body = sentence(s.meta.summary);
+    const en = isEn(lang);
+    const body = en && s.source === "simple" ? simpleSummary(s.simple, parseScript(s.simple.script), "en") : en ? stop(s.meta.summary) : sentence(s.meta.summary);
     if (body) rows.push(body);
 
     const purpose = (s.meta.purpose || "").trim();
     const tex = terms(s.look.textures, TEXTURES, lang);
     const look = [];
     /* 「MV」と書くと音楽まで作ろうとすることがあるので、BGMなしのときは書かない */
-    if (purpose && !(s.audio.noBgm && /MV|ＭＶ|音楽|ミュージック/i.test(purpose))) look.push(purpose + "向けの映像");
-    if (tex) look.push("質感は " + tex);
-    if (look.length) rows.push(look.join("。") + "。");
+    if (purpose && !(s.audio.noBgm && /MV|ＭＶ|音楽|ミュージック/i.test(purpose))) look.push(en ? "Made for a " + tr(purpose, lang) : /(?:映像|動画)$/.test(purpose) ? purpose : purpose + "向けの映像");
+    if (tex) look.push((en ? "Texture: " : "質感は ") + tex);
+    if (look.length) rows.push(en ? look.map(stop).join(" ") : look.join("。") + "。");
 
     const cam = [];
     const a = s.look.startSize && term(s.look.startSize, SHOT_SIZES, lang);
     const b = s.look.endSize && term(s.look.endSize, SHOT_SIZES, lang);
+    if (en) {
+      if (a || b) cam.push(a && b && a !== b ? "from a " + a + " to a " + b : a || b);
+      if (s.look.height) cam.push(term(s.look.height, CAMERA_HEIGHTS, lang));
+      if (s.look.pace) cam.push(term(s.look.pace, PACES, lang) + " pace");
+      if (cam.length) rows.push("Framing: " + cam.join(", ") + ".");
+      return rows.length ? "[" + H.summary + "]\n" + rows.join("\n") : "";
+    }
     if (a && b && a !== b) cam.push("画角は " + a + " から " + b + " へ");
     else if (a || b) cam.push("画角は " + (a || b));
     if (s.look.height) cam.push("カメラの高さは " + term(s.look.height, CAMERA_HEIGHTS, lang));
@@ -192,13 +226,13 @@ const Builder = (function () {
     return rows.length ? "[" + H.summary + "]\n" + rows.join("\n") : "";
   }
 
-  function secCharacters(s, H) {
+  function secCharacters(s, H, lang) {
     const rows = s.characters.map(c => {
       const anchors = [c.build, c.hair, c.face, c.wardrobe, c.props].map(bare).filter(Boolean);
-      return anchors.length ? c.label + " ＝ " + anchors.join("、") + "。" : null;
+      return !anchors.length ? null : isEn(lang) ? c.label + " = " + stop(anchors.join(", ")) : c.label + " ＝ " + anchors.join("、") + "。";
     }).filter(Boolean);
     if (!rows.length) return "";
-    return "[" + H.chars + "]\n" + rows.join("\n") + "\nどのカットでも、この見た目のまま。";
+    return "[" + H.chars + "]\n" + rows.join("\n") + (isEn(lang) ? "\nThey look exactly like this in every shot." : "\nどのカットでも、この見た目のまま。");
   }
 
   /* ---------- ショット／時系列 ---------- */
@@ -206,8 +240,9 @@ const Builder = (function () {
     const useTime = !!s.output.timestamps;
     const rows = timeline(beats).map((t, i) => {
       const head = useTime ? t.start + "-" + t.end + "s: " : "Shot " + (i + 1) + ": ";
-      let body = sentence(t.beat.event);
-      if (t.beat.move) body += "カメラは " + term(t.beat.move, CAMERA_MOVES, lang) + "。";
+      let body = isEn(lang) ? stop(t.beat.event) : sentence(t.beat.event);
+      if (isEn(lang)) { if (t.beat.move) body += (body ? " " : "") + "Camera: " + term(t.beat.move, CAMERA_MOVES, lang) + "."; }
+      else if (t.beat.move) body += "カメラは " + term(t.beat.move, CAMERA_MOVES, lang) + "。";
       return body ? head + body : "";
     }).filter(Boolean);
     return rows.length ? "[" + title + "]\n" + rows.join("\n") : "";
@@ -216,18 +251,19 @@ const Builder = (function () {
   /* ---------- 映像 ---------- */
   function secLook(s, lang, H) {
     const rows = [];
-    if (s.look.lighting.length) rows.push("光は " + terms(s.look.lighting, LIGHTING, lang));
-    if (s.look.colors.length) rows.push("色は " + terms(s.look.colors, COLORS, lang));
+    const en = isEn(lang);
+    if (s.look.lighting.length) rows.push((en ? "Lighting: " : "光は ") + terms(s.look.lighting, LIGHTING, lang));
+    if (s.look.colors.length) rows.push((en ? "Colors: " : "色は ") + terms(s.look.colors, COLORS, lang));
     const one = "カメラの動きは1ショットにつき1つだけ";
-    if (s.beats.length > 1 && s.beats.some(b => b.move) && s.guards.locks.indexOf(one) === -1) rows.push(one);
-    return rows.length ? "[" + H.look + "]\n" + rows.join("。") + "。" : "";
+    if (s.beats.length > 1 && s.beats.some(b => b.move) && s.guards.locks.indexOf(one) === -1) rows.push(tr(one, lang));
+    return rows.length ? "[" + H.look + "]\n" + (en ? rows.map(stop).join(" ") : rows.join("。") + "。") : "";
   }
 
   /* ---------- 音声 ---------- */
-  function sfxRows(beats, sym) {
+  function sfxRows(beats, sym, lang) {
     return timeline(beats).filter(t => (t.beat.sfx || "").trim()).map(t => {
       const sfx = t.beat.sfx.trim();
-      return sym ? "<" + sfx + "> at " + t.start + "s" : "効果音: " + sfx + "（" + t.start + "秒）";
+      return sym ? "<" + sfx + "> at " + t.start + "s" : isEn(lang) ? "Sound effect at " + t.start + "s: " + sfx : "効果音: " + sfx + "（" + t.start + "秒）";
     });
   }
 
@@ -236,8 +272,9 @@ const Builder = (function () {
   function dialogueRow(d, sym, outLang) {
     const lg = d.lang || "Japanese";
     const text = d.text.trim();
-    const who = offScreen(d) ? (sym && outLang !== "ja" ? "an off-screen narrator" : "画面の外の語り手") : (d.speaker || "").trim();
+    const who = offScreen(d) ? ((sym && outLang !== "ja") || isEn(outLang) ? "an off-screen narrator" : "画面の外の語り手") : (d.speaker || "").trim();
     const has = d.at !== "" && d.at !== null && d.at !== undefined;
+    if (!sym && isEn(outLang)) return "Dialogue (" + [has ? "at " + d.at + "s" : "", "in " + lg, who, d.manner || ""].filter(Boolean).join(", ") + "): 「" + text + "」";
     if (!sym) {
       const mn = d.manner ? term(d.manner, DIALOG_MANNERS, "ja") : "";
       const lang = term(lg, DIALOG_LANGS, "ja");
@@ -278,14 +315,14 @@ const Builder = (function () {
     const rows = [];
 
     const amb = (A.ambience || "").split(/[、,\n]/).map(v => v.trim()).filter(Boolean);
-    if (amb.length) rows.push(sym ? amb.map(v => "<" + v + ">").join(" ") : "環境音: " + amb.join("、"));
-    rows.push(...sfxRows(s.beats, sym));
-    if ((A.music || "").trim()) rows.push(sym ? "(" + A.music.trim() + ")" : "音楽: " + A.music.trim());
+    if (amb.length) rows.push(sym ? amb.map(v => "<" + v + ">").join(" ") : (isEn(lang) ? "Ambient sound: " : "環境音: ") + amb.join(isEn(lang) ? ", " : "、"));
+    rows.push(...sfxRows(s.beats, sym, lang));
+    if ((A.music || "").trim()) rows.push(sym ? "(" + A.music.trim() + ")" : (isEn(lang) ? "Music: " : "音楽: ") + A.music.trim());
 
     const dlg = A.dialogues.filter(d => (d.text || "").trim());
     dlg.forEach(d => rows.push(dialogueRow(d, sym, lang)));
     (A.captions || "").split(/\n/).map(v => v.trim()).filter(Boolean)
-      .forEach(c => rows.push(sym ? "【" + c + "】" : "字幕: " + c));
+      .forEach(c => rows.push(sym ? "【" + c + "】" : (isEn(lang) ? "On-screen text: " : "字幕: ") + c));
 
     const quiet = quietRow(s, lang, dlg.length > 0);
     if (quiet) rows.push(quiet);
@@ -304,7 +341,7 @@ const Builder = (function () {
     /* 「時間帯を変える」と「色味と明るさを変えない」のように、頼む変更とぶつかる固定は外す */
     const asked = s.mode === "edit" ? s.edit.changes.map(c => c.a + " " + c.b).join(" ") : "";
     const clash = l => asked && LOCK_CLASH.some(x => x.lock.test(l) && x.ask.test(asked));
-    const rows = s.guards.locks.filter(l => !clash(l)).map(l => sentence(l));
+    const rows = s.guards.locks.filter(l => !clash(l)).map(l => isEn(lang) ? stop(tr(l, lang)) : sentence(l));
     const st = styleOf(s);
     if (st.keep && !noStyle) rows.push(lang === "ja" ? st.keep.ja + "。" : st.keep.en + ".");
     const pos = s.guards.avoid.map(v => {
@@ -323,11 +360,18 @@ const Builder = (function () {
      公式の条件：編集だと分かる言葉（edit the video / add / remove / replace / change）を入れる。
      変え方は「A を B に」。書いていない部分は変えない、と言い切る。
      ============================================================ */
-  function changeRow(c) {
-    const a = bare(c.a), b = bare(c.b);
+  function changeRow(c, lang) {
+    const en = isEn(lang), a = tr(c.a, lang), b = tr(c.b, lang);
     if (!a && !b) return "";
     const from = bare(c.from), to = bare(c.to);
     const head = from !== "" && to !== "" ? from + "-" + to + "s: " : from !== "" ? "From " + from + "s: " : to !== "" ? "0-" + to + "s: " : "";
+    if (en) {
+      if (c.kind === "replace") return head + stop("Replace " + a + (b ? " with " + b : ""));
+      if (c.kind === "change") return head + stop("Change " + a + (b ? " to: " + b : ""));
+      if (c.kind === "add") return head + stop("Add " + (b || "(not specified)") + (a ? " to " + a : ""));
+      if (c.kind === "remove") return head + stop("Remove " + a);
+      return head + "Modify: " + stop(a);
+    }
     if (c.kind === "replace") return head + "Replace: " + a + (b ? " を、" + b + " に入れ替える。" : " を入れ替える。");
     if (c.kind === "change") return head + "Change: " + a + (b ? " を、" + b + " に変える。" : " を変える。");
     if (c.kind === "add") return head + "Add: " + (a ? a + " に、" : "") + (b || "（足すもの未記入）") + " を足す。";
@@ -339,17 +383,18 @@ const Builder = (function () {
     const src = masterOf(s);
     const label = src ? refLabel(s.refs, src) : "@Video 1";
     const parts = [];
-    parts.push("[編集指示]\nThis is a video editing task. Edit the video " + label +
-      " and change only what is listed below. Keep everything else unchanged.\n" +
-      label + " の、下に書いた所だけを変える。書いていない部分（構図・タイミング・画風）はそのまま。");
+    const en = isEn(lang);
+    parts.push((en ? "[Edit task]" : "[編集指示]") + "\nThis is a video editing task. Edit the video " + label +
+      " and change only what is listed below. Keep everything else unchanged." + (en ? "" : "\n" +
+      label + " の、下に書いた所だけを変える。書いていない部分（構図・タイミング・画風）はそのまま。"));
     const keep = bare(s.edit.keep);
-    if (keep) parts.push("そのまま維持するもの: " + keep + "。");
-    parts.push(secRefs(s, src ? src.id : null, H));
-    const rows = s.edit.changes.map(changeRow).filter(Boolean);
-    if (rows.length) parts.push("[変更内容]\n" + rows.join("\n"));
+    if (keep) parts.push(en ? "Keep as is: " + stop(keep) : "そのまま維持するもの: " + keep + "。");
+    parts.push(secRefs(s, src ? src.id : null, H, lang));
+    const rows = s.edit.changes.map(c => changeRow(c, lang)).filter(Boolean);
+    if (rows.length) parts.push((en ? "[Changes]" : "[変更内容]") + "\n" + rows.join("\n"));
     /* 映像を足す・替えるときだけ。音や字幕を消すだけの編集には要らない */
     if (s.edit.changes.some(c => c.kind !== "remove" && (bare(c.a) || bare(c.b)))) {
-      parts.push("変えた部分も、元の動画の光・レンズ・画風になじませる。");
+      parts.push(en ? "Blend the changed parts into the original lighting, lens and style." : "変えた部分も、元の動画の光・レンズ・画風になじませる。");
     }
     /* 画風の言い切りは入れない（元の動画の絵柄を変えてしまうため） */
     parts.push(secGuards(s, lang, H, true));
@@ -363,8 +408,13 @@ const Builder = (function () {
      「終わりから続ける」「始まりより前の N 秒」と言い切る。
      保存データの値は backward＝続き、forward＝前の場面（8月から同じ）。
      ============================================================ */
-  function extendHead(s, label, sec, onlyAfter) {
+  function extendHead(s, label, sec, onlyAfter, lang) {
     const before = !onlyAfter && s.extend.direction === "forward";
+    const b = sentence(s.extend.boundary);
+    if (isEn(lang)) return ["[Extend task]",
+      before ? "Extend the video backward: generate the " + sec + " seconds that come right before the start of " + label + ". The last frame must connect to the first frame of " + label + "."
+             : "Extend the video: continue from the end of " + label + ", starting from its last frame.",
+      "Keep the same people, location, style and lighting as " + label + "."].concat(b && !onlyAfter ? ["State at the join: " + stop(s.extend.boundary)] : []).join("\n");
     const rows = [
       "[延長指示]",
       before ? "Extend the video backward: generate the " + sec + " seconds that come right before the start of " + label + "."
@@ -373,7 +423,6 @@ const Builder = (function () {
              : label + " の最後のコマから、そのまま続きを作る。",
       "人物・場所・画風・光は " + label + " と同じ。"
     ];
-    const b = sentence(s.extend.boundary);
     if (b && !onlyAfter) rows.push("つなぎ目の状態: " + b);
     return rows.join("\n");
   }
@@ -384,15 +433,15 @@ const Builder = (function () {
   }
   function buildStage2(s, lang) {
     lang = lang || "mix";
-    const H = HEADS.pro;
+    const en = isEn(lang), H = en ? HEADS_EN : HEADS.pro;
     const src = masterOf(s);
     const label = src ? refLabel(s.refs, src) : "@Video 1";
     return [
-      extendHead(s, label, s.stage2.duration, true),
-      secRefs(s, src ? src.id : null, H),
-      secEvents(s, lang, "延長部分のショット／時系列", s.stage2.beats),
-      "[音声]\n" + sfxRows(s.stage2.beats, !!s.output.symbols)
-        .concat([quietRow(s, lang, false), "環境音・声の質感は元の動画に合わせる。"]).filter(Boolean).join("\n"),
+      extendHead(s, label, s.stage2.duration, true, lang),
+      secRefs(s, src ? src.id : null, H, lang),
+      secEvents(s, lang, en ? "Shots of the extended part" : "延長部分のショット／時系列", s.stage2.beats),
+      (en ? "[Audio]\n" : "[音声]\n") + sfxRows(s.stage2.beats, !!s.output.symbols, lang)
+        .concat([quietRow(s, lang, false), en ? "Match the ambient sound and voices of the original video." : "環境音・声の質感は元の動画に合わせる。"]).filter(Boolean).join("\n"),
       secGuards(s, lang, H, true)
     ].filter(p => p && p.trim()).join("\n\n");
   }
@@ -403,7 +452,7 @@ const Builder = (function () {
   function build(s, lang) {
     lang = lang || "mix";
     const simple = s.ui === "simple" && s.source === "simple";
-    const H = simple ? HEADS.simple : HEADS.pro;
+    const en = isEn(lang), H = en ? HEADS_EN : simple ? HEADS.simple : HEADS.pro;
     if (s.mode === "edit") return buildEdit(s, lang, H);
 
     const extend = s.mode === "extend";
@@ -412,18 +461,32 @@ const Builder = (function () {
     const closing = extend ? "" : (s.closing || "").trim();
 
     return [
-      secKeyframes(s),
-      extend ? extendHead(s, src ? refLabel(s.refs, src) : "@Video 1", s.meta.duration) : "",
-      secRefs(s, src ? src.id : null, H),
+      secKeyframes(s, lang),
+      extend ? extendHead(s, src ? refLabel(s.refs, src) : "@Video 1", s.meta.duration, false, lang) : "",
+      secRefs(s, src ? src.id : null, H, lang),
       secSummary(s, lang, H),
-      secCharacters(s, H),
-      opening ? "[最初の状態]\n" + sentence(opening) : "",
-      secEvents(s, lang, extend ? "延長部分のショット／時系列" : H.events, s.beats),
-      closing ? "[最後の状態]\n" + sentence(closing) : "",
+      secCharacters(s, H, lang),
+      opening ? (en ? "[Opening state]\n" + stop(opening) : "[最初の状態]\n" + sentence(opening)) : "",
+      secEvents(s, lang, extend ? (en ? "Shots of the extended part" : "延長部分のショット／時系列") : H.events, s.beats),
+      closing ? (en ? "[Closing state]\n" + stop(closing) : "[最後の状態]\n" + sentence(closing)) : "",
       secLook(s, lang, H),
       secAudio(s, lang, H),
       secGuards(s, lang, H)
     ].filter(p => p && p.trim()).join("\n\n");
+  }
+
+  /* 選んだことば。前の作品には項目が無いので、これまでの形にする */
+  const langOf = s => (PROMPT_LANGS.some(x => x.v === (s.output || {}).lang) ? s.output.lang : "mix");
+  /* せりふ { } 「 」と画面の文字【 】のほかに、日本語が残っているか */
+  const hasJapanese = text => JA_CHAR.test(String(text).replace(/\{[^{}]*\}|【[^】]*】|「[^」]*」/g, ""));
+  /* 書いた文を英語にしてもらうための頼む文。このツールからは送らず、コピーして貼ってもらう */
+  function askEnglish(text) {
+    return ["次は、動画を作るAIに渡すプロンプトです。日本語の部分だけを、自然な英語に直してください。",
+      "- { } と「 」の中（せりふ）、【 】の中（画面に出す文字）は、1文字も変えない",
+      "- @Image 1 などの番号、0-5s: などの時刻、[ ] の見出し、行の並びは変えない",
+      "- 人の呼び名は、同じ人にはいつも同じ英語を使う",
+      "- 中身を足したり、減らしたりしない",
+      "- 直した全文だけを、``` で囲んで返す", "", text].join("\n");
   }
 
   /* ============================================================
@@ -478,5 +541,5 @@ const Builder = (function () {
     return "生成する画面での設定\n" + rows.join("\n");
   }
 
-  return { build, buildStage2, twoStage, settings, timeline, labelsOf, refLabel, labelById, masterOf, keyframeRange, styleOf, term };
+  return { build, buildStage2, twoStage, settings, timeline, labelsOf, refLabel, labelById, masterOf, keyframeRange, styleOf, term, langOf, hasJapanese, askEnglish };
 })();

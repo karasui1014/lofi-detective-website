@@ -365,7 +365,7 @@ const Validator = (function () {
         if (n < 3) add("V16", "warn", c.label + " の見た目の特徴が " + n + "個だけです。", "3〜5個書いておくと、同じ人物に見えやすくなります。");
       });
     }
-    const len = Builder.build(s, "mix").length;
+    const len = Builder.build(s, Builder.langOf(s)).length;
     if (len > 3500) add("V13", "info", "プロンプトが長めです（" + len + "字）。", "映像に関係のない説明を削ると、大事な指示が伝わりやすくなります。");
 
     /* ============ ストーリーボード・3Dの下書き ============ */

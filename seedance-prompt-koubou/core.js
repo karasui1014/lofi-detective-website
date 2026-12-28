@@ -63,7 +63,7 @@ function blankState() {
     stage2: { duration: 10, beats: [] },
     extend: { direction: "backward", boundary: "" },
     frames: { mode: "", first: "", last: "", keyFrom: "", keyTo: "" },
-    output: { symbols: true, timestamps: true },
+    output: { symbols: true, timestamps: true, lang: "mix" },   /* lang："mix"（日英）| "ja" | "en"。無い・知らない値は mix */
     savedName: ""      /* この端末で最後に保存・読み込みした名前。別の作品を黙って上書きしないため */
   };
 }
@@ -422,6 +422,7 @@ function fitSeconds(secs, dur) {
 
 /* 行と「。」で分ける。ただし、かぎかっこの中の「。」では切らない
    （「ありがとう。またね」が2つに割れて、せりふでなくなっていた） */
+const SCENE_ONLY = /^(?:[^がをはに、。「」『』]{1,14})?[一-龠々ァ-ヶー]$/;
 function splitScript(text) {
   const out = [];
   let buf = "", depth = 0;
@@ -430,11 +431,16 @@ function splitScript(text) {
     if (depth === 0 && /[①-⑳]/.test(ch)) { out.push(buf); buf = ""; continue; }
     if (ch === "「" || ch === "『") depth++;
     if (ch === "」" || ch === "』") depth = Math.max(0, depth - 1);
-    if (ch === "。" && depth === 0) { out.push(buf); buf = ""; continue; }
+    if (ch === "。" && depth === 0) {
+      /* 「雨のバス停。彼女が傘を閉じる」の「雨のバス停」は、出来事ではなく場面の説明。
+         1カットに数えると、何も起きないカットができるので、次の文につなげる */
+      if (SCENE_ONLY.test(buf.trim())) { buf += "、"; continue; }
+      out.push(buf); buf = ""; continue;
+    }
     buf += ch;
   }
   out.push(buf);
-  return out.map(l => l.trim().replace(LIST_MARK, "").trim()).filter(Boolean);
+  return out.map(l => l.trim().replace(LIST_MARK, "").replace(/、+$/, "").trim()).filter(Boolean);
 }
 /* 箇条書きの記号や「1.」「カット2：」。そのまま残すと、記号ごとプロンプトに入ってしまう。
    「10:30の駅」「3.5メートル」のように、後ろが数字なら番号ではない */
@@ -455,7 +461,9 @@ function takeSaid(line) {
     const after = line.slice(m.index + m[0].length);
     const label = before.match(/^(.{1,16}?)\s*[：:]\s*$/);
     const alone = !before.trim() && !after.trim();
-    const isSaid = alone || !!label ||
+    /* 「男の子「またな」と手を振る」。かぎかっこのすぐ前が人なら、話すのはその人 */
+    const direct = !label && PERSON_END.test(before.trim()) && !/[がはをにで、\s]/.test(before.trim()) && before.trim().length <= 10 ? before.trim() : "";
+    const isSaid = alone || !!label || (!!direct && !/^と(?:いう|書|歌|唄|表示)/.test(after)) ||
       (SAID_AFTER.test(after) && !/^と(?:いう|書|歌|唄|表示)/.test(after)) ||
       (!after.trim() && /(?:が|は|、|\s)$/.test(before)) ||
       (!before.trim() && /^\s/.test(after));
@@ -464,9 +472,9 @@ function takeSaid(line) {
       last = m.index + m[0].length;
       continue;
     }
-    const who = label ? label[1].trim() : (before.match(/([^、。「」『』\s]{1,14}?)(?:が|は)[^「」]{0,16}$/) || [])[1] || "";
+    const who = direct || label ? direct || label[1].trim() : (before.match(/([^、。「」『』\s]{1,14}?)(?:が|は)[^「」]{0,16}$/) || [])[1] || "";
     said.push({ text: m[1].trim(), speaker: who });
-    rest = label ? label[1].trim() + "が" : before;
+    rest = label || direct ? who + "が" : before;
     last = m.index + m[0].length;
     if (/^と/.test(after)) last += 1;
     if (/^と、/.test(after)) last += 1;
@@ -482,10 +490,10 @@ function takeSaid(line) {
 
 /* 「配達員がお辞儀をする」の次の行に、かぎかっこだけがあれば、話すのは配達員。
    「風が吹く」のように人でないものは話す人にしない */
-const PERSON_END = /(?:人|子|女|男|者|員|師|手|客|さん|くん|君|ちゃん|母|父|兄|弟|姉|妹|先生|少年|生徒|友だち|友達|彼|僕|私|キャラ|主役)$/;
+const PERSON_END = /(?:人|子|女|男|者|員|師|士|(?:歌|選|運転|助|相|騎|投|若)手|客|さん|くん|君|ちゃん|母|父|兄|弟|姉|妹|先生|少年|生徒|友だち|友達|彼|僕|私|キャラ|主役)$/;
 function personOf(text) {
   const m = String(text).match(/^(?:.*、)?([^、。]{1,20}?)(?:が|は)/);
-  return m && PERSON_END.test(m[1]) ? m[1] : "";
+  return m && PERSON_END.test(m[1]) && !/富士$/.test(m[1]) ? m[1] : "";
 }
 
 /* 「少女「おはよう」少年「うん」」のような、台本の書き方 */
@@ -549,13 +557,15 @@ function talkOnly(x) {
 }
 
 /* 全体の説明：公式の「主役＋場所＋出来事」の順に、人が読んで分かる文にする */
-function simpleSummary(sp, parsed) {
+function simpleSummary(sp, parsed, lang) {
   if (!parsed.length) return "";
-  const parts = [];
-  const kind = SUBJECT_KINDS.find(k => k.v === sp.subjectKind);
-  const name = sp.subjectName.trim() || (kind ? kind.l : "");
+  const parts = [], en = lang === "en";
+  /* 呼び名が空なら、台本に出てくる人の名前を使う。「主役は人物」と書いても、だれのことか伝わらない */
+  const people = sp.subjectKind === "person" || sp.subjectKind === "chara";
+  const name = sp.subjectName.trim() || (people ? parsed.map(x => personOf(x.text)).find(Boolean) || "" : "");
   const place = sp.place.trim();
-  if (name && place) parts.push("主役は" + name + "、場所は" + place);
+  if (en) { if (name) parts.push("Main subject: " + name); if (place) parts.push("Location: " + (JA_EN[place] || place)); }
+  else if (name && place) parts.push("主役は" + name + "、場所は" + place);
   else if (name) parts.push("主役は" + name);
   else if (place) parts.push("場所は" + place);
   /* 全体の説明に「最後は、口を開いて言う」と書いても、どんな動画か伝わらない。
@@ -563,8 +573,9 @@ function simpleSummary(sp, parsed) {
   const seen = parsed.filter(x => !talkOnly(x));
   const use = seen.length ? seen : parsed;
   parts.push(use[0].text);
-  if (use.length > 1) parts.push("最後は、" + use[use.length - 1].text);
-  return parts.map(p => p.replace(/[。.]+$/, "")).join("。") + "。";
+  if (use.length > 1) { const t = use[use.length - 1].text; parts.push((/^(?:最後|ラスト)/.test(t) ? "" : en ? "At the end: " : "最後は、") + t); }
+  return en ? parts.map(p => p.replace(/[。.]+$/, "") + (/[ぁ-んァ-ヶ一-龠]$/.test(p.replace(/[。.]+$/, "")) ? "。" : ".")).join(" ")
+    : parts.map(p => p.replace(/[。.]+$/, "")).join("。") + "。";
 }
 
 /* 光と色は、台本に書いてある時間や天気に合わせる。
@@ -577,7 +588,7 @@ const SCENE_LIGHTS = [
   { id: "moon",  detail: true, time: "夜", re: /月明かり|月夜|満月|星空|夜空/, lighting: ["moonlight"], colors: ["cool palette"] },
   { id: "fire",  detail: true, re: /焚き火|たき火|花火|炎(?!天|症|上)/, lighting: ["firelight"], colors: ["warm tone", "low key"] },
   { id: "night", time: "夜", re: /夜(?!明|が明)|真夜中|深夜/, lighting: ["practical light"], colors: ["cool palette", "low key"] },
-  { id: "rain",  re: /雨(?!具)|曇|(?:^|[^ぬ])くもり|霧(?!吹)|雪(?!だるま)/, lighting: ["overcast diffused light"], colors: ["cool palette"] },
+  { id: "rain",  re: /雨(?!具)|曇|(?:^|[^ぬ])くもり|霧(?:の|が(?!広|ひろ|飛|舞|吹)|雨|に包|に煙)|朝霧|夜霧|濃霧|雪(?!だるま)/, lighting: ["overcast diffused light"], colors: ["cool palette"] },
   { id: "room",  re: /窓辺|窓際|カフェ|部屋|室内|教室/, lighting: ["soft window light"], colors: ["warm tone"] },
   { id: "day",   time: "昼", re: /青空|真昼|昼(?!寝)|日差し|炎天下|晴れ(?!着|やか)/, lighting: ["natural light"], colors: ["high key"] }
 ];
@@ -611,7 +622,9 @@ function applySimple(s) {
   s.meta.duration = dur;
   s.meta.aspect = sp.aspect || p.aspect;
 
-  const scene = sceneLight(sp.script + "\n" + sp.place);
+  /* せりふの中の「夜」や「朝」は、画面の時間ではないので、光を決めるときは見ない */
+  const parsed = parseScript(sp.script);
+  const scene = sceneLight(parsed.map(x => x.text).join("\n") + "\n" + sp.place);
   s.look.lighting = scene ? scene.lighting : p.lighting.slice();
   s.look.textures = texturesFor(p.id, s.meta.style, p.textures);
   s.look.colors = scene ? scene.colors : p.colors.slice();
@@ -630,15 +643,22 @@ function applySimple(s) {
   s.refs.forEach(r => { if (r.boundTo && r.boundTo !== "全体") r.boundTo = ""; });
   s.frames = Object.assign(blankState().frames);
 
-  const fixes = FIX_TARGETS.filter(f => sp.fixes.indexOf(f.v) !== -1);
+  /* 人（や動物）が1人も出てこない台本。「同じ顔のまま」と書くと、いない人を出してしまうことがある */
+  const nobody = sp.subjectKind !== "person" && sp.subjectKind !== "chara" && !HAS_PERSON.test(parsed.map(x => x.text).join(" ") + " " + sp.subjectName);
+  const noFace = nobody && parsed.length > 0 && !s.refs.some(r => !r.unused && r.role === "face");
+  const fixes = FIX_TARGETS.filter(f => sp.fixes.indexOf(f.v) !== -1 && !(noFace && (f.v === "face" || f.v === "wardrobe")));
   /* 途中で時間が変わる台本に「色味と明るさを変えない」を付けると、書いたことと反対の指示になる */
   s.guards.locks = fixes.filter(f => !(scene && scene.change && f.v === "tone")).map(f => f.lock);
-  const avoid = p.avoid.slice();
+  let avoid = p.avoid.filter(a => !(noFace && (/identity|faces/.test(a) || (/limbs|fingers/.test(a) && !/手|指|腕/.test(sp.script)))));
   fixes.forEach(f => f.avoid.forEach(a => { if (avoid.indexOf(a) === -1) avoid.push(a); }));
+  /* 多いほど1つずつの効きが弱くなるので5個まで。選んだ「固定」に効くものを先に残す */
+  if (avoid.length > 5) {
+    const need = fixes.reduce((all, f) => all.concat(f.avoid), []);
+    avoid = avoid.filter(a => need.indexOf(a) !== -1).concat(avoid.filter(a => need.indexOf(a) === -1)).slice(0, 5);
+  }
   s.guards.avoid = avoid;
 
   /* 台本 → カット */
-  const parsed = parseScript(sp.script);
   const groups = groupInto(parsed, maxBeatsFor(dur));
   /* 台本に時間が書いてあれば、その割合で分ける。無ければ均等に */
   const own = groups.length > 0 && parsed.every(x => x.sec > 0) ? groups.map(g => g.reduce((a, x) => a + x.sec, 0)) : null;
@@ -659,7 +679,9 @@ function applySimple(s) {
   });
   if (!s.beats.length) s.beats = [newBeat(dur)];
   /* 最後が広い景色で終わるなら、寄って終わる指定とぶつからないようにする */
-  if (parsed.length > 1 && /広がる|見渡|遠ざか|引きで|全景|小さくなって/.test(parsed[parsed.length - 1].text)) {
+  /* 戦い・ダンス・疾走を「ゆっくり」と頼まない */
+  if (s.look.pace === "slow" && /振り下ろ|斬|戦[うっい]|闘|ぶつか|跳[ぶんび]|走り(?!去)|駆け|疾走|踊|爆発|猛スピード|全速力|スポーツカー|レース(?!の)|カーチェイス|殴|蹴|追いかけ/.test(sp.script)) s.look.pace = "brisk";
+  if (parsed.length > 1 && /(?:海|空|街|町|景色|草原|野原|花畑|世界|夜景|山|大地|砂漠|雲|一面|画面)[^。]{0,12}広がる|見渡|遠ざか|引きで|全景|小さくなって/.test(parsed[parsed.length - 1].text)) {
     s.look.endSize = "wide shot";
     if (!sp.flow && s.beats[s.beats.length - 1].move) s.beats[s.beats.length - 1].move = "dolly out";
   }
@@ -668,7 +690,7 @@ function applySimple(s) {
   /* せりふ */
   const dialogues = [];
   /* 人が1人も出てこない台本の「言葉」は、画面の外の声（商品紹介のひとことなど）として扱う */
-  const nobody = sp.subjectKind !== "person" && sp.subjectKind !== "chara" && !HAS_PERSON.test(parsed.map(x => x.text).join(" "));
+  const things = sp.subjectKind === "product" || sp.subjectKind === "place";   /* 商品や風景は、しゃべらない */
   let cursor = 0;
   groups.forEach((g, i) => {
     const end = cursor + secs[i];
@@ -680,7 +702,7 @@ function applySimple(s) {
     let at = cursor + lead;
     g.forEach(x => x.said.forEach(d => {
       dialogues.push({
-        id: nid(), speaker: d.speaker || sp.subjectName.trim() || (nobody ? "ナレーション" : ""), lang: "Japanese", manner: "",
+        id: nid(), speaker: d.speaker || (nobody || things ? "ナレーション" : sp.subjectName.trim()), lang: "Japanese", manner: "",
         at: Math.min(end - 1, at), text: d.text
       });
       at += step;
@@ -689,7 +711,7 @@ function applySimple(s) {
   });
   s.audio.dialogues = dialogues;
 
-  return { purpose: p, lines: parsed.length, beats: groups.length, ownTimes: own ? own.reduce((a, b) => a + b, 0) : 0, fromScene: !!scene, timeChange: scene ? scene.change : "" };
+  return { purpose: p, lines: parsed.length, beats: groups.length, ownTimes: own ? own.reduce((a, b) => a + b, 0) : 0, fromScene: !!scene, timeChange: scene ? scene.change : "", noFace: noFace && sp.fixes.some(f => f === "face" || f === "wardrobe") };
 }
 
 /* ============================================================

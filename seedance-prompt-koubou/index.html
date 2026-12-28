@@ -13,7 +13,7 @@
 <title>シーダンス2.5 プロンプト工房 | Seedance 2.6・2.5 のプロンプト作成ツール</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -81,6 +81,11 @@
 
     <!-- ══════ 版と基本の設定（どのモードでも最初に出る） ══════ -->
     <section class="panel setup-panel" id="step-setup">
+      <!-- スマホでは、この1行だけを見せる（台本の欄を、最初の画面に出すため） -->
+      <button type="button" class="setup-line" id="setup-line" aria-expanded="false" aria-controls="setup-body">
+        <span class="setup-line-now" id="setup-line-now"></span><span class="setup-line-do" id="setup-line-do">変える</span>
+      </button>
+      <div id="setup-body">
       <h2 class="panel-title">版と基本の設定</h2>
       <div class="model-grid" id="model-grid" role="group" aria-label="Seedance の版"></div>
       <p class="hint" id="model-note"></p>
@@ -145,6 +150,7 @@
       </details>
       <p class="hint" id="facts-line"></p>
       <p class="simple-readout" id="setup-notice" role="status" hidden></p>
+      </div>
     </section>
 
     <!-- ══════ AIにおまかせ（ChatGPT・Claude連携） ══════ -->
@@ -189,10 +195,19 @@
         <p id="source-note-text"></p>
         <button type="button" class="mini" id="btn-rebuild">この画面の内容で作り直す</button>
       </div>
-      <h2 class="panel-title"><span class="step-num">1</span>何を作りますか？</h2>
+      <h2 class="panel-title"><span class="step-num">1</span>何が起きますか？</h2>
+      <div class="field">
+        <label for="simple-script" class="sr-label">起きることを、1行ずつ<span class="req">必須</span></label>
+        <textarea id="simple-script" rows="6" placeholder="女の子が坂道をゆっくり下りてくる
+防波堤に腰かけて、海を見つめる
+風で髪が揺れて、口元が少しゆるむ
+夕焼けの海が画面いっぱいに広がる"></textarea>
+        <p class="hint">書いた行が、そのまま時間割になります。<strong>「かぎかっこ」で書いた言葉は、せりふ</strong>として扱います。ざっくりで大丈夫です。</p>
+      </div>
+      <h2 class="panel-title mt"><span class="step-num">2</span>何を作りますか？</h2>
       <div class="purpose-grid" id="purpose-grid"></div>
 
-      <h2 class="panel-title mt"><span class="step-num">2</span>参考<span class="opt-h">（画像がなくてもOK）</span></h2>
+      <h2 class="panel-title mt"><span class="step-num">3</span>参考<span class="opt-h">（画像がなくてもOK）</span></h2>
       <p class="panel-note">
         同じ人物や同じ物を出したいときに使います。絵を置いて、<strong>何の見本なのか</strong>だけ選んでください。<br>
         <strong>実在の人の顔写真は使えません</strong>（公式の決まり）。アニメのキャラクターの絵なら使えます。
@@ -202,7 +217,7 @@
         <input type="file" accept="image/*" multiple id="simple-file" hidden>
       </label>
 
-      <h2 class="panel-title mt"><span class="step-num">3</span>内容</h2>
+      <h2 class="panel-title mt"><span class="step-num">4</span>主役と場所<span class="opt-h">（書かなくてもOK）</span></h2>
       <div class="field">
         <span class="label-like">主役は何ですか？</span>
         <div class="pick-row" id="subject-kinds"></div>
@@ -221,23 +236,11 @@
         <div class="pick-row small" id="place-chips"></div>
       </div>
 
-      <h2 class="panel-title mt"><span class="step-num">4</span>展開</h2>
+      <h2 class="panel-title mt"><span class="step-num">5</span>カメラの流れ</h2>
       <div class="field">
-        <span class="label-like">カメラの流れ</span>
         <div class="pick-row" id="flow-picks"></div>
       </div>
-      <div class="field">
-        <label for="simple-script">何が起きますか？<span class="req">必須</span></label>
-        <p class="hint mb">
-          ざっくりで大丈夫です。<strong>1行ずつ、起きることを順番に</strong>書いてください。
-          書いた行がそのまま時間割になります。<strong>「かぎかっこ」で書いた言葉は、せりふ</strong>として扱います。
-        </p>
-        <textarea id="simple-script" rows="6" placeholder="女の子が坂道をゆっくり下りてくる
-防波堤に腰かけて、海を見つめる
-風で髪が揺れて、口元が少しゆるむ
-夕焼けの海が画面いっぱいに広がる"></textarea>
-      </div>
-      <h2 class="panel-title mt"><span class="step-num">5</span>固定</h2>
+      <h2 class="panel-title mt"><span class="step-num">6</span>固定</h2>
       <p class="panel-note">
         <strong>途中で変わってほしくないもの</strong>を選んでください。
         選んだものは「変えない」という指示になります。必ず守られるわけではありませんが、崩れを減らす助けになります。
@@ -585,12 +588,18 @@
         <pre id="settings-output" class="settings-output"></pre>
         <p class="settings-note">長さ・画面比・解像度は、文章に書くより、作る画面の設定欄で選ぶほうが確実です。</p>
       </div>
-      <details class="more output-form" id="output-form">
-        <summary>貼る文の書き方を変える<span class="more-now" id="form-now"></span></summary>
-        <div class="lang-toggle" id="lang-toggle" role="group" aria-label="ことば">
-          <button type="button" data-lang="mix" class="on">日英ミックス<span>推奨</span></button>
-          <button type="button" data-lang="ja">全部日本語</button>
+      <div class="lang-block" id="lang-block">
+        <h3>プロンプトのことば</h3>
+        <div class="lang-toggle" id="lang-toggle" role="group" aria-label="プロンプトのことば"></div>
+        <p class="hint" id="lang-why"></p>
+        <div id="lang-ask" hidden>
+          <button type="button" class="mini" id="btn-ask-en">英語に直してもらう文をコピー</button>
+          <p class="hint">ChatGPT や Claude に貼ると、日本語の部分を英語に直してもらえます。返ってきた文は、そのまま動画を作る画面に貼れます。</p>
         </div>
+        <p class="hint" id="lang-facts"></p>
+      </div>
+      <details class="more output-form" id="output-form">
+        <summary>記号と時刻の書き方を変える<span class="more-now" id="form-now"></span></summary>
         <div class="output-opts">
           <label><input type="checkbox" id="opt-symbols"> 音の記号（<code>( ) &lt; &gt; { } 【 】</code>）を使う</label>
           <label><input type="checkbox" id="opt-timestamps"> 時刻（<code>0-5s:</code>）を入れる</label>
@@ -652,16 +661,16 @@
 
 <!-- 版・上限・確認日の「全ツール共通の事実」。日付の書き方と、古くなったかどうかの判定に使う -->
 <script src="../shared/ai-facts.js"></script>
-<script src="data.js?v=11"></script>
-<script src="words.js?v=11"></script>
-<script src="core.js?v=11"></script>
-<script src="store.js?v=11"></script>
-<script src="builder.js?v=11"></script>
-<script src="validator.js?v=11"></script>
-<script src="check.js?v=11"></script>
-<script src="explain.js?v=11"></script>
-<script src="ai.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="data.js?v=12"></script>
+<script src="words.js?v=12"></script>
+<script src="core.js?v=12"></script>
+<script src="store.js?v=12"></script>
+<script src="builder.js?v=12"></script>
+<script src="validator.js?v=12"></script>
+<script src="check.js?v=12"></script>
+<script src="explain.js?v=12"></script>
+<script src="ai.js?v=12"></script>
+<script src="app.js?v=12"></script>
 <!-- 制作者証明(タイトルを5回連続クリックで表示。無断転用時の対抗用) -->
 <script src="provenance.js"></script>
 </body>

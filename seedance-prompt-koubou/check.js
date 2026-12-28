@@ -592,6 +592,9 @@ const TextCheck = (function () {
         if (i === -1) return;
         const e = l.text.indexOf(o, i);
         if (e !== -1) quotes.push({ at: l.at + i, end: l.at + e + 1, text: d.text });
+        /* 「少女「行こう」」は「少女が…と話す」に、「少年「またな」と手を振る」は「少年が…と手を振る」にする */
+        const name = (/([^\s「」『』、。：:]{1,10})\s*$/.exec(l.text.slice(0, i)) || [])[1] || "";
+        if (e !== -1 && PERSON_END.test(name)) Object.assign(quotes[quotes.length - 1], { bare: true, goesOn: /^と/.test(l.text.slice(e + 1)) });
       });
       /* 「女の子が言う。「行こう」」のように、文の切れ目に置いたかぎかっこ */
       Array.from(l.text.matchAll(/(^|[。！？!?]\s*)([「『])([^「」『』]{1,160})[」』](?=\s*(?:$|[。、「『]))/g)).forEach(m => {
@@ -608,7 +611,7 @@ const TextCheck = (function () {
     if (quotes.length) {
       add("T14", "info", "せりふが、かぎかっこで書かれています（" + quotes.slice(0, 2).map(q => "「" + cut(q.text, 14) + "」").join("") + "）。",
         "公式の書き方は、せりふを { } で囲み、その前に何語かを書く形です。話してほしい言葉と、それ以外の文が、はっきり分かれます。",
-        { at: [quotes[0].at, quotes[0].end], safe: true, fixes: [{ label: "「…」を { } の形に替える", edits: quotes.map(q => [q.at, q.end, (/[ぁ-んァ-ヶ一-龠]/.test(q.text) && !/(?:日本語|Japanese)[^。\n]{0,12}$/i.test(text.slice(Math.max(0, q.at - 16), q.at)) ? "日本語で" : "") + "{" + q.text + "}" + (q.bare ? "と話す" + (/^\s*[^\s。、]/.test((text.slice(q.end).split("\n")[0])) ? "。" : "") : "")]).map((e, i) => quotes[i].bare ? [e[0], e[1], "が" + e[2]] : e) }] });
+        { at: [quotes[0].at, quotes[0].end], safe: true, fixes: [{ label: "「…」を { } の形に替える", edits: quotes.map(q => [q.at, q.end, (/[ぁ-んァ-ヶ一-龠]/.test(q.text) && !/(?:日本語|Japanese)[^。\n]{0,12}$/i.test(text.slice(Math.max(0, q.at - 16), q.at)) ? "日本語で" : "") + "{" + q.text + "}" + (q.bare && !q.goesOn ? "と話す" + (/^\s*[^\s。、]/.test((text.slice(q.end).split("\n")[0])) ? "。" : "") : "")]).map((e, i) => quotes[i].bare ? [e[0], e[1], "が" + e[2]] : e) }] });
     }
     const straight = /["“][^"“”\n]{2,160}["”]/.test(T);
     const body = main.length ? main.map(x => x.text).join("\n") : text;

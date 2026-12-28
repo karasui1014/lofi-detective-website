@@ -8,7 +8,7 @@
 /* 画面の右下に出す版数。中身を変えたら上げること。
    「更新したのに画面が古い」を一目で切り分けるための目印。
    sw.js の CACHE_NAME と、index.html の ?v= も一緒に上げる。 */
-const APP_VERSION = "v11 Seedance 2.6・2.6 Flash・2.5・2.5 Flash 対応";
+const APP_VERSION = "v12 Seedance 2.6・2.6 Flash・2.5・2.5 Flash 対応";
 
 /* ============================================================
    版の表（ここが「いまの事実」の正本。画面・点検・AIへの頼む文は全部ここから引く）
@@ -22,6 +22,7 @@ const FACTS_CHECKED = "2026-12-28";
 const FACT_SOURCES = {
   spec:   "https://docs.byteplus.com/docs/en/modelark/seedance-2-6.md",
   guide:  "https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md",
+  api:    "https://docs.byteplus.com/docs/en/modelark/create-video-generation-task-api.md",
   price:  "https://docs.byteplus.com/docs/en/modelark/model-pricing.md",
   dreamina: "https://dreamina.capcut.com/seedance/seedance-2-6",
   domoai: "https://www.domoai.app/blog/seedance-2-6-whats-new",
@@ -200,16 +201,16 @@ const STYLES = [
   { v: "anime", l: "アニメ・イラスト", hint: "手描き風の2Dアニメ",
     lead: { en: "2D hand-drawn anime style, not live-action, not 3D", ja: "手描き風の2Dアニメ（実写や3Dではない）" },
     keep: { en: "Keep the same 2D anime look, line weight and coloring in every shot", ja: "どのカットも同じ2Dアニメの絵柄・線・塗りにそろえる" },
-    skin: "2Dアニメの絵柄" },
+    skin: "2Dアニメの絵柄", skinEn: "the 2D anime look" },
   { v: "real", l: "実写風", hint: "カメラで撮ったような映像",
     lead: { en: "Photorealistic live-action footage", ja: "実写のような映像" },
     keep: { en: "Keep the same photorealistic look in every shot", ja: "どのカットも同じ実写の質感にそろえる" },
-    skin: "実写の質感" },
+    skin: "実写の質感", skinEn: "a photorealistic look" },
   { v: "3d", l: "3DCG", hint: "立体のCGアニメ",
     lead: { en: "Stylized 3D CG animation", ja: "3DCGアニメーション" },
     keep: { en: "Keep the same 3D character models and materials in every shot", ja: "どのカットも同じ3Dの造形と質感にそろえる" },
-    skin: "3DCGの質感" },
-  { v: "", l: "指定しない", hint: "参照の絵や、質感の言葉にまかせる", lead: null, keep: null, skin: "仕上げたい画風" }
+    skin: "3DCGの質感", skinEn: "a 3D CG look" },
+  { v: "", l: "指定しない", hint: "参照の絵や、質感の言葉にまかせる", lead: null, keep: null, skin: "仕上げたい画風", skinEn: "the final look" }
 ];
 
 /* ---------- カメラワーク（1ビートに1つだけ） ---------- */
@@ -262,7 +263,7 @@ const PACES = [
 
 /* ---------- 画作り ---------- */
 const LIGHTING = [
-  { en: "golden hour",             ja: "夕方の斜光" },
+  { en: "golden hour",             ja: "朝夕の低い光" },
   { en: "rim light",               ja: "リムライト（輪郭光）" },
   { en: "natural light",           ja: "自然光" },
   { en: "soft window light",       ja: "柔らかい窓光" },
@@ -278,7 +279,7 @@ const LIGHTING = [
 
 /* for＝その言葉が合う画風。無いものはどの画風でも使える */
 const TEXTURES = [
-  { en: "clean line art",         ja: "きれいな線画",       for: ["anime"] },
+  { en: "clean line art",         ja: "すっきりした線画",       for: ["anime"] },
   { en: "soft cel shading",       ja: "やわらかいセル塗り", for: ["anime"] },
   { en: "painterly background",   ja: "絵画のような背景",   for: ["anime"] },
   { en: "glowing highlights",     ja: "光のにじみ",         for: ["anime", "3d"] },
@@ -452,7 +453,7 @@ const SIMPLE_PURPOSES = [
     id: "image", name: "イメージ映像", desc: "背景・Bロール・雰囲気カット",
     duration: 5, aspect: "16:9",
     lighting: ["golden hour"], textures: ["cinematic"], colors: ["warm tone"],
-    cameras: ["dolly in"],
+    cameras: ["dolly in", "locked-off", "pan right"],
     startSize: "wide shot", endSize: "medium shot", height: "eye level", pace: "slow",
     avoid: ["jitter", "temporal flicker"],
     locks: [],
@@ -594,3 +595,52 @@ const EDIT_QUICK = [
   { l: "背景を変える",  kind: "replace", a: "背景", b: "" },
   { l: "時間帯を変える", kind: "change", a: "時間帯と光", b: "" }
 ];
+
+/* ============================================================
+   プロンプトのことば
+   公式で確かめたこと（2026-12-28）
+     ・2.6 と 2.5 の仲間は、日本語・英語・中国語など11の言語で書ける（FACT_SOURCES.api と spec）
+     ・どの言語がいちばんよい、とは書かれていない
+     ・1つの文に言語を混ぜてよいか・悪いかも、書かれていない
+     ・中国語でないせりふは、せりふの前に言語を書く。せりふの中では言語を混ぜない（後半は 2.0 のガイド）
+   公式に無いことを「推奨」と書かないこと。
+   ============================================================ */
+const LANG_FACTS = { checkedAt: "2026-12-28", sources: [FACT_SOURCES.api, FACT_SOURCES.spec] };
+const PROMPT_LANGS = [
+  { v: "mix", l: "日英ミックス", now: "日英ミックス",
+    why: "あなたの文は日本語、カメラや光の言葉は撮影でよく使う英語にします。混ぜたときの効き目は公式に書かれていないので、うまくいかないときは、どちらかにそろえて比べてください。" },
+  { v: "ja", l: "日本語でそろえる", now: "日本語",
+    why: "あなたにも読みやすい形です。素材の番号と、公式が決めた合図の英語（編集・延長など）だけは残ります。" },
+  { v: "en", l: "英語でそろえる", now: "英語",
+    why: "見出しと選んだ言葉を英語にします。あなたが書いた文は、このツールでは訳せないので日本語のまま残ります。せりふは、話す言葉のまま残します。" }
+];
+
+/* このツールが用意している日本語の決まり文句 → 英語。「英語でそろえる」のときだけ使う */
+const JA_EN = {
+  "顔立ち・髪型は最後まで同一に保つ": "Keep the same facial features and hairstyle from start to end",
+  "衣装は途中で変えない": "Keep the same outfit throughout",
+  "小道具の個数を変えない": "Keep the number of props the same",
+  "背景の世界観・場所を変えない": "Keep the same location and background setting",
+  "時間帯と天候を変えない": "Keep the same time of day and weather",
+  "カメラの動きは1ショットにつき1つだけ": "Only one camera move per shot",
+  "登場人物の人数を増やさない": "Keep the number of characters the same",
+  "画面内に文字を勝手に出さない": "Show only the lettering specified here",
+  "商品の形・色・ロゴを変えない": "Keep the product's shape, color and logo unchanged",
+  "全体の色味と明るさを変えない": "Keep the overall color and brightness consistent",
+  "登場人物の人数と小道具の個数を変えない": "Keep the number of characters and props the same",
+  "顔立ちと髪型": "facial features and hairstyle", "背景・構図・衣装": "background, composition or outfit", "背景・構図": "background or composition",
+  "衣装の色と質感": "outfit colors and fabric", "人物とポーズ・背景": "person, pose or background", "人物とポーズ": "person or pose",
+  "商品の形状と質感": "product shape and material", "背景・持ち手": "background or the hand holding it",
+  "ロケーションの空間と光": "location, space and light", "人物": "people", "色トーンの見本": "color tone", "人物と場所・構図": "people, location or composition",
+  "構図とカメラ位置": "composition and camera position", "人物の見た目・色": "the person's look or colors", "小道具の形状": "prop shape",
+  "動作のリズム": "rhythm of the movement", "カメラワーク": "camera work", "テンポと時系列": "pacing and timing", "見た目と場所": "look or location",
+  "衣装": "outfit", "色と質感": "colors or texture", "照明": "lighting", "テクスチャと色（形だけ使う）": "texture or colors (use the shape only)",
+  "声質": "voice quality", "台詞": "dialogue", "環境音": "ambient sound", "効果音": "sound effects", "音楽": "music",
+  "コマ割りと読み順": "panel layout and reading order", "背景の質感・色（構図の参考のみ）": "background texture or colors (composition only)",
+  "人物と物の配置・動線": "positions and movement paths of people and objects", "白模型の質感・色": "the texture or color of the blank model",
+  "白模型の質感・色・素材": "texture, color and material of the blank model", "人物配置・動線": "positions and movement paths", "カメラ位置・画角・構図": "camera position, framing and composition",
+  "MV": "music video", "CM・広告": "commercial", "ショートドラマ": "short drama", "商品紹介": "product showcase", "SNSショート": "social media short", "イメージ映像": "mood video",
+  "商店街": "shopping street", "街角": "street corner", "室内": "indoors", "カフェ": "cafe", "自室": "bedroom", "スタジオ（白背景）": "studio with a white background",
+  "自然・森": "forest", "海辺": "seaside", "夜の街（ネオン）": "city at night with neon signs", "電車・駅": "train station", "ライブ会場": "live music venue", "屋上": "rooftop",
+  "BGM": "background music", "画面の字幕": "on-screen subtitles", "人物の衣装": "the character's outfit", "背景": "the background", "時間帯と光": "time of day and lighting"
+};
