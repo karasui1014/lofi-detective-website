@@ -390,9 +390,11 @@ details.adv[open]>summary::before{content:'▾';}
                 <div style="font-size:.9rem;margin-bottom:.5rem;line-height:1.6;">次の行 → <b id="manNextLabel" style="color:var(--accent2);">1行目</b> <span class="hint" id="manProgress"></span></div>
                 <div class="row" style="gap:.4rem;align-items:stretch;flex-wrap:nowrap;">
                   <button class="btn btn-accent2" id="manPlayBtn" aria-label="再生・停止" style="flex:0 0 52px;font-size:1rem;">▶</button>
-                  <button class="btn" id="manTapBtn" style="flex:1;font-weight:800;font-size:1.1rem;min-height:64px;border-color:rgba(34,197,94,.55);color:var(--ok);">タップ</button>
-                  <button class="btn" id="manBackBtn" title="1つ戻す" aria-label="1つ戻す" style="flex:0 0 48px;">⏮</button>
-                  <button class="btn" id="manResetBtn" title="最初から" aria-label="最初から" style="flex:0 0 48px;">↺</button>
+                  <button class="btn" id="manTapBtn" style="flex:1;font-weight:800;font-size:1.15rem;min-height:72px;white-space:nowrap;border-color:rgba(34,197,94,.55);color:var(--ok);">タップ</button>
+                </div>
+                <div class="row" style="gap:.4rem;margin-top:.4rem;">
+                  <button class="btn tap-big" id="manBackBtn" style="flex:1;">⏮ 1つ戻す（3秒前から）</button>
+                  <button class="btn tap-big" id="manResetBtn" style="flex:1;">↺ 最初から</button>
                 </div>
               </div>
               <div id="tapFirstWrap" style="display:none;margin-top:.9rem;border-top:1px solid var(--border);padding-top:.7rem;">
@@ -1992,13 +1994,14 @@ function showResult(kind, ttl, msg, acts){
 const openPanel=id=>()=>{ const d=$(id); d.open=true; d.scrollIntoView({block:'start'}); };
 // 付いた時刻の数を、そのまま言葉にする
 function reportTimes(from, note, quiet){
-  resultQuiet=!!quiet;
+  resultQuiet=!!quiet; const base=note;
   const ok=lyrics.filter(l=>isTimed(l)&&l.conf==='ok').length, chk=lyrics.filter(l=>isTimed(l)&&l.conf==='check').length, all=lyrics.filter(l=>l.text.trim()).length;
   const look=['要確認の行を順に聴く',()=>goNextCheck(-1),true], undo=['元に戻す',undoLast];
-  if(!chk) showResult('good',`${all}行すべてに時刻が付きました`, note+(from==='auto'?'':' ')+'▶で通して再生し、気になる行だけ直してください。',[['再生して確かめる',()=>{ audio.currentTime=0; if(audio.src&&audio.paused) togglePlay(); $('stage').scrollIntoView({block:'center'}); },true],undo]);
-  else if(ok>=all*0.3) showResult(ok>=all*0.7?'good':'partial',`${all}行のうち、${ok}行は合っていそうです。${chk}行は確認してください`,note+'「要確認」の行には、前後から推定した時刻などが入っています。',[look,['一覧で見る',openPanel('timesPanel')],undo]);
+  const none=all-ok-chk; if(none) note+=`（時刻のない行が ${none}行あります）`;
+  if(!chk&&!none) showResult('good',`${all}行すべてに時刻が付きました`, note+(from==='auto'?'':' ')+'▶で通して再生し、気になる行だけ直してください。',[['再生して確かめる',()=>{ audio.currentTime=0; if(audio.src&&audio.paused) togglePlay(); $('stage').scrollIntoView({block:'center'}); },true],undo]);
+  else if(ok>=all*0.3) showResult(ok>=all*0.7?'good':'partial',`${all}行のうち、${ok}行は合っていそうです。${chk?`${chk}行は確認してください`:'時刻のない行が残っています'}`,note+'「要確認」の行には、前後から推定した時刻などが入っています。',[look,['一覧で見る',openPanel('timesPanel')],undo]);
   else showResult('bad',`うまく合いませんでした（合っていそうな行は ${all}行中 ${ok}行）`,'歌の声が伴奏にうもれている、歌詞と実際の歌がちがう、などが考えられます。歌の言葉の選択を確かめるか、下の「自分で押して合わせる」を使うと確実です。',[['自分で押して合わせる',openPanel('manPanel'),true],['要確認の行を順に聴く',()=>goNextCheck(-1)],undo]);
-  resultFrom=from; resultNote=note; resultQuiet=false;
+  resultFrom=from; resultNote=base; resultQuiet=false;
 }
 function refreshActiveRow(){
   const act=activeLineAt(audio.currentTime||0);
@@ -2727,7 +2730,7 @@ async function load(d){
     const files={};
     whisperPipe = await pipeline('automatic-speech-recognition', d.modelId, {
       dtype:'q8',
-      progress_callback(p){ if(p.status==='progress'&&p.total>1e6){ files[p.file]=[p.loaded,p.total]; let a=0,b=0; for(const k in files){ a+=files[k][0]; b+=files[k][1]; } postMessage({type:'phase', jobId:d.jobId, msg:'AIの部品を受け取っています（はじめの1回だけ）… '+Math.round(a/1e6)+' / '+Math.round(b/1e6)+'MB', pct:10+a/b*30}); } }
+      progress_callback(p){ if(p.status==='progress'&&p.total>1e6){ files[p.file]=[p.loaded,p.total]; let a=0,b=0; for(const k in files){ a+=files[k][0]; b+=files[k][1]; } b=Math.max(b, /small/.test(d.modelId)?244e6:39e6); postMessage({type:'phase', jobId:d.jobId, msg:'AIの部品を受け取っています（はじめの1回だけ）… '+Math.round(a/1e6)+' / '+Math.round(b/1e6)+'MB', pct:10+a/b*30}); } }
     });
     currentModelId = d.modelId;
   }
