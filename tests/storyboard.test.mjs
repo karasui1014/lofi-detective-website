@@ -278,3 +278,10 @@ test('配信：キャッシュの一覧に全ファイルがあり、画面が�
   assert.match(html, /<h1>/); assert.match(html, /※第三者への無断譲渡・公開はNGです/); assert.match(html, /© karasui1014/)
   assert.match(html, /id="domo-panel"/)
 })
+
+test('たとえの海・カエル・城門を、ちがう絵にしない', () => {
+  const run = (ly) => make(ly, 60, 10).B.cuts.map((c) => c.ja).join('\n')
+  assert.doesNotMatch(run('[サビ]\nネオンの海で息をしてる\nビルの谷間に声が響く'), /水平線|沖の波|防波堤|波打ち際/)
+  assert.match(run('[Aメロ]\nカエルがぴょんと葉っぱでおどる\nでこぼこ道をてくてく歩く'), /カエル/)
+  assert.match(run('[Aメロ]\n城門に旗が翻る\n銀の剣を掲げろ'), /塔|城|剣/)
+})

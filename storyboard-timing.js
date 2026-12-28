@@ -102,7 +102,7 @@ function readLyrics(raw) {
     cur = Object.assign({ kind: 'verse', label: 'Aメロ', name: '', quiet: false }, sec, { lines: [], note: '' });
     sections.push(cur);
   };
-  const openPlain = () => open({ label: tagged ? 'はじめ' : 'ブロック' });
+  const openPlain = () => open({ label: tagged ? 'はじめ' : '歌' });
   rows.forEach((r) => {
     if (r.type === 'head') { open(r.sec); if (r.rest) cur.lines.push(r.rest); return; }
     if (r.type === 'note') {
@@ -156,7 +156,7 @@ function markRepeats(sections) {
     if (twin) { s.kind = 'chorus'; s.label = 'サビ'; s.guessed = true; }
   });
   let n = 0;
-  sections.forEach((s) => { if (s.kind !== 'chorus') { n += 1; s.label = 'ブロック' + n; } });
+  sections.forEach((s) => { if (s.kind !== 'chorus') { n += 1; s.label = '歌' + n; } });
 }
 
 /* ════ 2. 時刻つきのデータを読む ════ */
@@ -586,7 +586,7 @@ function blocksFromLines(lines) {
   lines.forEach((l) => {
     const sec = l.tag ? sectionOf(l.tag) : null;
     if (!cur || sec || (prev && l.start - prev.end > 4) || (!tagged && cur.lines.length >= 8)) {
-      cur = Object.assign({ kind: 'verse', label: 'ブロック', name: '', quiet: false }, sec, { lines: [], note: '', tagged: !!sec });
+      cur = Object.assign({ kind: 'verse', label: '歌', name: '', quiet: false }, sec, { lines: [], note: '', tagged: !!sec });
       blocks.push(cur);
     }
     cur.lines.push(l);

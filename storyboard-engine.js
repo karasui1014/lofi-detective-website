@@ -29,6 +29,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const EXTRA_WORDS = [
   ['breath', 'thing', /白い息|息が白|吐息|ため息/, '白い息', 'the white breath', ['冷たい空気の中に、白い息がひとつ、ほどけて消える|a single white breath loosens and fades in the cold air'], ['白い息をはいて、消えるまで見ている|breathes out white and watches it fade'], { season: 'winter' }],
   ['fireworks', 'thing', /(?:打ち上げ)?(?<!線香)花火/, '花火', 'the fireworks', ['大きな花火がひとつ、空いっぱいに開く|one huge firework opens across the whole sky', '花火の光の筋が、暗い空をまっすぐのぼっていく|a single trail of firework light climbs straight up the dark sky', '花火の光が、立っている所をいっせいに照らす|firework light floods the whole place at once', '開いた花火の火の粉が、ゆっくり落ちてくる|the sparks of a spent firework drift slowly down'], ['花火の光に照らされて、上を見ている|looks up, lit by the fireworks', '花火に背を向けたまま、立ち止まる|stops with the fireworks behind'], { id: 'fireworks' }],
+  ['frog', 'thing', /カエル|かえる(?=が|の|と|も|は)|蛙/, 'カエル', 'the frog', ['葉っぱの上の小さなカエルが、ぴょんと跳ねる|a small frog on a leaf takes a little jump', '水たまりのふちで、カエルがのどをふくらませる|a frog puffs its throat at the edge of a puddle'], ['しゃがんで、小さなカエルと目を合わせる|crouches down, eye to eye with a small frog']],
   ['oildrum', 'thing', /ドラム缶/, 'ドラム缶', 'the oil drum', ['さびたドラム缶の中で、小さな火が揺れる|a small fire flickers inside a rusty oil drum'], ['ドラム缶のたき火に、両手をかざす|holds both hands out to the fire in an oil drum']],
   ['bench', 'thing', /ベンチ/, 'ベンチ', 'the bench', ['だれも座っていないベンチに、細い光が差す|a thin light falls on an empty bench', 'ベンチの端に、忘れられた手袋が片方だけある|one forgotten glove lies at the end of the bench'], ['ベンチのはしに、浅く腰かけている|sits at the very edge of the bench']],
   ['vending', 'thing', /自販機|自動販売機/, '自動販売機', 'the vending machine', ['自動販売機の明かりだけが、足もとの地面を白く照らす|only the vending machine lights the ground in front of it', '自動販売機のボタンの列が、ひとつずつ光る|the row of buttons on the vending machine glows'], ['自動販売機の前で、ひとつだけボタンを押す|presses one button on the vending machine']],
@@ -197,14 +198,19 @@ const SKY_TIME = { stars: 'night', shootingstar: 'night', fireworks: 'night', mo
 /** 「あの日」「君の声」のように、辞書と自前の言葉が重なったら、長く当たったほうを残す */
 /** 「サビしい」は、寂しいの書き方のひとつ（サビの話ではない） */
 const plainLonely = (text) => String(text || '').replace(/サビし(?=い|く|さ|か|げ)/g, 'さびし');
+/** 辞書に無い言い方を、辞書の言い方にそろえる。位置がずれないよう、文字数は変えない */
+const sameWords = (text) => plainLonely(text).replace(/城門|城下/g, '城壁').replace(/スクランブル(?!交差点|エッグ)/g, '交差点　　　');
+/** 「ネオンの海」「光の海」は、海の絵にしない */
+const NOT_SEA = /(?:ネオン|光|灯り|明かり|人|人波|涙|星|雲|花|言葉|記憶|情報|群衆|雑踏|ビル|木々)の$/;
 function findWords(text) {
-  const src = plainLonely(text);
+  const src = sameWords(text);
   const found = [];
   EXTRAS.forEach((x) => {
     const m = src.match(x.re);
     if (m) found.push({ m: x, word: m[0], i: m.index, extra: true });
   });
   W.matchMotifs(src).forEach((x) => { if (!x.absent) found.push({ m: x.motif, word: x.word, i: x.index, extra: false }); });
+  for (let i = found.length - 1; i >= 0; i--) if (found[i].m.id === 'sea' && NOT_SEA.test(src.slice(0, found[i].i))) found.splice(i, 1);
   // 「朝まで」「夜から」は、いまがその時刻という意味ではない
   for (let i = found.length - 1; i >= 0; i--) { const f = found[i]; if (f.m.kind === 'time' && HOURS[f.m.id] && /^(まで|から|になれば|が来るまで|を待)/.test(src.slice(f.i + f.word.length))) found.splice(i, 1); }
   // 「眠れない」「笑わない」を、眠る・笑う絵にしない
@@ -248,7 +254,7 @@ function dress(line, motif, nouns) {
   };
 }
 
-const NOT_A_THING = /声|言葉|夢|未来|過去|心|音|時間|明日|今日|昨日|世界|名前|答え|理由|意味|気持ち|想い|思い|愛|恋|歌|曲|朝|昼|夜|夏|冬|春|秋|日|年|自分|みんな|誰|何|ため|こと|もの|隣|北|南|真実|姿|声援|礼|感謝|別れ|戦争|授業|乗り方|歩き方|笑い方|頂上|呪文|終電|始発/;
+const NOT_A_THING = /光|声|言葉|夢|未来|過去|心|音|時間|明日|今日|昨日|世界|名前|答え|理由|意味|気持ち|想い|思い|愛|恋|歌|曲|朝|昼|夜|夏|冬|春|秋|日|年|自分|みんな|誰|何|ため|こと|もの|隣|北|南|真実|姿|声援|礼|感謝|別れ|戦争|授業|乗り方|歩き方|笑い方|頂上|呪文|終電|始発/;
 const plainCuts = (n) => [
   { ja: n.ja + 'が、画面の手前に大きく映る', en: n.en + ' fills the foreground' },
   { ja: n.ja + 'の上を、光がゆっくり動く', en: 'light slowly moves over ' + n.en },
@@ -477,9 +483,11 @@ const OPENS = new Set('sea beach breakwater lighthouse island lake mountain mead
 const okFor = (k, s) => (line) => {
   const own = s.place.cuts.includes(line) || s.place.acts.includes(line);
   if (!own && /曲がり角|道の|道が|電線|街灯/.test(line.ja) && !STREETS.has(s.place.id)) return false;
-  if (!own && /落ち葉|草の先|道を/.test(line.ja) && !STREETS.has(s.place.id) && !GROUNDS.has(s.place.id)) return false;
+  if (!own && /落ち葉|草の先|道を|木の葉|木漏れ日/.test(line.ja) && !STREETS.has(s.place.id) && !GROUNDS.has(s.place.id)) return false;
   if (!own && /地平|水平線/.test(line.ja) && !OPENS.has(s.place.id)) return false;
   if (W.offHours(line.ja, s.time)) return false;
+  if (/朝日|朝もや|朝の/.test(line.ja) && !/^(dawn|morning)$/.test(s.time)) return false;
+  if (/夕日|夕焼け|夕暮れ/.test(line.ja) && s.time !== 'dusk') return false;
   if (s.time !== 'night' && /夜(?!明け)|花火|星|月明か|ネオン/.test(line.ja)) return false;
   if (/手すり|曲がり角|道の|道が|電線|地平|水平線|並木|街灯|落ち葉|砂|草の先/.test(line.ja) && W.isIndoor({ ja: s.place.ja, motifs: [s.place] })) return false;
   // 音や匂いだけの文は、絵にならない

@@ -68,6 +68,9 @@ async function loadAudio(file) {
   }
   audioDuration = seconds;
   audioFileName = file.name;
+  // 前の曲の時刻データのまま作ると、ちがう時刻に歌詞が来る。曲より先に読んだデータは、この曲のものとみなす
+  if (timedSong && timedSong !== file.name) { timedData = null; timedBeats = null; timedSong = ''; timedStatus('曲が変わったので、前の曲の時刻データを外しました。この曲の時刻データがあれば、もう一度入れてください。'); }
+  else if (timedData || timedBeats) timedSong = file.name;
   $id('filename').textContent = file.name;
   $id('audio-info').classList.add('visible');
   $id('duration-badge').textContent = formatTime(seconds);
@@ -125,6 +128,7 @@ function setBeats(bpm) {
 /* ════ 2. 歌詞の時刻データ ════ */
 let timedData = null;   // { format, lines, name }
 let timedBeats = null;  // Suno の曲の分析（拍）
+let timedSong = '';     // 時刻データを読んだときの曲のファイル名
 
 function timedStatus(text, bad) {
   const el = $id('srt-status');
@@ -139,6 +143,7 @@ function useTimedText(text, name) {
   const beats = SB_TIMING.readAnalysis(text);
   if (beats && beats.beats.length) {
     timedBeats = beats;
+    timedSong = audioFileName;
     timedStatus('✓ 拍のデータを読みました（' + beats.beats.length + '拍）。カットの切れ目を拍に合わせます。' + (timedData ? '歌詞の時刻データもそのまま使います。' : ''));
     return true;
   }
@@ -146,6 +151,7 @@ function useTimedText(text, name) {
   if (!t) { timedStatus('歌詞の時刻が見つかりませんでした。SRT・LRC・VTT・Suno の時刻データ（JSON）か、行の頭に「0:14」のような時刻がある文字を読めます。', true); return false; }
   if (t.error) { timedStatus(t.error, true); return false; }
   timedData = Object.assign({ name }, t);
+  timedSong = audioFileName;
   const box = $id('lyrics-input');
   const own = box.value.trim() && !SB_TIMING.readTimed(box.value);
   if (!own) { box.value = linesToText(t); onLyricsInput(); }
@@ -166,7 +172,7 @@ function readTimedPaste() {
   if (!box.value.trim()) { timedStatus('時刻データを貼りつけてから押してください。', true); return; }
   if (useTimedText(box.value, '貼りつけたデータ')) box.value = '';
 }
-function clearTimed() { timedData = null; timedBeats = null; timedStatus('時刻データを外しました。歌詞の量と音の大きさから割りつけます。'); }
+function clearTimed() { timedData = null; timedBeats = null; timedSong = ''; timedStatus('時刻データを外しました。歌詞の量と音の大きさから割りつけます。'); }
 
 /** 歌詞の欄に時刻つきのまま貼られたとき。歌詞だけを欄に残し、時刻は時刻データとして使う */
 function absorbTimedLyrics() {
