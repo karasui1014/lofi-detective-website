@@ -656,6 +656,7 @@ function renderSimpleReadout() {
     msg += "\n" + simpleInfo.lines + "行あるので、" + simpleInfo.beats + "カットにまとめました。1カットに動きを詰めると崩れやすいので、長さを伸ばすか、2本に分けるのもおすすめです。";
   }
   if (simpleInfo.noFace) msg += "\n人が出てこない台本なので、「顔と髪型」「衣装」の固定は入れていません。";
+  (simpleInfo.notes || []).forEach(t => { msg += "\n" + t; });
   const other = state.refs.filter(r => r.kind !== "image").length;
   if (other) msg += "\n「こだわり」で足した動画・音声の素材も入っています。";
   readout("simple-readout", msg);

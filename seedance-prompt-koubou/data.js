@@ -8,7 +8,7 @@
 /* 画面の右下に出す版数。中身を変えたら上げること。
    「更新したのに画面が古い」を一目で切り分けるための目印。
    sw.js の CACHE_NAME と、index.html の ?v= も一緒に上げる。 */
-const APP_VERSION = "v12 Seedance 2.6・2.6 Flash・2.5・2.5 Flash 対応";
+const APP_VERSION = "v13 Seedance 2.6・2.6 Flash・2.5・2.5 Flash 対応";
 
 /* ============================================================
    版の表（ここが「いまの事実」の正本。画面・点検・AIへの頼む文は全部ここから引く）
@@ -623,6 +623,8 @@ const JA_EN = {
   "背景の世界観・場所を変えない": "Keep the same location and background setting",
   "時間帯と天候を変えない": "Keep the same time of day and weather",
   "カメラの動きは1ショットにつき1つだけ": "Only one camera move per shot",
+  "画面に映るのは、上に書いたものだけ": "Only what is described above is in the frame",
+  "最初から最後まで、ひと続きの映像": "One continuous take from start to end",
   "登場人物の人数を増やさない": "Keep the number of characters the same",
   "画面内に文字を勝手に出さない": "Show only the lettering specified here",
   "商品の形・色・ロゴを変えない": "Keep the product's shape, color and logo unchanged",

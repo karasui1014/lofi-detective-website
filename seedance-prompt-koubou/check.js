@@ -594,7 +594,7 @@ const TextCheck = (function () {
         if (e !== -1) quotes.push({ at: l.at + i, end: l.at + e + 1, text: d.text });
         /* 「少女「行こう」」は「少女が…と話す」に、「少年「またな」と手を振る」は「少年が…と手を振る」にする */
         const name = (/([^\s「」『』、。：:]{1,10})\s*$/.exec(l.text.slice(0, i)) || [])[1] || "";
-        if (e !== -1 && PERSON_END.test(name)) Object.assign(quotes[quotes.length - 1], { bare: true, goesOn: /^と/.test(l.text.slice(e + 1)) });
+        if (e !== -1 && talkerOf(name, d.text).kind === "who") Object.assign(quotes[quotes.length - 1], { bare: true, goesOn: /^と/.test(l.text.slice(e + 1)) });
       });
       /* 「女の子が言う。「行こう」」のように、文の切れ目に置いたかぎかっこ */
       Array.from(l.text.matchAll(/(^|[。！？!?]\s*)([「『])([^「」『』]{1,160})[」』](?=\s*(?:$|[。、「『]))/g)).forEach(m => {

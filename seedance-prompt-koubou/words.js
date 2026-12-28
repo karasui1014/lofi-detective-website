@@ -163,3 +163,135 @@ const MV_PITFALLS = [
 function mvPitfalls(text) {
   return MV_PITFALLS.filter(p => p.re.test(String(text || "")));
 }
+
+/* ============================================================
+   台本を読む：だれが話すか・断りの行
+   ============================================================ */
+
+/* 人（や、人のように話すもの）の呼び名の終わり */
+const PERSON_END = /(?:人|子|女|男|者|員|師|士|(?:歌|選|運転|助|相|騎|投|若)手|客|さん|くん|君|ちゃん|母|父|兄|弟|姉|妹|娘|息子|両親|夫|妻|先生|教授|少年|生徒|友だち|友達|彼|僕|私|俺|キャラ|主役|主人公|(?:店|家|飼い|船|坊|亭|地)主|[^模仕同一多]様|王|姫|使い|魔女|妖精|天使|悪魔|鬼|竜|侍|兵|敵|(?:隊|社|部|課|店|校|班|船|艦|村|町|団|会|駅|司令)長|探偵|刑事|警官|猫|犬|ねこ|いぬ|うさぎ|くま|ロボット|アンドロイド|エルフ|ドラゴン|ヒーロー|ヒロイン|アイドル|メイド|ボーカル|リーダー|ライダー|ドライバー|ダンサー|シンガー|アナウンサー|キャスター|レポーター|リポーター|パイロット|キャプテン|マスター|スタッフ|ファン|ギタリスト|ベーシスト|ドラマー|ピアニスト)$/;
+
+/* かぎかっこの前にあっても、話す人ではないもの（看板・題名・手紙・画面の文字・店の名前など） */
+const NOT_TALKER = /(?:看板|標識|表札|札|旗|のれん|暖簾|垂れ幕|横断幕|掲示板?|張り紙|貼り紙|紙|ポスター|チラシ|ラベル|ロゴ|文字|文|字|字幕|テロップ|キャプション|見出し|コピー|題|題名|タイトル|名|名前|歌|曲|歌詞|詞|サビ|本|絵本|小説|漫画|マンガ|雑誌|新聞|記事|表紙|ページ|手紙|メモ|日記|ノート|メール|メッセージ|通知|画面|モニター|スマホ|LINE|ライン|映画|ドラマ|アニメ|番組|ゲーム|作品|舞台|展|祭り?|会|店|屋|堂|館|駅|寺|神社|カフェ|バー|喫茶|食堂|ホテル|号|列車|ネオン|電光|合言葉|合図|テーマ|ジャンル|キーワード|単語|言葉|セリフ|せりふ|台詞|効果音|擬音|音|SE|BGM|CM|TV|秒|分|時|回|枚|個|つ|年|月日|日|カット|シーン|場面)$/i;
+/* 音を出す物。「鐘「ゴーン」」は音、「月「こんばんは」」は話す月 */
+const SOUND_THING = /(?:雷|風|雨|波|鐘|ベル|チャイム|時計|電話|ドア|扉|窓|車|バイク|電車|汽車|船|エンジン|花火|太鼓|鈴|笛|サイレン|警報|アラーム|ブザー|拍手)$/;
+/* 声だけが聞こえるもの。口を開く絵にしない */
+const VOICE_THING = /(?:声|アナウンス|放送|ラジオ|テレビ|スピーカー|無線)$/;
+/* 話し方・つなぎの言葉。前に出てきた人が話す */
+const TALK_ADVERB = /^(?:突然|一言|ひとこと|最後|次|同時|一斉|今|今度|結局|再び|一瞬|思わず|やがて|そして|それから|すると|しかし|けれど|だから|でも|ただ|もう|また|まだ|すぐ|ふと|ゆっくり|やっぱり|ぽつり|ぼそり|にっこり|こっそり|はっきり|きっぱり|小声|大声|笑顔|真顔|涙声|無言|独り言|一人|1人)$/;
+/* 「居間で母」「夜の部屋で少年」の、場所のほうを外す */
+function stripPlace(name) {
+  const n = String(name || "").trim();
+  const m = n.match(/^(?:.*[一-龠々ァ-ヶーA-Za-z]|.*(?:そこ|ここ|となり|そば|うち|うしろ|むこう))(?:で|から)(?!き|す|し|も)(.+)$/);
+  if (m) return m[1].trim();
+  const at = n.match(/^.*[一-龠々ァ-ヶー]に([一-龠々ァ-ヶー]{1,8}(?:さん|くん|ちゃん|の子)?)$/);
+  return at ? at[1] : n;
+}
+
+/* かぎかっこのすぐ前の言葉から、話す人を読む。
+   戻り値：{ kind, name, lead }
+     who   … 話す人が分かった（lead は、その前に書いてあった場所など）
+     voice … 声だけ
+     thing … 看板や題名。せりふではない
+     ""    … 名詞ではない（「〜が」「大声で」など）。ほかの手がかりで決める */
+function talkerOf(before, quote) {
+  const none = { kind: "", name: "", lead: "" };
+  /* 「母（怒って）「…」」の（ ）は、呼び名から外す */
+  const raw = String(before || "").trim().replace(/[（(][^（）()]{0,16}[)）]$/, "").trim();
+  const seg = raw.match(/[^、。！？!?「」『』]*$/)[0].trim();
+  if (!seg) return none;
+  const name = stripPlace(seg), lead = raw.slice(0, raw.length - name.length);
+  if (/^(?:ナレーション|ナレーター|語り手?|人物[A-ZＡ-Ｚ0-9０-９]?)$/.test(name)) return { kind: "who", name: name, lead: lead };
+  if (name.length > 16) return none;
+  if (VOICE_THING.test(name)) return { kind: "voice", name: name, lead: lead };
+  if (PERSON_END.test(name) && !TALK_ADVERB.test(name) && !/[一-龠々ァ-ヶー](?:が|は)|(?:さん|くん|ちゃん)(?:が|は)/.test(name)) return { kind: "who", name: name, lead: lead };
+  if (NOT_TALKER.test(name)) return { kind: "thing", name: name, lead: lead };
+  if (SOUND_THING.test(name) && /^[ァ-ヶーッ！!…〜～・\s]+$/.test(quote || "")) return { kind: "thing", name: name, lead: lead };
+  if (TALK_ADVERB.test(name) || name.length > 10) return none;
+  /* 知らない名前（ユイ・太郎・はると・A）。助詞・送りがな・副詞で終わるものは名前ではない */
+  if (!/^[一-龠々ァ-ヶーA-Za-zＡ-Ｚａ-ｚ0-9０-９ぁ-ん・＝\s]+$/.test(name) || /^[0-9０-９]+$/.test(name)) return none;
+  if (/[がはをにでへも、]$|(?:っと|った|ながら|って|んで|して|きて|く)$/.test(name)) return none;
+  if (/[一-龠々][ぁ-ん]{1,3}$/.test(name) && !/(?:さま|たち|ども|の子|ら)$/.test(name)) return none;
+  if (/[一-龠々ァ-ヶー](?:が|は|を|に|へ)/.test(name)) return none;
+  return { kind: "who", name: name, lead: lead };
+}
+
+/* 言わなかった言葉。「「行かないで」と言えなかった」「「好き」と言おうとしてやめる」 */
+const UNSAID_AFTER = /^と(?:は|も|さえ|だけは)?、?[^。、「」]{0,8}?(?:(?:言わ|話さ|叫ば|答え|返さ|伝え|告げ|つぶやか|呟か|ささやか|呼ば|言え|話せ|叫べ|返せ|つぶやけ|呟け|呼べ)(?:られ)?(?:な|ず|ぬ|ません)|(?:言お|話そ|叫ぼ|答えよ|返そ|伝えよ|告げよ|つぶやこ|呟こ|ささやこ|呼ぼ)うと|(?:言い|話し|叫び|答え|返し|伝え|告げ|つぶやき|呟き|呼び)(?:た[いくげそか]|そびれ|そうにな|損ね|かけ)|声にな(?:らな|らず)|(?:口|声)に(?:でき|出せ|出さ|しな|せず))/;
+const NOT_UNSAID = /^と[^。、「」]{0,12}(?:ずに(?:は)?いられ|なければ|ないと|なきゃ)/;
+function unsaid(quote, after) {
+  if (!UNSAID_AFTER.test(after) || NOT_UNSAID.test(after)) return false;
+  /* 「「あの…」と言いかけて黙る」は、そこまでは声に出している */
+  return !(/^と[^。、「」]{0,8}かけ/.test(after) && /[…ーー〜～、・]$|\.\.$/.test(quote));
+}
+/* 言わなかった言葉を、見える動きに直す。かぎかっこの後ろの文を受けとって返す */
+function unsaidAction(after) {
+  const want = after.match(/^と(?:は|も)?、?([^。、「」]{0,8}?)(?:言い|話し|叫び|答え|返し|伝え|告げ|つぶやき|呟き|呼び)た([いくげそか][^、。]*)(.*)$/);
+  if (want) return want[1] + "何か伝えた" + (/^げ/.test(want[2]) ? want[2].replace(/^げ/, "そう") : want[2]) + want[3];
+  const rest = after.replace(/^[^、。]*/, "").replace(/^[、。\s]+/, "");
+  return rest ? "口を開きかけて言葉を飲みこみ、" + rest : "口を開きかけて、言葉を飲みこむ";
+}
+
+/* ---------- 断りの言葉（出来事ではなく、撮り方の指定） ----------
+   カットに数えると、「人は出さない」という場面を作ろうとしてしまう。 */
+const END_NOTE = "(?:で|に)?(?:ください|下さい|お願いします|ほしい|欲しい|ように(?:する|して)?|こと|です)?";
+const NEG_DO = "(?:しない|せず|させない|なし|無し|禁止|NG|不要|いらない)";
+const STILL_NOTES = [
+  new RegExp("^(?:カメラ|視点|画面|画角|アングル|カメラワーク)(?:は|を|も|が)?(?:一切|全く|まったく|ぜんぜん|全然|ずっと|最後まで|最初から最後まで|できるだけ|なるべく|絶対に?)?(?:動か(?:さない|さず|ない|さ(?=で))|揺ら(?:さない|さず)|変え(?:ない|ず)|寄(?:らない|らず|せない)|引か(?:ない|ず)|振ら(?:ない|ず)|追わ(?:ない|ず)|回さ(?:ない|ず)|(?:完全に?)?固定(?:のまま|した?まま|する|して)?|止め(?:る|て|たまま)|なし|無し)(?:で|に)?" + END_NOTE + "$"),
+  /^(?:完全に?)?(?:固定|定点|フィックス|静止)(?:した)?(?:カメラ|撮影|ショット|視点|画面|アングル)?(?:のまま|で(?:撮る|撮影する?|見せる|映す)?)?$/,
+  new RegExp("^(?:ズーム(?:イン|アウト|アップ)?|パン|ティルト|ドリー(?:イン|アウト)?|カメラワーク|カメラの動き|回り込み)(?:は|も)?" + NEG_DO + "(?:で|に)?" + END_NOTE + "$")
+];
+const LAST_ONLY = /^(?:最後|ラスト)(?:は|だけは?|のカットは?|のカットだけは?|で)、?/;
+const NEG_SHOW = "(?:出さ|入れ|映さ|写さ|映ら|写ら|登場し|登場させ|付け|つけ|表示し|載せ|のせ|描か|見え)(?:ない|ず)|(?:は|も|が)?(?:いない|いらない|要らない|不要|なし|無し|禁止|NG|ＮＧ|ゼロ)";
+const NO_SHOW = new RegExp("^(?:画面に|映像に|この動画に|動画に)?([^がはをもにで、。「」『』]{1,14}?)(?:は|も|を)?(?:一切|全く|まったく|絶対に?|画面に|なるべく|できるだけ)?(?:" + NEG_SHOW + ")(?:で|に)?" + END_NOTE + "$");
+/* 「涙は出さない」「声は出さない」は、断りではなく演技。「誰もいない」は場所の説明 */
+const NOT_NOTE = /(?:涙|声|顔|表情|手|足|口|舌|力|本気|元気|感情|気持ち|答え|返事|言葉|音|息|興味|関心|勇気|時間|お金|財布|仕方|迷い|ためらい|間違い|何|誰|だれ|彼|彼女|僕|私|俺|さん|くん|ちゃん)$/;
+const ONE_TAKE = /^(?:カット(?:は|を)?(?:割らない|割らず|切らない|切らず|分けない|分けず)|カット割り(?:は)?(?:なし|しない)|ワンカット|ワンショット|1カット|１カット|長回し|一発撮り)(?:に|で(?:撮る|見せる|つなぐ)?)?(?:ください|お願いします)?$/;
+/* 1つの句を読む。断りでなければ "" */
+function noteKind(clause) {
+  const c = String(clause || "").trim().replace(/^[※＊*\s（(]+|[\s）)。.！!]+$/g, "").replace(/^(?:全体(?:で|を通して|的に)?|全カット|全部のカットで|ずっと|最初から最後まで|なお|ただし|ただ)、?/, "");
+  if (!c) return { kind: "" };
+  const cam = c.replace(LAST_ONLY, "");
+  if (STILL_NOTES.some(re => re.test(cam))) return { kind: cam === c ? "still" : "stillLast" };
+  if (ONE_TAKE.test(c)) return { kind: "oneTake" };
+  const m = c.match(NO_SHOW);
+  if (!m) return { kind: "" };
+  const x = m[1];
+  if (/字幕|テロップ|キャプション|文字|テキスト|歌詞/.test(x)) return { kind: "subs" };
+  if (/^(?:BGM|ＢＧＭ|音楽|曲|ミュージック)$/i.test(x)) return { kind: "bgm" };
+  if (/^(?:ナレーション|語り|せりふ|セリフ|台詞|会話|しゃべり)$/.test(x)) return { kind: "talk" };
+  if (/^(?:人|ひと|人物|人間|人影|通行人|登場人物|キャラ|キャラクター)$/.test(x)) return { kind: /通行/.test(x) ? "other" : "nobody" };
+  if (/(?:手ブレ|手ぶれ|ブレ|揺れ)$/.test(x)) return { kind: "steady" };
+  if (NOT_NOTE.test(x)) return { kind: "" };
+  return { kind: "other" };
+}
+/* 1行から、断りの句を外す。戻り値：{ text, notes:[{kind,text}] } */
+function takeNotes(line) {
+  const notes = [];
+  const whole = noteKind(line);
+  if (whole.kind) return { text: "", notes: [{ kind: whole.kind, text: line.trim().replace(/^[※＊*（(\s]+|[）)\s]+$/g, "") }] };
+  let text = line.replace(/[（(]([^（）()「」]{2,24})[)）]/g, (all, t) => {
+    const ks = t.split(/[、・]/).map(c => ({ kind: noteKind(c).kind, text: c.trim() }));
+    if (!ks.every(k => k.kind)) return all;
+    notes.push(...ks);
+    return "";
+  });
+  const parts = [];
+  let buf = "", depth = 0;
+  for (const ch of text) {
+    if (/[「『（(]/.test(ch)) depth++;
+    if (/[」』）)]/.test(ch)) depth = Math.max(0, depth - 1);
+    if (ch === "、" && !depth) { parts.push(buf); buf = ""; } else buf += ch;
+  }
+  parts.push(buf);
+  const keep = parts.filter(p => {
+    const k = noteKind(p).kind;
+    if (k) notes.push({ kind: k, text: p.trim(), part: true });
+    return !k;
+  });
+  if (keep.length < parts.length) text = keep.join("、");
+  /* 「固定カメラで少女を撮る」のように、句の切れ目が無い書き方 */
+  const head = text.match(/^((?:固定|定点)カメラ(?:で|から)|カメラ(?:を)?固定(?:したまま|で))(?=[^、。\s])/);
+  if (head) { notes.push({ kind: "still", text: head[1], part: true }); text = text.slice(head[1].length); }
+  return { text: text.trim(), notes: notes };
+}

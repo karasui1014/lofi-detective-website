@@ -255,7 +255,7 @@ const Builder = (function () {
     if (s.look.lighting.length) rows.push((en ? "Lighting: " : "光は ") + terms(s.look.lighting, LIGHTING, lang));
     if (s.look.colors.length) rows.push((en ? "Colors: " : "色は ") + terms(s.look.colors, COLORS, lang));
     const one = "カメラの動きは1ショットにつき1つだけ";
-    if (s.beats.length > 1 && s.beats.some(b => b.move) && s.guards.locks.indexOf(one) === -1) rows.push(tr(one, lang));
+    if (s.beats.length > 1 && s.beats.some(b => b.move && b.move !== "locked-off") && s.guards.locks.indexOf(one) === -1) rows.push(tr(one, lang));
     return rows.length ? "[" + H.look + "]\n" + (en ? rows.map(stop).join(" ") : rows.join("。") + "。") : "";
   }
 

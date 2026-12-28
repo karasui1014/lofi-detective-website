@@ -451,67 +451,126 @@ const TIME_MARK = /^([0-9]{1,2})\s*(?:秒|s)?\s*[-~〜～ー–—]\s*([0-9]{1,2
 const SAID_AFTER = /^と(?:、|$|[^。「」]{0,14}?(?:言|話|叫|つぶや|呟|ささや|囁|答|呼|笑|告げ|尋|聞|声|微笑|ほほえ|泣|返|頼|伝え|問|誘|挨拶|手を振))/;
 
 /* 1行からせりふを抜き出す。
-   「夜明け」という歌、看板に「営業中」のような、せりふではないかぎかっこはそのまま残す */
+   「夜明け」という歌、看板に「営業中」のような、せりふではないかぎかっこはそのまま残す。
+   left … 残したかぎかっこ、never … 言わなかった言葉（どちらも画面の読み取りで知らせる） */
+const NOT_SAID_AFTER = /^と(?:いう|いった|書|歌|唄|表示|記|刻|描|印|呼ば|名付|名づけ|題|読め|[^。、「」]{0,8}(?:書か|書い|表示|刻ま|描か|印刷))/;
+/* 「ねえ、『またね』って言って」のように、中にもう1つかぎかっこがあっても1つのせりふ */
+const QUOTE = "[「『]((?:[^「」『』]|[「『][^「」『』]{0,60}[」』]){1,120})[」』]";
 function takeSaid(line) {
-  const re = /[「『]([^」』]{1,120})[」』]/g;
+  const re = new RegExp(QUOTE, "g");
   let m, last = 0, rest = "";
-  const said = [];
+  const said = [], left = [], never = [];
   while ((m = re.exec(line))) {
     const before = rest + line.slice(last, m.index);
-    const after = line.slice(m.index + m[0].length);
+    let after = line.slice(m.index + m[0].length);
+    const head = before.trim();
+    if (unsaid(m[1], after)) {
+      never.push(m[1].trim());
+      const who = talkerOf(head, m[1]);
+      rest = (who.kind === "who" ? who.lead + who.name + "が" : before) + unsaidAction(after);
+      last = line.length;
+      re.lastIndex = last;
+      continue;
+    }
+    /* 「「おはよう」と母。」 */
+    const tail = !head && after.match(/^と、?([一-龠々ァ-ヶー]{1,8}(?:の子|さん|くん|ちゃん)?)$/);
+    if (tail && PERSON_END.test(tail[1]) && !SAID_AFTER.test(after)) {
+      said.push({ text: m[1].trim(), speaker: stripPlace(tail[1]) });
+      rest = tail[1] + "が口を開いて話す";
+      last = re.lastIndex = line.length;
+      continue;
+    }
     const label = before.match(/^(.{1,16}?)\s*[：:]\s*$/);
-    const alone = !before.trim() && !after.trim();
+    const alone = !head && !after.trim();
     /* 「男の子「またな」と手を振る」。かぎかっこのすぐ前が人なら、話すのはその人 */
-    const direct = !label && PERSON_END.test(before.trim()) && !/[がはをにで、\s]/.test(before.trim()) && before.trim().length <= 10 ? before.trim() : "";
-    const isSaid = alone || !!label || (!!direct && !/^と(?:いう|書|歌|唄|表示)/.test(after)) ||
-      (SAID_AFTER.test(after) && !/^と(?:いう|書|歌|唄|表示)/.test(after)) ||
+    const t = talkerOf(label ? label[1] : head, m[1]);
+    const goesOn = !after.trim() || /^\s/.test(after) || (/^と/.test(after) && !NOT_SAID_AFTER.test(after)) || /^[「『]/.test(after);
+    const direct = (t.kind === "who" || t.kind === "voice") && goesOn;
+    /* 「少女が小さな声で「ありがとう」」「店員が言う「お待たせしました」」「魔女が「さあ」と杖を振る」 */
+    const byPerson = /(?:が|は)$/.test(head) && PERSON_END.test(stripPlace((head.match(/([^、。「」『』]{1,14})(?:が|は)$/) || [])[1] || "")) &&
+      /^と/.test(after) && !NOT_SAID_AFTER.test(after) && !/^と[^。、「」]{0,8}(?:思|考え|感じ|願|祈|信じ|決め|読|見え|聞こえ|打|動)/.test(after);
+    const inTalk = !after.trim() && personOf(head) && /(?:言う|話す|叫ぶ|つぶやく|呟く|ささやく|答える|呼ぶ|声で|笑顔で|ながら|静かに|小さく|大きく|一言|突然|そっと|[一-龠々][ぁ-ん]{0,3}[てできりみしいけせめれえ])$/.test(head);
+    const isSaid = t.kind !== "thing" && (alone || !!label || direct || !!inTalk || byPerson ||
+      (SAID_AFTER.test(after) && !NOT_SAID_AFTER.test(after)) ||
       (!after.trim() && /(?:が|は|、|\s)$/.test(before)) ||
-      (!before.trim() && /^\s/.test(after));
+      (!!head && TALK_ADVERB.test(head) && goesOn) ||
+      (!head && /^\s/.test(after)));
     if (!isSaid) {
+      left.push({ text: m[1].trim(), sign: t.kind === "thing" || NOT_SAID_AFTER.test(after) });
       rest = before + m[0];
       last = m.index + m[0].length;
       continue;
     }
-    const who = direct || label ? direct || label[1].trim() : (before.match(/([^、。「」『』\s]{1,14}?)(?:が|は)[^「」]{0,16}$/) || [])[1] || "";
+    /* 「居間では母が」の「では」を、話す人の「は」と読まない */
+    const flat = before.replace(/(で|に|から)は/g, "$1、");
+    const who = direct ? t.name : label ? label[1].trim() : stripPlace((flat.match(/([^、。「」『』\s]{1,14}?)(?:が|は)[^「」]{0,16}$/) || [])[1] || "");
     said.push({ text: m[1].trim(), speaker: who });
-    rest = label || direct ? who + "が" : before;
+    rest = direct ? t.lead.replace(/([一-龠々ァ-ヶー])に$/, "$1で") + t.name + "が" : label ? who + "が" : before;
     last = m.index + m[0].length;
+    /* 「少女が振り向き「さよなら」」 */
+    if (inTalk && /[きりみしいけせめれえび]$/.test(head)) rest = head + "、口を開いて話す";
     if (/^と/.test(after)) last += 1;
-    if (/^と、/.test(after)) last += 1;
+    if (/^と(?:、|だけ(?=言|話|叫|つぶや|呟|ささや|答|告げ))/.test(after)) last += /^と、/.test(after) ? 1 : 2;
+    if (direct && t.kind === "voice" && !line.slice(last).trim()) rest += "聞こえる";
   }
   rest += line.slice(last);
   rest = rest.replace(/^[、,\s]+|[、,\s]+$/g, "");
+  /* 語り手は、画面に出さない */
+  if (said.length && /^(?:ナレーション|ナレーター|語り手?)が/.test(rest)) rest = "";
   /* 「少女が」だけが残ったら、話している絵にする */
   if (said.length && /(?:が|は)$/.test(rest)) rest += "口を開いて話す";
+  /* 「少女が小さな声で」で終わったら、話す動きを足す */
+  else if (said.length && /(?:声で|笑顔で|ながら|静かに|小さく|大きく|一言|突然|そっと|[てで])$/.test(rest)) rest += "話す";
   /* 「言う」だけが残ったら、絵が浮かぶ形に補う */
   if (said.length && /^(?:言|話|叫|つぶや|呟|ささや|囁|答|告げ)[^。、]{0,4}$/.test(rest)) rest = "口を開いて" + rest;
-  return { text: rest, said: said };
+  /* 「「おはよう」と母が言う」。話す人が後ろに書いてあることもある */
+  said.forEach(d => { if (!d.speaker) d.speaker = personOf(rest); });
+  return { text: rest, said: said, left: left, never: never };
 }
 
 /* 「配達員がお辞儀をする」の次の行に、かぎかっこだけがあれば、話すのは配達員。
-   「風が吹く」のように人でないものは話す人にしない */
-const PERSON_END = /(?:人|子|女|男|者|員|師|士|(?:歌|選|運転|助|相|騎|投|若)手|客|さん|くん|君|ちゃん|母|父|兄|弟|姉|妹|先生|少年|生徒|友だち|友達|彼|僕|私|キャラ|主役)$/;
+   「風が吹く」のように人でないものは話す人にしない（PERSON_END は words.js） */
 function personOf(text) {
-  const m = String(text).match(/^(?:.*、)?([^、。]{1,20}?)(?:が|は)/);
-  return m && PERSON_END.test(m[1]) && !/富士$/.test(m[1]) ? m[1] : "";
+  const m = String(text).replace(/(で|に|から)は/g, "$1、").match(/^(?:.*、)?([^、。]{1,20}?)(?:が|は)/);
+  if (!m) return "";
+  const name = stripPlace(m[1]);
+  return PERSON_END.test(name) && !/富士$/.test(name) ? name : "";
 }
 
 /* 「少女「おはよう」少年「うん」」のような、台本の書き方 */
 function takeTalk(line) {
   const said = [], names = [];
-  const rest = line.replace(/([^\s「」『』、。：:]{1,10})\s*[「『]([^」』]{1,120})[」』]\s*/g, (all, who, t) => {
-    if (!PERSON_END.test(who) && !/^(?:人物|ナレーション|ナレーター)/.test(who)) return all;
-    said.push({ text: t.trim(), speaker: who });
-    if (names.indexOf(who) === -1 && !/^ナレ/.test(who)) names.push(who);
+  const rest = line.replace(new RegExp("([^\\s「」『』、。：:]{1,10})\\s*" + QUOTE + "\\s*", "g"), (all, who, t) => {
+    const w = talkerOf(who, t);
+    if (w.kind !== "who" || w.lead) return all;
+    said.push({ text: t.trim(), speaker: w.name });
+    if (names.indexOf(w.name) === -1 && !/^(?:ナレ|語り)/.test(w.name)) names.push(w.name);
     return "";
   });
   if (!said.length || rest.trim()) return null;
-  return { text: !names.length ? "" : names.length === 1 ? names[0] + "が口を開いて話す" : names.join("と") + "が向かい合って話す", said: said };
+  return { text: !names.length ? "" : names.length === 1 ? names[0] + "が口を開いて話す" : names.join("と") + "が向かい合って話す", said: said, left: [], never: [] };
 }
 
-function parseScript(text) {
-  const out = [];
-  let lines = splitScript(text);
+/* 台本を読む。戻り値：
+   rows … カットになる行 { text, said, sec, still }
+   still … 全部のカットを固定にする／notes … 断りの言葉 [{kind,text}]
+   left … せりふとして入れなかったかぎかっこ／never … 言わなかった言葉 */
+function readScript(text) {
+  const out = [], notes = [], left = [], never = [];
+  let still = false, stillLast = false, wait = [];
+  /* 断りの行（カメラは動かさない・人は出さない・字幕は入れない）を先に外す */
+  let lines = [], stillAt = [];
+  splitScript(text).forEach(line => {
+    const time = (line.match(TIME_MARK) || [""])[0];
+    const t = takeNotes(line.slice(time.length));
+    t.notes.forEach(n => {
+      notes.push(n);
+      /* 途中の行に「固定カメラで、少年が座る」とあれば、そのカットだけ。ほかは全部のカット */
+      if (n.kind === "still") { if (n.part && lines.length) stillAt.push(lines.length); else still = true; }
+      if (n.kind === "stillLast") stillLast = true;
+    });
+    if (t.text) lines.push(time + t.text);
+  });
   /* 全部の行に時間が書いてあるときだけ、その時間を使う */
   const times = lines.map(l => l.match(TIME_MARK));
   const timed = lines.length > 0 && times.every(m => m && Number(m[2]) > Number(m[1]));
@@ -519,15 +578,21 @@ function parseScript(text) {
   let who = "";      /* 直前までに出てきた人。「風が吹く」の行をはさんでも覚えておく */
   lines.forEach((line, i) => {
     const r = takeTalk(line) || takeSaid(line);
+    left.push(...r.left); never.push(...r.never);
+    delete r.left; delete r.never;
     /* 「女の子が坂を下りる」の次の行が「「行こう」と言う」なら、言うのは女の子。
        だれの口か書かないと、画面にいるほかの人が話すことがある */
     if (r.said.length && who && r.text && !/[^、。](?:が|は)/.test(r.text)) {
       r.text = who + "が" + r.text;
       r.said.forEach(d => { if (!d.speaker) d.speaker = who; });
     }
-    who = personOf(r.text) || who;
+    const talker = r.said.map(d => d.speaker).filter(n => n && !/^(?:ナレ|語り)/.test(n) && !VOICE_THING.test(n)).pop() || "";
+    who = talker || personOf(r.text) || who;
     if (timed && r.text) r.sec = Number(times[i][2]) - Number(times[i][1]);
-    if (r.text) out.push(r);
+    if (stillAt.indexOf(i) !== -1) r.still = true;
+    if (r.text) { r.said.unshift(...wait); wait = []; out.push(r); }
+    /* 語りから始まる台本は、次のカットに重ねる（だれも口を開かない） */
+    else if (!out.length && r.said.length && r.said.every(d => /^(?:ナレ|語り)/.test(d.speaker))) wait.push(...r.said);
     else if (r.said.length && out.length) {
       const prev = out[out.length - 1];
       r.said.forEach(d => { if (!d.speaker) d.speaker = personOf(prev.text) || who; });
@@ -535,6 +600,30 @@ function parseScript(text) {
     }
     else if (r.said.length) out.push({ text: "口を開いて話しはじめる", said: r.said });
   });
+  if (wait.length) out.push({ text: "口を開いて話しはじめる", said: wait });
+  if (stillLast && out.length) out[out.length - 1].still = true;
+  return { rows: out, still: still, notes: notes, left: left, never: never };
+}
+function parseScript(text) { return readScript(text).rows; }
+
+/* 断りの言葉・入れなかったかぎかっこを、どう扱ったかの説明（画面の読み取りに出す） */
+function scriptNotes(read) {
+  const of = k => read.notes.filter(n => n.kind === k).map(n => "「" + n.text + "」").join("");
+  const out = [], add = (k, t) => { const v = of(k); if (v) out.push(v + t); };
+  add("still", read.still ? "と読んだので、カメラは全部のカットを固定にしました。" : "と読んだので、そのカットのカメラを固定にしました。");
+  add("stillLast", "と読んだので、最後のカットのカメラを固定にしました。");
+  add("oneTake", "は、カットに数えず、「ひと続きの映像」として固定の欄に入れました。");
+  add("subs", "は、カットに数えず、音の欄の「字幕なし」で伝えます。");
+  add("bgm", "は、カットに数えず、音の欄の「BGMなし」で伝えます。");
+  add("talk", "は、カットに数えていません。せりふは「かぎかっこ」で書いたものだけが入ります。");
+  add("nobody", "は、カットに数えていません。" + (read.nobody ? "「画面に映るのは、書いたものだけ」と言いかえて入れ、人の顔の固定も外しました。" : "台本に人が出てくるので、そのままにしてあります。"));
+  add("steady", "は、カットに数えず、「なめらかで安定した映像」として入れてあります。");
+  add("other", "は、カットにも文にも入れていません。「〜しない」が効くと公式に書かれているのは字幕と音だけなので、代わりに見せたいものを書いてください（「血は出さない」なら「火花だけが散る」のように）。");
+  const q = list => list.filter((t, i) => list.indexOf(t) === i).map(t => "「" + t + "」").join("");
+  if (read.never.length) out.push(q(read.never) + "は、口に出さなかった言葉と読んだので、せりふに入れていません。");
+  const signs = read.left.filter(x => x.sign).map(x => x.text), odd = read.left.filter(x => !x.sign).map(x => x.text);
+  if (signs.length) out.push(q(signs) + "は、看板や題名などの言葉と読んだので、せりふには入れていません（文には残しています）。");
+  if (odd.length) out.push(q(odd) + "は、せりふとして入れていません（文には残しています）。話す言葉なら、「少女「行こう」」のように、すぐ前に話す人を書いてください。");
   return out;
 }
 
@@ -610,7 +699,7 @@ function sceneLight(text) {
 /* かんたんモードの入力を、こだわりモードと同じ内部データへ書き出す。
    source が simple のときだけ呼ぶこと（AI・手作業の内容を上書きしないため）。
    戻り値：{ lines, beats } */
-const HAS_PERSON = /人|子(?!猫|犬|鹿|馬)|女|男|少年|彼|僕|私|俺|さん|くん|ちゃん|君|先生|生徒|友だち|友達|父|母|兄|弟|姉|妹|キャラ|主役|ロボット|妖精|エルフ|魔女|幽霊|おばけ|口を|顔|目を|笑|歩|座|見つめ|手を|猫|犬|\b(?:he|she|girl|boy|man|woman|they)\b/i;
+const HAS_PERSON = /人|忍者|剣士|騎士|戦士|武士|侍|兵士|敵(?!地)|王(?!冠|国|道)|姫|娘|息子|店主|店員|飼い主|選手|歌手|騎手|運転手|医者|ライダー|ダンサー|ヒーロー|ヒロイン|探偵|刑事|魔法使い|子(?!猫|犬|鹿|馬)|女|男|少年|彼|僕|私|俺|さん|くん|ちゃん|君|先生|生徒|友だち|友達|父|母|兄|弟|姉|妹|キャラ|主役|ロボット|妖精|エルフ|魔女|幽霊|おばけ|口を|顔|目を|笑|歩|座|見つめ|手を|猫|犬|\b(?:he|she|girl|boy|man|woman|they)\b/i;
 function applySimple(s) {
   const sp = s.simple;
   const p = SIMPLE_PURPOSES.find(x => x.id === sp.purpose) || SIMPLE_PURPOSES[0];
@@ -623,7 +712,7 @@ function applySimple(s) {
   s.meta.aspect = sp.aspect || p.aspect;
 
   /* せりふの中の「夜」や「朝」は、画面の時間ではないので、光を決めるときは見ない */
-  const parsed = parseScript(sp.script);
+  const read = readScript(sp.script), parsed = read.rows;
   const scene = sceneLight(parsed.map(x => x.text).join("\n") + "\n" + sp.place);
   s.look.lighting = scene ? scene.lighting : p.lighting.slice();
   s.look.textures = texturesFor(p.id, s.meta.style, p.textures);
@@ -644,11 +733,20 @@ function applySimple(s) {
   s.frames = Object.assign(blankState().frames);
 
   /* 人（や動物）が1人も出てこない台本。「同じ顔のまま」と書くと、いない人を出してしまうことがある */
-  const nobody = sp.subjectKind !== "person" && sp.subjectKind !== "chara" && !HAS_PERSON.test(parsed.map(x => x.text).join(" ") + " " + sp.subjectName);
+  const talks = parsed.some(x => x.said.some(d => d.speaker && !/^(?:ナレ|語り)/.test(d.speaker) && !VOICE_THING.test(d.speaker)));
+  const empty = !talks && !HAS_PERSON.test(parsed.map(x => x.text).join(" ") + " " + sp.subjectName);
+  /* 「人は出さない」と書いてあれば、選んだ主役の種類より台本を優先する */
+  read.nobody = empty && read.notes.some(n => n.kind === "nobody");
+  const nobody = empty && (read.nobody || (sp.subjectKind !== "person" && sp.subjectKind !== "chara"));
   const noFace = nobody && parsed.length > 0 && !s.refs.some(r => !r.unused && r.role === "face");
   const fixes = FIX_TARGETS.filter(f => sp.fixes.indexOf(f.v) !== -1 && !(noFace && (f.v === "face" || f.v === "wardrobe")));
   /* 途中で時間が変わる台本に「色味と明るさを変えない」を付けると、書いたことと反対の指示になる */
   s.guards.locks = fixes.filter(f => !(scene && scene.change && f.v === "tone")).map(f => f.lock);
+  if (read.nobody) s.guards.locks.push("画面に映るのは、上に書いたものだけ");
+  const oneTake = read.notes.some(n => n.kind === "oneTake");
+  if (oneTake) s.guards.locks.push("最初から最後まで、ひと続きの映像");
+  if (read.notes.some(n => n.kind === "subs")) s.audio.noSubs = true;
+  if (read.notes.some(n => n.kind === "bgm")) s.audio.noBgm = true;
   let avoid = p.avoid.filter(a => !(noFace && (/identity|faces/.test(a) || (/limbs|fingers/.test(a) && !/手|指|腕/.test(sp.script)))));
   fixes.forEach(f => f.avoid.forEach(a => { if (avoid.indexOf(a) === -1) avoid.push(a); }));
   /* 多いほど1つずつの効きが弱くなるので5個まで。選んだ「固定」に効くものを先に残す */
@@ -656,7 +754,7 @@ function applySimple(s) {
     const need = fixes.reduce((all, f) => all.concat(f.avoid), []);
     avoid = avoid.filter(a => need.indexOf(a) !== -1).concat(avoid.filter(a => need.indexOf(a) === -1)).slice(0, 5);
   }
-  s.guards.avoid = avoid;
+  s.guards.avoid = oneTake ? avoid.filter(a => a !== "sudden cuts") : avoid;
 
   /* 台本 → カット */
   const groups = groupInto(parsed, maxBeatsFor(dur));
@@ -674,7 +772,7 @@ function applySimple(s) {
       return who && x.text.indexOf(who + "が") === 0 && who === personOf(g[j - 1].text) ? x.text.slice(who.length + 1) : x.text;
     }).filter(Boolean).join("、");
     /* 台本に「カメラが寄る」のように書いてあれば、そちらを使う（動きが2つにならないように） */
-    b.move = cameraMoves(b.event, "").moves.length ? "" : cams[i % cams.length] || "";
+    b.move = cameraMoves(b.event, "").moves.length ? "" : read.still || g.some(x => x.still) ? "locked-off" : cams[i % cams.length] || "";
     return b;
   });
   if (!s.beats.length) s.beats = [newBeat(dur)];
@@ -683,8 +781,10 @@ function applySimple(s) {
   if (s.look.pace === "slow" && /振り下ろ|斬|戦[うっい]|闘|ぶつか|跳[ぶんび]|走り(?!去)|駆け|疾走|踊|爆発|猛スピード|全速力|スポーツカー|レース(?!の)|カーチェイス|殴|蹴|追いかけ/.test(sp.script)) s.look.pace = "brisk";
   if (parsed.length > 1 && /(?:海|空|街|町|景色|草原|野原|花畑|世界|夜景|山|大地|砂漠|雲|一面|画面)[^。]{0,12}広がる|見渡|遠ざか|引きで|全景|小さくなって/.test(parsed[parsed.length - 1].text)) {
     s.look.endSize = "wide shot";
-    if (!sp.flow && s.beats[s.beats.length - 1].move) s.beats[s.beats.length - 1].move = "dolly out";
+    if (!sp.flow && s.beats[s.beats.length - 1].move && !read.still && !parsed[parsed.length - 1].still) s.beats[s.beats.length - 1].move = "dolly out";
   }
+  /* 固定カメラなのに「ロングからクローズへ」と書くと、寄る動きを頼むことになる */
+  if (read.still && s.beats.every(b => b.move === "locked-off")) s.look.endSize = s.look.startSize;
   s.meta.summary = simpleSummary(sp, parsed);
 
   /* せりふ */
@@ -711,7 +811,7 @@ function applySimple(s) {
   });
   s.audio.dialogues = dialogues;
 
-  return { purpose: p, lines: parsed.length, beats: groups.length, ownTimes: own ? own.reduce((a, b) => a + b, 0) : 0, fromScene: !!scene, timeChange: scene ? scene.change : "", noFace: noFace && sp.fixes.some(f => f === "face" || f === "wardrobe") };
+  return { purpose: p, lines: parsed.length, beats: groups.length, ownTimes: own ? own.reduce((a, b) => a + b, 0) : 0, fromScene: !!scene, timeChange: scene ? scene.change : "", notes: scriptNotes(read), noFace: noFace && sp.fixes.some(f => f === "face" || f === "wardrobe") };
 }
 
 /* ============================================================
