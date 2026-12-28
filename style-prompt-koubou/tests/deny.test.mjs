@@ -138,3 +138,10 @@ test('小さな読み違い：夜の高速・男性の弾き語り・テンポ�
   for (const n of ['藤井 風', '宇多田 ヒカル', '椎名 林檎']) for (const s of ['みたいな曲', 'っぽいR&B', 'のような歌']) assert.ok(wish(n + s).p.unused.some(u => u.name && u.word === n), `${n}${s} → ${shown(wish(n + s))}`)
   assert.equal(wish('雨の 夜みたいな曲').p.unused.filter(u => u.name).length, 0)
 })
+test('「〜なくていい」「高い声は苦手」「爆発しないで、ずっと淡々と」を、取りこぼさない', () => {
+  const a = wish('ギターは歪んでなくていい、アルペジオで'); assert.match(a.tags, /arpeggios, clean electric guitar/); assert.doesNotMatch(a.tags, /overdriven|distort/)
+  const b = wish('女の子の高い声は苦手、落ち着いた低めで'); assert.match(b.ex.text, /high-pitched vocals/); assert.doesNotMatch(b.tags, /high-pitched/)
+  for (const t of ['女の子の高い声は苦手、落ち着いた低めで', '高い声じゃなくて、低めで', '高い声より低めが好き']) assert.match(wish(t).tags, /deep low-register vocals/, t)
+  assert.doesNotMatch(wish('甲高い声はいや。ドラムは低めで').tags, /vocals/)
+  const c = wish('サビで爆発しないで、ずっと淡々と'); assert.match(c.tags, /steady/i); assert.doesNotMatch(all(c), /explosive/)
+})

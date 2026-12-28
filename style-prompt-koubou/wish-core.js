@@ -306,11 +306,13 @@
       const alone = /ボーカル|ヴォーカル|声|デュエット|ツイン|コーラス|歌/.test(low) && new RegExp(`(${G})()(は|が|も)([^。、\\n]{0,8})$`).exec(before), solo = alone && okG(alone.index) && [alone[0], alone[1], alone[3], alone[4]]; if (solo) solo.index = alone.index;
       const BACK = new RegExp(`((?:${G})(?:の)?)?(?:${VO}|キー|音程)(は|が|も|を|の|で|、|\\s)+((?:(?!${VO})[^。\\n]){0,8})$`), back = solo || BACK.exec(before), close = back && (/^(?:もう)?(?:少し|ちょっと|やや|とても|すごく|かなり|もっと|全体的に)?$/.test(back[3]) || new RegExp(`^(?:${TONE_ANY})(?:て|で|、)*$`).test(back[3]));
       const self = !okAhead && inner.kind && new RegExp(VO).test(low.slice(b, b0)); // 「高い声は苦手」
-      if (!okAhead && !self && !(close && !other)) return;
-      const end = okAhead ? b0 + ahead[0].length : b, start = okAhead || self ? a : back.index, zone = low.slice(okAhead || self ? Math.max(0, a - 8) : start, end), who = new RegExp(G, "g");
+      // 「高い声は苦手、落ち着いた低めで」。断った声のすぐあとの高さは、代わりにほしい声
+      const swap = !okAhead && !self && !other && new RegExp(`(?:${VO})(?:は|が|も)?(?:苦手|嫌(?!い?じゃ)|いや|きらい|じゃな|ではな|より|やめ|なし|いらな)[^。\\n、]{0,6}、?[^。、\\n]{0,6}$`).test(before) && !nouns.some(n2 => n2.k !== "voice" && n2.b <= a && a - n2.b <= 6);
+      if (!okAhead && !self && !swap && !(close && !other)) return;
+      const end = okAhead ? b0 + ahead[0].length : b, start = okAhead || self || swap ? a : back.index, zone = swap ? "" : low.slice(okAhead || self ? Math.max(0, a - 8) : start, end), who = new RegExp(G, "g");
       let g = "", x; while ((x = who.exec(zone))) g = singerOf(x[0]);
       // 「男性ボーカルが低め、女性ボーカルが高め」。すぐ前に「男性ボーカルが」とあれば、うしろの「女性」には付けない
-      const mine = !self && close && back[1] && /^[はがも]/.test(back[2]); if (mine) g = singerOf(back[1]);
+      const mine = !self && !swap && close && back[1] && /^[はがも]/.test(back[2]); if (mine) g = singerOf(back[1]);
       const no = inner.kind ? inner : S.negation(low, a, okAhead ? Math.max(end, end + (/^の?(?:${VO})/.exec(low.slice(end)) || [""])[0].length) : b);
       const from = okAhead && !mine ? a : start, till = okAhead && !mine && !inner.kind ? end : b;
       toneHits.push({ start: from, end: till, a, b, word: src.slice(from, till), v: t.v, g, no, who: mine && back === solo ? [back.index, back.index + back[1].length] : null });
