@@ -1,7 +1,7 @@
 {
   "name": "MV Storyboard Generator",
   "short_name": "絵コンテ生成",
-  "description": "音楽から、物語の絵コンテへ。楽曲ファイルをアップロードするだけでMV絵コンテを自動生成。",
+  "description": "音楽から、物語の絵コンテへ。曲のファイルと歌詞を入れると、サビの絵がサビに来るMVの絵コンテができます。曲も歌詞も、端末の外には送りません。",
   "start_url": "./storyboard.html",
   "scope": "./",
   "display": "standalone",
