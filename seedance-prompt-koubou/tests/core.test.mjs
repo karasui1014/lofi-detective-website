@@ -157,3 +157,44 @@ test('夜のライブ会場はネオン。かぎかっこだけの行は、前�
   assert.equal(parse('配達員がお辞儀をする\n「また来ます」')[0].said[0].speaker, '配達員')
   assert.equal(parse('風が吹く\n「寒いね」')[0].said[0].speaker, '')
 })
+
+test('光の読み違いをしない（似た言葉）・途中で時間が変わる台本は決めつけない', () => {
+  const l = (t) => plain(simple(t).look.lighting)[0] || ''
+  for (const [t, v] of [['人のぬくもり', 'natural light'], ['ライブラリで本を探す', 'natural light'], ['炎天下を歩く', 'natural light'], ['夜が明ける海', 'golden hour'],
+    ['夏の夕方の坂道', 'golden hour'], ['夏の夜の神社', 'practical light'], ['夏祭りの花火を見上げる', 'firelight'], ['夜空に花火が上がる', 'moonlight'], ['雨の日のカフェ', 'overcast diffused light'],
+    ['晴れ着の少女', 'natural light'], ['朝顔に水をやる', 'natural light'], ['夜行バスに乗る', 'practical light']]) assert.equal(l(t), v, t)
+  const s = simple('昼の教室で窓の外を見る\n夕焼けの帰り道を歩く\n夜の部屋でギターを弾く')
+  assert.equal(s.look.lighting.length, 0)
+  assert.ok(!s.guards.locks.some((x) => /色味/.test(x)))
+  assert.ok(!/光は|undefined/.test(K.Builder.build(s)))
+  assert.deepEqual(ids(s, 'error'), [])
+})
+
+test('身近な頼み方・ばらばらな書き方でも、空や壊れた文にならない', () => {
+  for (const t of ['結婚式で流す感動的な映像', '運動会で走る子どもたち', '雨の日のカフェ', '「君の名は。」みたいな空', 'ホラーっぽい不気味な廊下', '1. 朝の駅\n2. 電車が来る', '・海\n・山\n・空', '①歩く②走る', 'She walks in the rain.', '　　海　　\n\n\n　山', '「', '」」', '。。。', '少女「おはよう」少年「うん」',
+    '最初は静かで、最後に爆発する']) {
+    const s = simple(t), x = K.Builder.build(s)
+    assert.ok(!/undefined|null|NaN|。。|、、|「」|\{\}/.test(x), t + '\n' + x)
+  }
+})
+
+test('台本のいろいろな書き方：番号・記号・時間・名前つきのせりふ', () => {
+  const texts = (t) => parse(t).map((x) => x.text)
+  assert.deepEqual(texts('1. 朝の駅\n2) 電車が来る\n３．扉が開く'), ['朝の駅', '電車が来る', '扉が開く'])
+  assert.deepEqual(texts('①歩く②走る'), ['歩く', '走る'])
+  assert.deepEqual(texts('・海\n- 山\nカット3：空'), ['海', '山', '空'])
+  assert.deepEqual(texts('10:30の駅\n3.5メートルの波\n2人が歩く\n5月の風'), ['10:30の駅', '3.5メートルの波', '2人が歩く', '5月の風'])
+  assert.deepEqual(parse('少女「おはよう」少年「うん」'), [{ text: '少女と少年が向かい合って話す', said: [{ text: 'おはよう', speaker: '少女' }, { text: 'うん', speaker: '少年' }] }])
+  assert.equal(parse('少女「行こう」')[0].text, '少女が口を開いて話す')
+  const s = simple('0-3秒：海を見る\n3〜11秒 坂を下りる\n11-15秒 笑う')
+  assert.deepEqual(plain(s.beats.map((b) => [b.sec, b.event])), [[3, '海を見る'], [8, '坂を下りる'], [4, '笑う']])
+  assert.equal(K.totalSec(simple('0-5秒 海\n5-10秒 山').beats), 15)
+  assert.equal(simple('0-5秒 海を見る\n山が見える').beats[0].event, '0-5秒 海を見る')   // 一部だけなら勝手に外さない
+})
+
+test('人が出てこない台本の言葉は、画面の外の声にする', () => {
+  const t = K.Builder.build(simple('コーヒーを注ぐ\n湯気が上がる\n「ほっとする時間を。」'))
+  assert.match(t, /an off-screen narrator says: \{ほっとする時間を。\}/)
+  assert.ok(!/No narration|the character/.test(t))
+  assert.match(K.Builder.build(simple('少女が歩く\n「行こう」')), /少女 says[\s\S]*No narration/)
+})

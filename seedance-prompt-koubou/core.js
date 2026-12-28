@@ -388,14 +388,20 @@ function splitScript(text) {
   let buf = "", depth = 0;
   for (const ch of String(text || "")) {
     if (ch === "\n") { out.push(buf); buf = ""; depth = 0; continue; }
+    if (depth === 0 && /[①-⑳]/.test(ch)) { out.push(buf); buf = ""; continue; }
     if (ch === "「" || ch === "『") depth++;
     if (ch === "」" || ch === "』") depth = Math.max(0, depth - 1);
     if (ch === "。" && depth === 0) { out.push(buf); buf = ""; continue; }
     buf += ch;
   }
   out.push(buf);
-  return out.map(l => l.trim()).filter(Boolean);
+  return out.map(l => l.trim().replace(LIST_MARK, "").trim()).filter(Boolean);
 }
+/* 箇条書きの記号や「1.」「カット2：」。そのまま残すと、記号ごとプロンプトに入ってしまう。
+   「10:30の駅」「3.5メートル」のように、後ろが数字なら番号ではない */
+const LIST_MARK = /^(?:[・•●○■◆▶▪*\-－―]+\s*|[0-9０-９]{1,2}\s*[.．)）:：、](?![0-9０-９])\s*|(?:カット|シーン|場面|cut|scene|shot)\s*[0-9０-９]{1,2}\s*(?:[.．)）:：、]\s*|\s+)|(?:カット|シーン|cut|scene|shot)\s*[0-9０-９]{1,2}\s*$)/i;
+/* 「0-5秒：」「3〜8秒 」のように、時間を自分で書いた行 */
+const TIME_MARK = /^([0-9]{1,2})\s*(?:秒|s)?\s*[-~〜～ー–—]\s*([0-9]{1,2})\s*(?:秒目?|s|sec)\s*(?:[:：、]|\s|(?=[^\s0-9]))\s*/i;
 
 const SAID_AFTER = /^と(?:、|$|[^。「」]{0,14}?(?:言|話|叫|つぶや|呟|ささや|囁|答|呼|笑|告げ|尋|聞|声|微笑|ほほえ|泣|返|頼|伝え|問|誘|挨拶|手を振))/;
 
@@ -443,10 +449,29 @@ function personOf(text) {
   return m && PERSON_END.test(m[1]) ? m[1] : "";
 }
 
+/* 「少女「おはよう」少年「うん」」のような、台本の書き方 */
+function takeTalk(line) {
+  const said = [], names = [];
+  const rest = line.replace(/([^\s「」『』、。：:]{1,10})\s*[「『]([^」』]{1,120})[」』]\s*/g, (all, who, t) => {
+    if (!PERSON_END.test(who) && !/^(?:人物|ナレーション|ナレーター)/.test(who)) return all;
+    said.push({ text: t.trim(), speaker: who });
+    if (names.indexOf(who) === -1 && !/^ナレ/.test(who)) names.push(who);
+    return "";
+  });
+  if (!said.length || rest.trim()) return null;
+  return { text: !names.length ? "" : names.length === 1 ? names[0] + "が口を開いて話す" : names.join("と") + "が向かい合って話す", said: said };
+}
+
 function parseScript(text) {
   const out = [];
-  splitScript(text).forEach(line => {
-    const r = takeSaid(line);
+  let lines = splitScript(text);
+  /* 全部の行に時間が書いてあるときだけ、その時間を使う */
+  const times = lines.map(l => l.match(TIME_MARK));
+  const timed = lines.length > 0 && times.every(m => m && Number(m[2]) > Number(m[1]));
+  if (timed) lines = lines.map((l, i) => l.slice(times[i][0].length).trim());
+  lines.forEach((line, i) => {
+    const r = takeTalk(line) || takeSaid(line);
+    if (timed && r.text) r.sec = Number(times[i][2]) - Number(times[i][1]);
     if (r.text) out.push(r);
     else if (r.said.length && out.length) {
       const prev = out[out.length - 1];
@@ -491,32 +516,35 @@ function simpleSummary(sp, parsed) {
    以前は用途だけで決めていたので、夕焼けの海を書いてもMVなら「ネオン」が入っていた。
    書いてあった順に、先に見つかったもの1つだけを使う（朝と夜が両方あるときは最初の場面に合わせる） */
 const SCENE_LIGHTS = [
-  { re: /夕焼け|夕日|夕陽|夕方|夕暮れ|黄昏|たそがれ|日が沈/, lighting: ["golden hour"], colors: ["warm tone"] },
-  { re: /朝焼け|朝日|朝陽|夜明け|早朝|(?:^|[^毎今])朝(?!食|礼|顔)/, lighting: ["soft window light"], outdoor: ["golden hour"], colors: ["pastel"] },
-  { re: /ネオン|繁華街|夜の街|ライブ|ステージ|クラブ/, lighting: ["neon", "rim light"], colors: ["low key"] },
-  { re: /月明かり|月夜|満月|星空|夜空/, lighting: ["moonlight"], colors: ["cool palette"] },
-  { re: /焚き火|たき火|花火|炎/, lighting: ["firelight"], colors: ["warm tone", "low key"] },
-  { re: /夜(?!明)|真夜中|深夜/, night: true, lighting: ["practical light"], colors: ["cool palette", "low key"] },
-  { re: /雨|曇|くもり|霧|雪/, lighting: ["overcast diffused light"], colors: ["cool palette"] },
-  { re: /窓辺|窓際|カフェ|部屋|室内|教室/, lighting: ["soft window light"], colors: ["warm tone"] },
-  { re: /青空|真昼|昼|日差し|晴れ|夏/, lighting: ["natural light"], colors: ["high key"] }
+  { id: "dusk",  time: "夕方", re: /夕焼け|夕日|夕陽|夕方|夕暮れ|黄昏|たそがれ|日が(?:沈|暮)/, lighting: ["golden hour"], colors: ["warm tone"] },
+  { id: "dawn",  time: "朝", re: /朝焼け|朝日|朝陽|夜明け|夜が明け|早朝|朝(?!食|礼|顔|ごはん|ご飯)/, lighting: ["soft window light"], outdoor: ["golden hour"], colors: ["pastel"] },
+  { id: "neon",  detail: true, re: /ネオン(?!テトラ)|繁華街|夜の街|ライブ(?!ラリ|カメラ)|ステージ|ナイトクラブ/, lighting: ["neon", "rim light"], colors: ["low key"] },
+  { id: "moon",  detail: true, time: "夜", re: /月明かり|月夜|満月|星空|夜空/, lighting: ["moonlight"], colors: ["cool palette"] },
+  { id: "fire",  detail: true, re: /焚き火|たき火|花火|炎(?!天|症|上)/, lighting: ["firelight"], colors: ["warm tone", "low key"] },
+  { id: "night", time: "夜", re: /夜(?!明|が明)|真夜中|深夜/, lighting: ["practical light"], colors: ["cool palette", "low key"] },
+  { id: "rain",  re: /雨(?!具)|曇|(?:^|[^ぬ])くもり|霧(?!吹)|雪(?!だるま)/, lighting: ["overcast diffused light"], colors: ["cool palette"] },
+  { id: "room",  re: /窓辺|窓際|カフェ|部屋|室内|教室/, lighting: ["soft window light"], colors: ["warm tone"] },
+  { id: "day",   time: "昼", re: /青空|真昼|昼(?!寝)|日差し|炎天下|晴れ(?!着|やか)/, lighting: ["natural light"], colors: ["high key"] }
 ];
+/* 返すもの：{ lighting, colors, change }。change は「昼→夜」のように途中で時間が変わる台本。
+   そのときは全体の光を1つに決めない（決めると、後ろのカットが書いたとおりの時間にならない） */
 function sceneLight(text) {
-  let best = null, at = Infinity;
-  SCENE_LIGHTS.forEach(r => {
-    const i = String(text || "").search(r.re);
-    if (i !== -1 && i < at) { at = i; best = r; }
-  });
-  if (!best) return null;
-  /* 「夜のライブ会場」のように、夜とだけ読むより詳しい言葉があれば、そちらを使う */
-  if (best.night) best = SCENE_LIGHTS.find(r => /ネオン|月明かり|焚き火/.test(r.re.source) && r.re.test(text)) || best;
-  const outdoor = best.outdoor && !/窓|部屋|室内|カフェ|教室/.test(text);
-  return { lighting: (outdoor ? best.outdoor : best.lighting).slice(), colors: best.colors.slice() };
+  const t = String(text || "");
+  const found = SCENE_LIGHTS.map(r => ({ r: r, at: t.search(r.re) })).filter(x => x.at !== -1).sort((a, b) => a.at - b.at).map(x => x.r);
+  if (!found.length) return null;
+  const times = found.filter(r => r.time).map(r => r.time).filter((x, i, all) => all.indexOf(x) === i);
+  if (times.length > 1) return { lighting: [], colors: [], change: times.join("→") };
+  let best = found[0];
+  /* 「夜のライブ会場」はライブの光。夜とだけ読むより詳しい言葉があれば、そちらを使う */
+  if (best.id === "night") best = found.find(r => r.detail) || best;
+  const inside = /窓|部屋|室内|カフェ|教室/.test(t);
+  return { lighting: (best.outdoor && !inside ? best.outdoor : best.lighting).slice(), colors: best.colors.slice(), change: "" };
 }
 
 /* かんたんモードの入力を、こだわりモードと同じ内部データへ書き出す。
    source が simple のときだけ呼ぶこと（AI・手作業の内容を上書きしないため）。
    戻り値：{ lines, beats } */
+const HAS_PERSON = /人|子(?!猫|犬|鹿|馬)|女|男|少年|彼|僕|私|俺|さん|くん|ちゃん|君|先生|生徒|友だち|友達|父|母|兄|弟|姉|妹|キャラ|主役|口を|顔|目を|笑|歩|座|見つめ|手を|猫|犬|\b(?:he|she|girl|boy|man|woman|they)\b/i;
 function applySimple(s) {
   const sp = s.simple;
   const p = SIMPLE_PURPOSES.find(x => x.id === sp.purpose) || SIMPLE_PURPOSES[0];
@@ -548,7 +576,8 @@ function applySimple(s) {
   s.frames = Object.assign(blankState().frames);
 
   const fixes = FIX_TARGETS.filter(f => sp.fixes.indexOf(f.v) !== -1);
-  s.guards.locks = fixes.map(f => f.lock);
+  /* 途中で時間が変わる台本に「色味と明るさを変えない」を付けると、書いたことと反対の指示になる */
+  s.guards.locks = fixes.filter(f => !(scene && scene.change && f.v === "tone")).map(f => f.lock);
   const avoid = p.avoid.slice();
   fixes.forEach(f => f.avoid.forEach(a => { if (avoid.indexOf(a) === -1) avoid.push(a); }));
   s.guards.avoid = avoid;
@@ -556,7 +585,9 @@ function applySimple(s) {
   /* 台本 → カット */
   const parsed = parseScript(sp.script);
   const groups = groupInto(parsed, maxBeatsFor(dur));
-  const secs = groups.length ? evenBeats(groups.length, dur) : [];
+  /* 台本に時間が書いてあれば、その割合で分ける。無ければ均等に */
+  const own = groups.length > 0 && parsed.every(x => x.sec > 0) ? groups.map(g => g.reduce((a, x) => a + x.sec, 0)) : null;
+  const secs = !groups.length ? [] : own ? fitSeconds(own, dur) : evenBeats(groups.length, dur);
   const flow = FLOW_PATTERNS.find(f => f.v === sp.flow);
   const cams = (flow && flow.cameras.length) ? flow.cameras : p.cameras;
 
@@ -577,13 +608,15 @@ function applySimple(s) {
 
   /* せりふ */
   const dialogues = [];
+  /* 人が1人も出てこない台本の「言葉」は、画面の外の声（商品紹介のひとことなど）として扱う */
+  const nobody = sp.subjectKind !== "person" && sp.subjectKind !== "character" && !HAS_PERSON.test(parsed.map(x => x.text).join(" "));
   let cursor = 0;
   groups.forEach((g, i) => {
     let at = cursor + (secs[i] > 2 ? 1 : 0);
     const end = cursor + secs[i];
     g.forEach(x => x.said.forEach(d => {
       dialogues.push({
-        id: nid(), speaker: d.speaker || sp.subjectName.trim(), lang: "Japanese", manner: "",
+        id: nid(), speaker: d.speaker || sp.subjectName.trim() || (nobody ? "ナレーション" : ""), lang: "Japanese", manner: "",
         at: Math.min(end - 1, at), text: d.text
       });
       at += 2;
@@ -592,7 +625,7 @@ function applySimple(s) {
   });
   s.audio.dialogues = dialogues;
 
-  return { purpose: p, lines: parsed.length, beats: groups.length, fromScene: !!scene };
+  return { purpose: p, lines: parsed.length, beats: groups.length, ownTimes: own ? own.reduce((a, b) => a + b, 0) : 0, fromScene: !!scene, timeChange: scene ? scene.change : "" };
 }
 
 /* ============================================================

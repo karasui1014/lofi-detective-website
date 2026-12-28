@@ -249,7 +249,7 @@ body {
   flex: 1 1 150px;
 }
 .pick__name { font-size: 13px; font-weight: 700; }
-.pick__desc { font-size: 10.5px; opacity: .75; line-height: 1.5; }
+.pick__desc { font-size: 10.5px; opacity: .92; line-height: 1.5; }
 
 .hint.mb { margin-bottom: 7px; }
 
@@ -674,7 +674,7 @@ button {
   background: transparent;
   border: 1px solid var(--line);
   border-radius: 4px;
-  color: var(--text-dim);
+  color: var(--text-soft);
   font-size: 11.5px;
   padding: 2px 9px;
 }
@@ -998,7 +998,7 @@ button {
 }
 .pill.err { background: var(--red); color: #1b0e0d; }
 .pill.warn { background: var(--yellow); color: #1e1705; }
-.pill.off { background: var(--line); color: var(--text-dim); font-weight: 400; }
+.pill.off { background: var(--line); color: #b6becd; font-weight: 400; }
 .verify-clean {
   margin: 0;
   font-size: 12.5px;

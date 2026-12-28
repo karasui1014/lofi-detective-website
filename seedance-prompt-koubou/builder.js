@@ -230,10 +230,12 @@ const Builder = (function () {
     });
   }
 
+  /* 画面の外の声。口を動かす人がいないことを、はっきり伝える */
+  const offScreen = d => /^(?:ナレーション|ナレーター|語り|語り手|声だけ|narrat)/i.test(String(d.speaker || "").trim());
   function dialogueRow(d, sym, outLang) {
     const lg = d.lang || "Japanese";
     const text = d.text.trim();
-    const who = (d.speaker || "").trim();
+    const who = offScreen(d) ? (sym && outLang !== "ja" ? "an off-screen narrator" : "画面の外の語り手") : (d.speaker || "").trim();
     const has = d.at !== "" && d.at !== null && d.at !== undefined;
     if (!sym) {
       const mn = d.manner ? term(d.manner, DIALOG_MANNERS, "ja") : "";
@@ -261,7 +263,7 @@ const Builder = (function () {
                           : "No BGM; generate only environmental sounds and action sounds.");
       ja.push("BGMなし。入れる音は" + (hasDialogue ? "せりふと" : "") + "環境音と動作の音だけ。");
     }
-    if (A.noNarration) { en.push("No narration."); ja.push("ナレーションなし。"); }
+    if (A.noNarration && !A.dialogues.some(d => (d.text || "").trim() && offScreen(d))) { en.push("No narration."); ja.push("ナレーションなし。"); }
     if (A.noSubs) {
       en.push(caps ? "No subtitles except the text specified above." : "No subtitles.");
       ja.push(caps ? "上に書いた文字のほかに字幕を出さない。" : "字幕なし。");

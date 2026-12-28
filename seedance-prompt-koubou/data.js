@@ -540,8 +540,6 @@ const SPECIALTY_KINDS = [
     carryHint: "カメラ位置・画角・構図", discardDefault: "白模型の質感・色・素材" }
 ];
 
-const STORYBOARD_MAX_PANELS = 15;   // SKILL.md「15コマ以内を推奨」
-
 /* ストーリーボードのコマ数は「1行＝1コマ」で数える。app.js（画面）・
    builder.js（出力）・validator.js（検証）の3箇所から呼ぶ共有関数。
    専用の数値入力を別に持たず、常にここから数え直すことでズレを防ぐ。 */

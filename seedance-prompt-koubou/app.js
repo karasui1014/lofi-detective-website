@@ -436,8 +436,11 @@ function renderSimpleReadout() {
   const parts = [simpleInfo.beats + "カット"];
   if (d) parts.push("せりふ " + d + "つ（" + state.audio.dialogues.map(x => (x.speaker ? x.speaker + "：" : "") + "「" + x.text + "」").join("、") + "）");
   let msg = "読み取った内容：" + parts.join("・");
-  msg += "\n光は「" + state.look.lighting.map(v => Builder.term(v, LIGHTING, "ja")).join("・") + "」、色は「" + state.look.colors.map(v => Builder.term(v, COLORS, "ja")).join("・") + "」" +
+  if (simpleInfo.timeChange) msg += "\n途中で時間が変わる（" + simpleInfo.timeChange + "）ので、全体の光は決めず、各カットに書いた時間に任せました。色味の固定も外してあります。";
+  else msg += "\n光は「" + state.look.lighting.map(v => Builder.term(v, LIGHTING, "ja")).join("・") + "」、色は「" + state.look.colors.map(v => Builder.term(v, COLORS, "ja")).join("・") + "」" +
     (simpleInfo.fromScene ? "（書いてある時間や場所に合わせました）" : "（用途に合わせた標準です。「夕方」「雨」などと書くと変わります）") + "。";
+  if (simpleInfo.ownTimes) msg += "\n書いてある秒数で分けました。" + (simpleInfo.ownTimes !== Number(state.meta.duration)
+    ? "合計が " + simpleInfo.ownTimes + "秒だったので、上の長さ " + state.meta.duration + "秒に合わせて割り直しています。" : "");
   if (simpleInfo.lines > simpleInfo.beats) {
     msg += "\n" + simpleInfo.lines + "行あるので、" + simpleInfo.beats + "カットにまとめました。1カットに動きを詰めると崩れやすいので、長さを伸ばすか、2本に分けるのもおすすめです。";
   }
