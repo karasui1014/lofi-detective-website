@@ -3146,7 +3146,7 @@ async function alignLyricsToAudio(){
     refreshAfterTimes(); reportTimes('auto','');
   }catch(e){
     if(e.message===UNREADABLE) showResult('bad','この音源の音を読み取れませんでした','AIに聴かせる形に直せませんでした。mp3・wav・m4a に変換したファイルを選び直してください。とても長い音源では、メモリーが足りないこともあります。時刻は変えていません。',[['音源を選び直す',()=>showStep(1),true],['自分で押して合わせる',openPanel('manPanel')]]);
-    else if(e.message!==CANCEL){ console.error(e); const net=/fetch|network|import|load|NetworkError/i.test(e.message); showResult('bad',net?'AIの部品を受け取れませんでした':'時刻合わせが途中で止まりました',net?'インターネットのつながりを確かめて、もう一度押してください。会社や学校のネットワークでは止められていることがあります。':'もう一度押してみてください。続くときは「AIの精度を選ぶ」で「軽い」にすると、メモリーの少ない端末でも動くことがあります（時刻が付かない曲もあります）。',[['もう一度やってみる',alignLyricsToAudio,true],['自分で押して合わせる',openPanel('manPanel')]]); }
+    else if(e.message!==CANCEL){ console.error(e); const net=/fetch|network|import|load|NetworkError/i.test(e.message); showResult('bad',net?'AIの部品を受け取れませんでした':'時刻合わせが途中で止まりました',net?'インターネットのつながりを確かめて、もう一度押してください。部品の配布元が混み合っていると、少し待てば進むことがあります。会社や学校のネットワークでは止められていることがあります。':'もう一度押してみてください。続くときは「AIの精度を選ぶ」で「軽い」にすると、メモリーの少ない端末でも動くことがあります（時刻が付かない曲もあります）。',[['もう一度やってみる',alignLyricsToAudio,true],['自分で押して合わせる',openPanel('manPanel')]]); }
   }
   finally{
     clearInterval(tick); transRunning=false; updateExportBtns(); alignProgress(false); $('alignWarn').style.display='none';
