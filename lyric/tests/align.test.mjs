@@ -30,3 +30,16 @@ for (const s of songs) {
   })
 }
 test('ずれの表', () => { if (process.env.LYRIC_TABLE) console.table(table); assert.ok(songs.length >= 10) })
+
+/* ── 同じサビが何度も出る曲・同じ音のくり返し（見直しで見つかった点） ── */
+const W = (t, at, step = 0.2) => [...t].map((c, i) => ({ text: c, timestamp: [at + i * step, at + (i + 1) * step] }))
+test('1行の途中で聞き取りが20秒先へ飛んでも、その行を次のサビに置かない', () => {
+  const L = ['夜を駆けて', 'まだ間に合うと信じて', '息が切れても', '', '夜を駆けて', 'まだ間に合うと信じて', '息が切れても']
+  const r = T.alignLines(L, [...W('夜を駆けて', 10), ...W('まだ間に', 13), ...W('合うと信じて', 34), ...W('息が切れても', 36.5)], { duration: 45, wordLevel: true })
+  assert.ok(!(r.lines[1].conf === 'ok' && r.lines[1].tEnd > 20), '1回目の行が、次のサビまでまたがない'); assert.ok(!(r.lines[2].conf === 'ok' && r.lines[2].t > 30), '1回目の3行目を、次のサビの時刻で「確か」としない')
+})
+test('同じ「ラララ」の行が続く所は、声の出だしに順に置き、「確か」とは言わない', async () => {
+  const s = songs.find(x => /ラララ/.test(x.about)); const env = Float32Array.from(Buffer.from(s.env, 'base64'), v => v / 5), lines = s.lyrics.split('\n')
+  const r = await T.autoAlign(lines, { duration: s.dur, env, onsets: s.onsets.map(o => ({ t: o[0], s: o[1] })), lead: 0, listen: async (...a) => ({ chunks: (a[3] ? s.heard[a.join('|')] || [] : s.first).map(c => ({ text: c[0], timestamp: [c[1], c[2]] })), wordLevel: true }) })
+  lines.forEach((t, i) => { if (!/^ラララ/.test(t)) return; assert.equal(r.lines[i].conf, 'check'); assert.match(r.lines[i].why, /くり返し/); assert.ok(Math.abs(r.lines[i].t - s.truth[i][1]) < 0.3) })
+})

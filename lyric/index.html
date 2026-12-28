@@ -2175,7 +2175,7 @@ function reportTimes(from, note, quiet){
   const none=all-ok-chk; if(none) note+=`（時刻のない行が ${none}行あります）`;
   if(!chk&&!none) showResult('good',`${all}行すべてに時刻が付きました`, note+(from==='auto'?'':' ')+'▶で通して再生し、気になる行だけ直してください。',[['再生して確かめる',()=>{ audio.currentTime=0; if(audio.src&&audio.paused) togglePlay(); },true],undo]);
   else if(ok>=all*0.3) showResult(ok>=all*0.7?'good':'partial',`${all}行のうち、${ok}行は合っていそうです。${chk?`${chk}行は確認してください`:'時刻のない行が残っています'}`,note+'「要確認」の行には、前後から推定した時刻などが入っています。',[look,['一覧で見る',openPanel('timesPanel')],undo]);
-  else { const b=from==='auto'?betterAct():[]; showResult('bad',`うまく合いませんでした（合っていそうな行は ${all}行中 ${ok}行）`,(b.length?'AIの精度が「軽い」になっています。「ていねい」（約244MB）で合うことがあります。ほかに、':'')+'歌の声が伴奏にうもれている、歌詞と実際の歌がちがう、などが考えられます。歌の言葉の選択を確かめるか、下の「自分で押して合わせる」を使うと確実です。',[...b,['自分で押して合わせる',openPanel('manPanel'),!b.length],['要確認の行を順に聴く',()=>goNextCheck(-1)],undo]); }
+  else { const b=from==='auto'?betterAct():[]; showResult('bad',`うまく合いませんでした（合っていそうな行は ${all}行中 ${ok}行）`,(b.length?'AIの精度が「軽い」になっています。「ていねい」（約244MB）で合うことがあります。ほかに、':'')+'歌の声が伴奏にうもれている、歌詞と実際の歌がちがう、などが考えられます。歌の言葉の選択を確かめるか、下の「自分で押して合わせる」で付けてください。',[...b,['自分で押して合わせる',openPanel('manPanel'),!b.length],['要確認の行を順に聴く',()=>goNextCheck(-1)],undo]); }
   resultFrom=from; resultNote=base; resultQuiet=false;
 }
 function refreshActiveRow(){
@@ -2221,7 +2221,7 @@ function manUpdate(){
 
 function manTap(){
   if(!lyrics.some(l=>l.text.trim())){ toast('先に歌詞を入力してください'); return; }
-  if(!audioFile){ toast('先に楽曲を読み込んでください'); return; }
+  if(!audioFile){ toast('先に音源を入れてください'); return; }
   const idx=manNextLine(); if(idx<0){ toast('最後の行まで終わりました'); return; }
   if(audio.paused){ toast('▶で再生しながら押してください'); return; }
   if(manCursor===0) pushUndo('自分で押す');
@@ -2301,7 +2301,7 @@ function setFirstLineByTap(){
   if(!lyrics.length || !lyrics.some(l=>l.text.trim())){ toast('先に歌詞を入力してください'); return; }
   if(!lyrics.some(isTimed)){ toast('先に「自動で時刻を付ける」を押してください'); return; }
   const cur=nextTapLine();
-  if(cur<0){ resetTapSeq(); toast('全行ぶんタップ済みです。やり直す時は ↺ を押してください'); return; }
+  if(cur<0){ resetTapSeq(); toast('全行ぶんタップ済みです。やり直すときは ↺ を押してください'); return; }
   if(audio.paused){ toast('▶で再生しながら押してください'); return; }
   if(firstTapCursor===0) pushUndo('出だし合わせ');
   let t=Math.max(0,(audio.currentTime||0)-(state.offset||0)-0.18);   // タップの反応遅れを少し補正
@@ -3137,7 +3137,7 @@ async function alignLyricsToAudio(){
       onRetry:(n,w,all)=>say(`聞き取れなかった所を、もう一度聴いています…（${n}か所目）`,Math.min(96,68+n/Math.max(n,all)*28)) });
     if(run!==alignRun||file!==audioFile) throw new Error(CANCEL);
     const cur=lyrics.map(l=>l.raw), map=LT.matchLines(had,cur);   // 待っているあいだに歌詞を直していても、同じ行に付ける
-    if(r.heard<Math.max(1,words*0.12)&&!keep){ const b=betterAct(); showResult('bad','歌を聞き取れませんでした',`時刻は変えていません。${b.length?'AIの精度が「軽い」になっています。「ていねい」（約244MB）なら聞き取れることがあります。それでもだめなら、':''}歌の入っていない音源（カラオケ）ではないか、歌の言葉の選択が合っているかを確かめてください。「自分で押して合わせる」なら確実に付けられます。`,[...b,['自分で押して合わせる',openPanel('manPanel'),!b.length]]); return; }
+    if(r.heard<Math.max(1,words*0.12)&&!keep){ const b=betterAct(); showResult('bad','歌を聞き取れませんでした',`時刻は変えていません。${b.length?'AIの精度が「軽い」になっています。「ていねい」（約244MB）なら聞き取れることがあります。それでもだめなら、':''}歌の入っていない音源（カラオケ）ではないか、歌の言葉の選択が合っているかを確かめてください。「自分で押して合わせる」なら、AIを使わずに付けられます。`,[...b,['自分で押して合わせる',openPanel('manPanel'),!b.length]]); return; }
     pushUndo('自動の時刻合わせ');
     lyrics.forEach((l,j)=>{ const q=map[j]>=0?r.lines[map[j]]:null; if(!q||!l.text.trim()||q.locked) return; const same=l.text===texts[map[j]]; Object.assign(l,{ t:q.t, tEnd:q.tEnd, conf:q.conf, why:q.why, src:'auto', endSure:q.conf==='ok', cueEnd:false, odd:false, ct:same?q.ct:null }); });
     fillSymbols();
