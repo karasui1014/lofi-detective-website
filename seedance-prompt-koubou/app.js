@@ -61,7 +61,6 @@ const TAB_ID = "t" + Date.now().toString(36) + Math.random().toString(36).slice(
 let state = blankState();
 let lang = "mix";
 let st = null;            /* 保存（store.js） */
-let redoState = null;     /* 「戻す」の直前の内容 */
 let issues = [];
 let simpleInfo = null;
 let view = "text";        /* できたプロンプトの見せ方："text"（貼る文）| "ja"（日本語の説明） */
@@ -154,13 +153,23 @@ function saveNow() {
     notice("別のタブでも、この工房を開いていたようです。そちらの内容は控えに残しました。上の「戻す」で開けます。");
     renderUndo();
   }
+  if (!r.same) $("undo-note").hidden = $("btn-undo").hidden || r.kept;
   return r.ok;
+}
+/* 「戻せます」と言う前に、本当に控えが端末に入ったかを見る。
+   入っていなければ、戻せるのは画面を閉じるまで（saveNow のあとに呼ぶ） */
+function undoHint(what) {
+  return st.kept() ? "「戻す」で" + what + "戻せます"
+    : "戻せるのは、この画面を閉じるまでです。残したいときは「戻す」を押して、「ファイルに控える」で書き出してください";
+}
+/* まだ何も書いていない（控えるものが無い） */
+function isBlankWork() {
+  return isUntouched(state) && !state.simple.script.trim() && !state.ai.idea.trim() && !state.check.text.trim();
 }
 /* まるごと入れ替わる操作・消す操作の前に呼ぶ */
 function remember(label) {
-  if (isUntouched(state) && !state.simple.script.trim() && !state.ai.idea.trim() && !state.check.text.trim()) return;
+  if (isBlankWork()) return;
   st.remember(state, label);
-  redoState = null;
   renderUndo();
 }
 function renderUndo() {
@@ -168,10 +177,11 @@ function renderUndo() {
   const last = list[list.length - 1];
   $("btn-undo").hidden = !last;
   if (last) {
-    $("btn-undo").textContent = "↩ " + last.label + "に戻す";
+    $("btn-undo").textContent = "↩ " + last.label + (last.project !== undefined ? "を戻す" : "に戻す");
     $("btn-undo").title = new Date(last.at).toLocaleString("ja-JP");
   }
-  $("btn-redo").hidden = !redoState;
+  $("btn-redo").hidden = !st.redos().length;
+  $("undo-note").hidden = !last || st.kept();
 }
 function replaceState(next) {
   state = next;
@@ -1375,7 +1385,8 @@ function bindSimple() {
     state.edit = blankState().edit;
     applyIfSimple();
     replaceState(state);
-    toast("この画面の内容で作り直しました。「戻す」で前の内容に戻せます");
+    saveNow();
+    toast("この画面の内容で作り直しました。" + undoHint("前の内容に"));
   });
 
   /* 画像をまとめて追加 */
@@ -1454,7 +1465,8 @@ function bindPro() {
     const lost = old.slice(p.beats.length).filter(b => b.event.trim()).length;
     syncControls();
     renderStructure();
-    toast(p.name + " の設定を入れました" + (lost ? "（カットが減って、" + lost + "つの中身が外れました。「戻す」で戻せます）" : ""));
+    if (lost) saveNow();
+    toast(p.name + " の設定を入れました" + (lost ? "。カットが減って、" + lost + "つの中身が外れました。" + undoHint("") : ""));
   });
 
   /* --- ふつうの入力欄（上・AI・かんたんの欄は別の処理があるので除く） --- */
@@ -1609,7 +1621,8 @@ function bindPro() {
     if (had) remember("カット表を入れ直す前");
     state.beats = templateBeats(Number(state.meta.duration));
     renderStructure();
-    toast("静→動→静 の3カットにしました" + (had ? "。「戻す」で前の内容に戻せます" : ""));
+    if (had) saveNow();
+    toast("静→動→静 の3カットにしました" + (had ? "。" + undoHint("前の内容に") : ""));
   });
   $("stage2-duration").addEventListener("change", e => {
     const n = Math.min(30, Math.max(4, Math.round(Number(e.target.value)) || 4));
@@ -1737,23 +1750,21 @@ function bindProjects() {
     e.currentTarget.textContent = open ? "閉じる" : "作品を開く・控え";
   });
   $("btn-undo").addEventListener("click", () => {
-    const now = clone(state);
-    const e = st.takeBack();
+    const e = st.undo(state, isBlankWork());
+    if (e && e.project !== undefined) { projectBack(e); return; }
     if (!e) { renderUndo(); return; }
-    redoState = now;
     replaceState(migrate(e.state));
     saveNow();
     notice("");
     toast(e.label + "に戻しました" + (e.light ? "（絵のプレビューは、容量の都合で外れています）" : ""));
   });
   $("btn-redo").addEventListener("click", () => {
-    if (!redoState) return;
-    const next = redoState;
-    st.remember(state, "やり直す前");
-    redoState = null;
-    replaceState(migrate(next));
+    const e = st.redo(state);
+    if (e && e.project !== undefined) { projectBack(e); return; }
+    if (!e) { renderUndo(); return; }
+    replaceState(migrate(e.state));
     saveNow();
-    toast("やり直しました");
+    toast("やり直しました" + (e.light ? "（絵のプレビューは、容量の都合で外れています）" : ""));
   });
   $("btn-new").addEventListener("click", () => {
     const had = !isUntouched(state);
@@ -1766,7 +1777,7 @@ function bindProjects() {
     saveNow();
     $("project-select").value = "";
     notice("");
-    toast("新しく始めます" + (had ? "。「戻す」で前の内容に戻せます" : ""));
+    toast("新しく始めます" + (had ? "。" + undoHint("前の内容に") : ""));
   });
   const exportJson = () => download((state.meta.name || "seedance-project") + ".json", JSON.stringify(state, null, 2), "application/json");
   $("btn-export").addEventListener("click", exportJson);
@@ -1795,7 +1806,23 @@ function bindProjects() {
     fr.readAsText(f);
   });
 }
+/* 保存した作品の控えを戻した（または、やり直した）あと。いま画面で作っている内容は変えない */
+function projectBack(e) {
+  if (e.failed) {
+    notice("「" + e.project + "」を保存の一覧に戻せませんでした。端末の空き容量が足りないようです。使わない作品や参考の絵を消してから、もう一度押してください。");
+    return;
+  }
+  /* 一覧の中身が入れ替わったので、次に同じ名前で保存するときは確かめる */
+  if (state.savedName === e.project) state.savedName = "";
+  refreshProjectList(e.removed ? "" : e.project);
+  renderUndo();
+  saveNow();
+  notice("");
+  toast(e.removed ? "「" + e.project + "」をもう一度消しました"
+    : "「" + e.project + "」を保存の一覧に戻しました" + (e.light ? "（絵のプレビューは、容量の都合で外れています）" : "") + "。開くときは、一覧で選んで「読込」を押してください");
+}
 function saveProject() {
+  let old = null;
   let name = (state.meta.name || "").trim();
   if (!name) {
     name = (prompt("作品の名前を入れてください") || "").trim();
@@ -1805,8 +1832,7 @@ function saveProject() {
   }
   if (st.hasProject(name) && state.savedName !== name) {
     if (!confirm("「" + name + "」という作品が、もう保存されています。いまの内容で上書きしますか？")) return;
-    st.remember(st.getProject(name), "上書きした「" + name + "」");
-    renderUndo();
+    old = st.getProject(name);
   }
   const before = state.savedName;
   state.savedName = name;
@@ -1818,10 +1844,11 @@ function saveProject() {
     refreshProjectList(before);
     return;
   }
+  if (old) { st.remember(old, "上書きした「" + name + "」", { project: name }); renderUndo(); }
   saveNow();
   refreshProjectList(name);
   notice("");
-  toast("「" + name + "」を保存しました");
+  toast("「" + name + "」を保存しました" + (old ? "。" + undoHint("前の中身を") : ""));
 }
 function loadProject() {
   const name = $("project-select").value;
@@ -1840,12 +1867,13 @@ function deleteProject() {
   if (!name) { toast("消す作品を選んでください"); return; }
   if (!confirm("保存した作品「" + name + "」を消しますか？")) return;
   const p = st.getProject(name);
-  if (p) st.remember(p, "消した「" + name + "」");
   const ok = st.deleteProject(name);
+  if (ok && p) st.remember(p, "消した「" + name + "」", { project: name, gone: true });
   if (state.savedName === name) state.savedName = "";
   refreshProjectList();
   renderUndo();
-  toast(ok ? "「" + name + "」を消しました" : "消せませんでした");
+  if (ok) saveNow();
+  toast(ok ? "「" + name + "」を消しました。" + undoHint("一覧に") : "消せませんでした");
 }
 function refreshProjectList(select) {
   const names = st.names();
