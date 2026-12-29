@@ -673,6 +673,30 @@ class GameView {
     constructor(containerId) {
         this.container = document.getElementById(containerId);
         this.typingTimer = null;
+
+        // キーボードで遊んでいる間だけ、画面が変わるたびに次に操作する場所へ移す。
+        // マウスやタップのときは移さない（画面が勝手に動かないように）
+        this.usingKeyboard = false;
+        this.container.addEventListener('keydown', () => { this.usingKeyboard = true; }, true);
+        this.container.addEventListener('pointerdown', () => { this.usingKeyboard = false; }, true);
+    }
+
+    // --- Keyboard support ---
+
+    /** button ではない要素を、キーボードの Enter と Space でも押せるようにする */
+    _makePressable(el, onPress) {
+        el.setAttribute('role', 'button');
+        el.tabIndex = 0;
+        el.addEventListener('click', onPress);
+        el.addEventListener('keydown', (e) => {
+            if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+            e.preventDefault();
+            onPress(e);
+        });
+    }
+
+    _focusForKeyboard(el) {
+        if (this.usingKeyboard && el) el.focus();
     }
 
     // --- Rain effect ---
@@ -732,11 +756,12 @@ class GameView {
                     <p>${c.description}</p>
                 </div>
             `;
-            btn.addEventListener('click', () => onSelectCase(c.id));
+            this._makePressable(btn, () => onSelectCase(c.id));
             caseList.appendChild(btn);
         });
 
         this.container.appendChild(wrapper);
+        this._focusForKeyboard(caseList.firstElementChild);
     }
 
     // --- Scene rendering ---
@@ -754,18 +779,27 @@ class GameView {
         const header = document.createElement('header');
         header.className = 'game-header';
         header.innerHTML = `<div class="game-logo" style="cursor:pointer">CAFE MEMORIA</div>`;
-        header.querySelector('.game-logo').addEventListener('click', callbacks.onRestart);
+        const gameLogo = header.querySelector('.game-logo');
+        gameLogo.setAttribute('aria-label', 'CAFE MEMORIA 依頼の一覧に戻る');
+        this._makePressable(gameLogo, callbacks.onRestart);
         this.container.appendChild(header);
 
         // Main content area
         const main = document.createElement('main');
         main.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;height:100%;width:100%;box-sizing:border-box;overflow-y:auto;';
+        main.tabIndex = -1;
         main.addEventListener('click', callbacks.onSkip);
+        main.addEventListener('keydown', (e) => {
+            if (e.target !== main || (e.key !== 'Enter' && e.key !== ' ')) return;
+            e.preventDefault();
+            if (!e.repeat) callbacks.onSkip();
+        });
 
         // Optional scene image
         if (sceneData.image) {
             const img = document.createElement('img');
             img.src = sceneData.image;
+            img.alt = '';
             img.style.cssText = 'width:100%;max-width:300px;max-height:30vh;object-fit:contain;background-color:#000;border-radius:12px;margin-bottom:1.5rem;box-shadow:0 10px 30px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.1);';
             main.appendChild(img);
         }
@@ -793,6 +827,7 @@ class GameView {
         footer.className = 'game-footer';
         footer.innerHTML = '<span>画面をクリックでスキップ</span>';
         this.container.appendChild(footer);
+        this._focusForKeyboard(main);
 
         return { textElement: p, choicesContainer };
     }
@@ -850,6 +885,8 @@ class GameView {
             callbacks.onEnding();
             this._appendEndingUI(choicesContainer, sceneData, callbacks.onRestart);
         }
+
+        this._focusForKeyboard(choicesContainer.querySelector('button, a'));
     }
 
     _createChoiceButton(label, onClick) {

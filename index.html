@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lo-Fi Detective | ローファイ探偵</title>
     <meta name="description" content="Lo-Fi Detective - ローファイ探偵。音楽で謎を解く、AI音楽プロジェクト。Melody is the Key to the Truth.">
+    <link rel="canonical" href="https://karasui1014.github.io/lofi-detective-website/">
     <meta name="keywords" content="ローファイ探偵, Lo-Fi Detective, Suno AI, AI音楽, AI Music, ミステリー, サイバーパンク, Karasui">
     
     <!-- Favicon & Mobile Icons -->
@@ -16,17 +17,55 @@
 
     <!-- Open Graph / SNS Thumbnail -->
     <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Lo-Fi Detective | ローファイ探偵">
+    <meta property="og:locale" content="ja_JP">
     <meta property="og:url" content="https://karasui1014.github.io/lofi-detective-website/">
     <meta property="og:title" content="Lo-Fi Detective | ローファイ探偵">
     <meta property="og:description" content="メロディが真実の鍵を握る。Suno AIによる最先端のAI音楽プロジェクト。">
     <meta property="og:image" content="https://karasui1014.github.io/lofi-detective-website/assets/hero_karasui.jpg">
+    <meta property="og:image:width" content="1024">
+    <meta property="og:image:height" content="578">
+    <meta property="og:image:alt" content="ローファイ探偵のキービジュアル">
 
     <!-- Twitter Card -->
-    <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="https://karasui1014.github.io/lofi-detective-website/">
-    <meta property="twitter:title" content="Lo-Fi Detective | ローファイ探偵">
-    <meta property="twitter:description" content="メロディが真実の鍵を握る。Suno AIによる最先端のAI音楽プロジェクト。">
-    <meta property="twitter:image" content="https://karasui1014.github.io/lofi-detective-website/assets/hero_karasui.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Lo-Fi Detective | ローファイ探偵">
+    <meta name="twitter:description" content="メロディが真実の鍵を握る。Suno AIによる最先端のAI音楽プロジェクト。">
+    <meta name="twitter:image" content="https://karasui1014.github.io/lofi-detective-website/assets/hero_karasui.jpg">
+
+    <!-- 検索エンジン向けの紹介情報 -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://karasui1014.github.io/lofi-detective-website/#website",
+          "url": "https://karasui1014.github.io/lofi-detective-website/",
+          "name": "ローファイ探偵",
+          "alternateName": "Lo-Fi Detective",
+          "inLanguage": "ja",
+          "about": { "@id": "https://karasui1014.github.io/lofi-detective-website/#artist" }
+        },
+        {
+          "@type": "MusicGroup",
+          "@id": "https://karasui1014.github.io/lofi-detective-website/#artist",
+          "name": "ローファイ探偵",
+          "alternateName": "Lo-Fi Detective",
+          "description": "音楽で謎を解く、AI音楽プロジェクト。",
+          "genre": "Lo-Fi",
+          "url": "https://karasui1014.github.io/lofi-detective-website/",
+          "image": "https://karasui1014.github.io/lofi-detective-website/assets/hero_karasui.jpg",
+          "sameAs": [
+            "https://www.youtube.com/@Lo-fiDetective",
+            "https://suno.com/@karasuiai",
+            "https://x.com/karasuiAi",
+            "https://www.tiktok.com/@karasui.music"
+          ]
+        }
+      ]
+    }
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -200,6 +239,9 @@
             transition: opacity 1s ease-out;
             cursor: pointer;
         }
+
+        /* 一度見た人と、動きを減らす設定の人には出さない */
+        .skip-intro #intro-screen { display: none; }
 
         .intro-content { text-align: center; width: 300px; }
 
@@ -957,7 +999,7 @@
         }
 
         footer p {
-            opacity: 0.4;
+            opacity: 0.75;
             font-size: 0.85rem;
         }
 
@@ -967,7 +1009,6 @@
             letter-spacing: 0.4em;
             color: var(--secondary-accent);
             margin-top: 0.8rem;
-            opacity: 0.35 !important;
         }
 
         /* ===== Reveal Animations ===== */
@@ -1190,7 +1231,7 @@
             width: 1px;
             height: 60px;
             pointer-events: none;
-            animation: rainfall linear infinite;
+            animation: rainfall linear infinite backwards;
         }
 
         @keyframes rainfall {
@@ -1305,17 +1346,80 @@
             .neon-memoria { font-size: 1.5rem; }
         }
 
+        /* ページ上部のヘッダーの設定（画面に固定）が、ゲームの中の見出しにかからないようにする */
+        #game-container .game-header {
+            position: relative;
+            z-index: 2;
+            justify-content: flex-start;
+            padding: 1rem 1.5rem 0;
+            background: none;
+            backdrop-filter: none;
+            border-bottom: none;
+        }
+
+        .game-logo {
+            font-family: var(--font-display);
+            font-size: 0.85rem;
+            letter-spacing: 0.15em;
+            color: rgba(255, 255, 255, 0.75);
+        }
+
+        .game-logo::before { content: '← '; }
+
         /* Scene Specific Styles */
         .scene-exterior { background: #050508 !important; }
         .scene-cafe { background: #0a0a14 !important; }
         .scene-memory { background: #0a050f !important; }
         .scene-deduction { background: #0f0a05 !important; }
 
+        /* ===== キーボード操作のとき、いまの場所を示す枠 ===== */
+        a:focus-visible,
+        button:focus-visible,
+        [role="button"]:focus-visible {
+            outline: 2px solid var(--secondary-accent);
+            outline-offset: 3px;
+        }
+
+        .video-thumb-link:focus-visible,
+        .mv-image-container a:focus-visible,
+        .social-card:focus-visible,
+        .schedule-item:focus-visible {
+            outline-offset: -3px;
+        }
+
+        #game-container main:focus { outline: none; }
+
+        /* ===== 端末の「動きを減らす」設定に合わせる ===== */
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+
+            *, *::before, *::after {
+                animation: none !important;
+                transition: none !important;
+            }
+
+            .reveal,
+            .reveal-stagger > * {
+                opacity: 1;
+                transform: none;
+            }
+
+            .rain-container,
+            .scanline { display: none; }
+        }
+
     </style>
 </head>
 
 <body>
-    <!-- INTRO SCREEN -->
+    <!-- INTRO SCREEN（初回だけ表示） -->
+    <script>
+        try {
+            if (localStorage.getItem('lofiIntroSeen') || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                document.documentElement.classList.add('skip-intro');
+            }
+        } catch (e) { /* 保存が使えないブラウザでは、毎回オープニングを出す */ }
+    </script>
     <div id="intro-screen">
         <div class="intro-content">
             <div class="intro-logo">DETECTIVE</div>
@@ -1452,7 +1556,7 @@
                             </div>
                             <div style="flex: 1; min-width: min(280px, 100%); display: flex; flex-direction: column; justify-content: center;">
                                 <style> .standfm-embed-iframe { height: 190px; } @media only screen and (max-device-width: 480px) { .standfm-embed-iframe { height: 230px; } } </style>
-                                <iframe src="https://stand.fm/embed/episodes/69c53853de20cfbec4d8157f" class="standfm-embed-iframe" width="100%" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe>
+                                <iframe src="https://stand.fm/embed/episodes/69c53853de20cfbec4d8157f" class="standfm-embed-iframe" title="Sunoパ！ラジオ出演回の再生" width="100%" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe>
                             </div>
                         </div>
                     </div>
@@ -1543,7 +1647,7 @@
                     <div class="music-item glass-panel" style="flex: 1;">
                         <h3>Spotify</h3>
                         <div class="spotify-embed">
-                            <iframe data-testid="embed-iframe" style="border-radius:12px" src="https://open.spotify.com/embed/album/6KJql0oJpTpN6RpbJ6UBmv?utm_source=generator" width="100%" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+                            <iframe title="Spotify：アルバム「Faint Signal」" data-testid="embed-iframe" style="border-radius:12px" src="https://open.spotify.com/embed/album/6KJql0oJpTpN6RpbJ6UBmv?utm_source=generator" width="100%" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
                         </div>
                     </div>
                 </div>
@@ -1661,9 +1765,10 @@
         document.addEventListener('DOMContentLoaded', () => {
             // === Intro Screen ===
             const introScreen = document.getElementById('intro-screen');
-            if (introScreen) {
+            if (introScreen && !document.documentElement.classList.contains('skip-intro')) {
                 document.body.style.overflow = 'hidden';
                 const hideIntro = () => {
+                    try { localStorage.setItem('lofiIntroSeen', '1'); } catch (e) { /* 保存できなくても続ける */ }
                     introScreen.classList.add('fade-out');
                     document.body.style.overflow = '';
                     setTimeout(() => { introScreen.style.display = 'none'; }, 1000);
@@ -1692,6 +1797,9 @@
                 });
             }
 
+            // 端末で「視差効果を減らす」などを選んでいる人には、動きを付けない
+            const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
             // === Smooth scrolling ===
             document.querySelectorAll('a[href^="#"]').forEach(anchor => {
                 anchor.addEventListener('click', function(e) {
@@ -1702,7 +1810,7 @@
                         const style = getComputedStyle(target);
                         const shift = style.transform === 'none' ? 0 : new DOMMatrixReadOnly(style.transform).m42;
                         const top = target.getBoundingClientRect().top + window.scrollY - shift - (parseFloat(style.scrollMarginTop) || 0);
-                        window.scrollTo({ top, behavior: 'smooth' });
+                        window.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
                     }
                 });
             });
@@ -1710,7 +1818,7 @@
             // === Parallax Hero ===
             const heroContainer = document.querySelector('#hero');
             const heroImage = document.querySelector('.hero-image-container');
-            if (heroContainer && heroImage) {
+            if (heroContainer && heroImage && !calm) {
                 heroContainer.addEventListener('mousemove', (e) => {
                     const xAxis = (window.innerWidth / 2 - e.pageX) / 30;
                     const yAxis = (window.innerHeight / 2 - e.pageY) / 30;
@@ -1752,8 +1860,8 @@
             });
         });
     </script>
-    <script src="script.js?v=20261228" defer></script>
-    <script src="game.js?v=20261228" defer></script>
+    <script src="script.js?v=20261229" defer></script>
+    <script src="game.js?v=20261229" defer></script>
 </body>
 
 </html>

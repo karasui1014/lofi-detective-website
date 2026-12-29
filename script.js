@@ -20,29 +20,33 @@ document.addEventListener('DOMContentLoaded', () => {
     const introScreen = document.getElementById('intro-screen');
     const progress = document.querySelector('.loading-progress');
     
-    let width = 0;
-    const interval = setInterval(() => {
-        if (width >= 100) {
-            clearInterval(interval);
-            setTimeout(() => {
-                introScreen.style.opacity = '0';
+    // オープニングを出さないとき（2回目以降など）は、進み具合の表示も動かさない
+    if (introScreen && progress && !document.documentElement.classList.contains('skip-intro')) {
+        let width = 0;
+        const interval = setInterval(() => {
+            if (width >= 100) {
+                clearInterval(interval);
                 setTimeout(() => {
-                    introScreen.style.display = 'none';
+                    introScreen.style.opacity = '0';
+                    setTimeout(() => {
+                        introScreen.style.display = 'none';
+                    }, 500);
                 }, 500);
-            }, 500);
-        } else {
-            width += Math.random() * 15;
-            if (width > 100) width = 100;
-            progress.style.width = width + '%';
-        }
-    }, 150);
+            } else {
+                width += Math.random() * 15;
+                if (width > 100) width = 100;
+                progress.style.width = width + '%';
+            }
+        }, 150);
+    }
 
     // Initial check for hash scrolling
     if (window.location.hash) {
         setTimeout(() => {
             const target = document.querySelector(window.location.hash);
             if (target) {
-                target.scrollIntoView({ behavior: 'smooth' });
+                const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                target.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
             }
         }, 1000);
     }
